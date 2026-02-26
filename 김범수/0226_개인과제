@@ -1,0 +1,114 @@
+# 2026-02-26 공부 정리 — AI 학습 기록 자동화(Documentation + LLM) (Markdown)
+
+> 주제: **AI 학습 내용을 “자동으로 정리 → 마크다운 저장 → (선택) GitHub에 푸시/배포”**  
+> 목표: 매일 공부한 내용을 일관된 포맷으로 남겨서, 나중에 포트폴리오/회고/면접 대비 자료로 바로 쓰기
+
+---
+
+## 1) 오늘의 핵심 학습 포인트
+
+- **학습 기록을 구조화하면** LLM이 요약/회고/추천(다음 학습 계획)을 더 잘함
+- “그날 공부한 텍스트”를 그냥 저장하는 것보다,
+  - `핵심 개념 / 실습 코드 / 막힌 점 / 다음 액션`
+  같은 스키마로 정리하면 검색·재사용이 쉬움
+- 기록을 자동화하면(스크립트/액션) 꾸준히 쌓인다 → 결국 **개인 데이터셋(학습 로그)** 이 됨
+
+---
+
+## 2) Daily Study Log 스키마(추천)
+
+- `date`: 2026-02-26
+- `topics`: 오늘 다룬 큰 주제들
+- `what_i_built`: 직접 작성/실행한 코드, 실습 결과
+- `gotchas`: 막혔던 점/에러/실수
+- `next_steps`: 내일 바로 할 것(1~3개)
+- (선택) `links`: 참고 링크/문서/레포
+
+---
+
+## 3) (실습) 마크다운 자동 생성 스크립트 골격
+
+> 입력: 날짜, 토픽 목록, 핵심 bullet  
+> 출력: `YYYY-MM-DD-study.md` 파일 생성
+
+```python
+# generate_study_md.py
+from __future__ import annotations
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import List
+
+@dataclass
+class StudyLog:
+    day: str
+    topics: List[str]
+    bullets: List[str]
+    gotchas: List[str]
+    next_steps: List[str]
+
+TEMPLATE = """# {day} 공부 정리 — AI 학습 로그 (Markdown)
+
+> 주제: {topics_line}
+
+---
+
+## 1) 오늘 한 일(요약)
+{bullets_block}
+
+---
+
+## 2) 막힌 점 / 주의사항
+{gotchas_block}
+
+---
+
+## 3) 내일 할 일
+{next_steps_block}
+"""
+
+def md_list(items: List[str]) -> str:
+    if not items:
+        return "- (비어있음)"
+    return "\n".join([f"- {x}" for x in items])
+
+def build_md(log: StudyLog) -> str:
+    return TEMPLATE.format(
+        day=log.day,
+        topics_line=", ".join(log.topics) if log.topics else "(미정)",
+        bullets_block=md_list(log.bullets),
+        gotchas_block=md_list(log.gotchas),
+        next_steps_block=md_list(log.next_steps),
+    )
+
+def main():
+    log = StudyLog(
+        day=str(date.today()),
+        topics=[
+            "학습 기록 자동화(마크다운 템플릿)",
+            "LLM 요약/정리 프롬프트 설계",
+            "개인 학습 로그 스키마 설계",
+        ],
+        bullets=[
+            "매일 공부 내용을 일정한 스키마로 남기면 LLM 기반 회고/추천 품질이 좋아진다는 점 정리",
+            "학습 로그를 md로 자동 생성하는 파이썬 스크립트 골격 작성",
+            "gotchas/next_steps를 분리해 '재학습'과 '다음 행동'이 바로 보이게 구성",
+        ],
+        gotchas=[
+            "기록이 길어질수록 '요약 대상 텍스트'와 '최종 요약'을 분리 저장해야 나중에 재요약/검증이 쉬움",
+            "토픽/태그는 자유롭게 늘리되, 최소한 3~6개로 유지해야 검색 품질이 유지됨",
+        ],
+        next_steps=[
+            "오늘 로그를 실제 파일로 저장하고, Git에 자동 커밋하는 옵션 추가",
+            "지난 로그(2/23~2/25)까지 동일 포맷으로 맞춰서 일관성 확보",
+        ],
+    )
+
+    out_dir = Path("study_logs")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"{log.day}-study.md"
+    out_path.write_text(build_md(log), encoding="utf-8")
+    print(f"wrote: {out_path}")
+
+if __name__ == "__main__":
+    main()
