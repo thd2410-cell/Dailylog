@@ -1,0 +1,142 @@
+# 2026-02-24 AI 프로그래밍/코딩 학습 정리 (Markdown)
+
+> 주제: **이미지(인물 교체/편집) + 영상 편집용 전처리(얼굴 크롭) + 오디오 피크 분석 + 서비스 아키텍처(MSA)**
+> 메모: 인물 교체/페이스 스왑은 **본인 사진 또는 명확히 허락받은 이미지로만** 실습/개발하기.
+
+---
+
+## 1) 이미지 편집/인물 교체(Face Swap/Identity Transfer) 학습
+
+### 1.1 문제 정의
+- “사진 A의 남자”를 “사진 B의 남자”로 바꾸고 싶다  
+  → 핵심은 **정체성(Identity) 특징을 B에서 가져와 A의 얼굴 영역에 자연스럽게 합성**하는 것
+
+### 1.2 파이프라인 개념
+1. **Face Detection**: 얼굴 위치(bbox), 랜드마크(eyes/nose/mouth) 추출  
+2. **Alignment(정렬)**: 랜드마크 기준으로 얼굴을 정규화(회전/스케일 보정)  
+3. **Identity Embedding**: B 얼굴에서 임베딩(정체성 벡터) 추출  
+4. **Swap/Generate**: A 얼굴 영역에 B 정체성을 주입(스왑 모델 or diffusion 기반 편집)  
+5. **Blending**: 경계/피부톤/조명 자연스럽게(마스크 + 색상 보정)  
+6. **Quality Check**: 얼굴 왜곡/경계 깨짐/눈·치아 아티팩트 확인
+
+### 1.3 실무에서 자주 생기는 이슈
+- 조명/각도 차이가 크면 합성 티가 남음 → **색상 보정(color transfer)**, **얼굴 마스크 정교화**
+- 얼굴이 작거나 흐리면 임베딩이 불안정 → **슈퍼레졸루션/샤프닝** 또는 입력 품질 확보
+- 머리카락/귀/안경 등 가림 요소 → **세그멘테이션 마스크** 중요
+
+---
+
+## 2) 얼굴 크롭 전처리(싱글/멀티 페이스 대응)
+
+### 2.1 상황별 전략
+- **얼굴 1개**: 얼굴 중심으로 **여백(margin) 포함 크롭** → 모델 입력(예: 512x512 또는 768x768)
+- **얼굴 여러 개**: 전체 화면 유지(단체샷/토크쇼)  
+  → “한 명만 강조”하면 의미가 깨질 수 있어 **full frame 유지**가 안전
+
+### 2.2 영상 비율 메모
+- “전체 화면 유지”는 일반적으로 **16:9**(예: 1920x1080) 기반이 많음  
+- 크롭 시에도 목표 비율(1:1, 4:5, 16:9)을 먼저 정하고 bbox를 그 비율로 확장하는 게 깔끔
+
+---
+
+## 3) 오디오 피크(peak) 분석: 편집 포인트 자동 추출
+
+### 3.1 목적
+- 방송/녹화 영상에서 **강조 구간(웃음/고성/박수/강한 발화)** 을 찾거나
+- **무음/저에너지 구간**을 찾아 컷 편집 후보로 쓰기
+
+### 3.2 대표 특징량
+- **RMS energy**: 구간별 평균 에너지(발화/무음 구분에 강함)
+- **Peak amplitude**: 순간 최대치(튀는 이벤트 감지)
+- (확장) **Spectral flux / onset**: 타격음/박수/비트 변화 감지
+
+---
+
+## 4) 서비스 설계(MSA) 관점 학습 메모
+
+### 4.1 왜 AI/영상 파트를 분리하나
+- 영상/인퍼런스는 무겁고 리소스 변동이 큼(GPU, 인코딩)  
+- 스트리밍/실시간(예: WebRTC/LiveKit)은 지연에 민감  
+→ **AI 편집(비동기) 서비스**와 **실시간 송출 서비스** 분리하면 안정성이 좋아짐
+
+### 4.2 추천 구조(예시)
+- `realtime-service` (WebRTC/LiveKit, 세션/룸 관리)
+- `ai-service` (모델 추론 API)
+- `worker` (FFmpeg 인코딩, 배치 작업)
+- `storage` (S3/Blob)
+- `queue` (Redis/RabbitMQ/SQS) 로 비동기 작업 연결
+
+---
+
+## 5) 코드 스니펫 (학습용)
+
+### 5.1 얼굴 bbox를 “목표 비율”로 확장해서 크롭하기
+```python
+def expand_bbox_to_aspect(x1, y1, x2, y2, aspect_w=16, aspect_h=9, margin=0.25):
+    # bbox 확장 + 목표 비율 유지
+    cx, cy = (x1+x2)/2, (y1+y2)/2
+    w, h = (x2-x1), (y2-y1)
+
+    # margin 반영
+    w *= (1 + margin)
+    h *= (1 + margin)
+
+    target_aspect = aspect_w / aspect_h
+    cur_aspect = w / h
+
+    if cur_aspect > target_aspect:
+        # 너무 가로가 넓음 -> 세로를 늘림
+        h = w / target_aspect
+    else:
+        # 너무 세로가 길음 -> 가로를 늘림
+        w = h * target_aspect
+
+    nx1, ny1 = cx - w/2, cy - h/2
+    nx2, ny2 = cx + w/2, cy + h/2
+    return nx1, ny1, nx2, ny2
+
+import numpy as np
+
+def find_active_segments(rms: np.ndarray, threshold: float, hop_sec: float):
+    """
+    rms: 프레임별 에너지 배열
+    threshold: 활성 기준(예: rms.mean()*1.2 등)
+    hop_sec: 프레임 간 시간 간격(초)
+    """
+    active = rms > threshold
+    segments = []
+    start = None
+
+    for i, on in enumerate(active):
+        t = i * hop_sec
+        if on and start is None:
+            start = t
+        if (not on) and start is not None:
+            segments.append((start, t))
+            start = None
+
+    if start is not None:
+        segments.append((start, len(rms) * hop_sec))
+    return segments
+
+from fastapi import FastAPI
+from pydantic import BaseModel
+import uuid
+
+app = FastAPI()
+JOBS = {}
+
+class EditRequest(BaseModel):
+    source_image_id: str
+    target_identity_image_id: str
+
+@app.post("/jobs")
+def create_job(req: EditRequest):
+    job_id = str(uuid.uuid4())
+    JOBS[job_id] = {"status": "queued", "req": req.model_dump()}
+    # TODO: 큐에 job_id 넣고 worker가 처리하도록 연결
+    return {"job_id": job_id, "status": "queued"}
+
+@app.get("/jobs/{job_id}")
+def get_job(job_id: str):
+    return JOBS.get(job_id, {"error": "not found"})
