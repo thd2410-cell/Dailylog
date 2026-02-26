@@ -13,6 +13,9 @@ tags:
   - youtube
 ---
 
+https://docs.cloud.google.com/vertex-ai/docs/evaluation/model-evaluation-notebook-tutorials?utm\_source=youtube&utm\_medium=unpaidsoc&utm\_campaign=CDR\_efrainpedroza\_aiml\_oree2iui6m0\_RealTermsforAI\_112624&utm\_content=description&hl=ko
+
+https://github.com/shgkrrl0924/generative-ai
 ### AI 어플리케이션 평가
 - 특정 **LLM**, **토큰 카운터**, **RAG** 기술 시도 후 데이터에 적합한지 확인.
 - AI 분야에서는 이를 **평가(Evaluation)**라고 부름.
@@ -21,8 +24,8 @@ tags:
 - 여기서는 **어플리케이션 평가**에 집중.
 - 어플리케이션 평가가 개발자에게 더 중요.
 
-![00:01:20](hover-notes-images/screenshot-01KJD6ESV81SFJCXPHM78ZH4YR.png)
-[00:01:20](https://www.youtube.com/watch?v=OREE2Iui6m0&list=PLIivdWyY5sqLvGdVLJZh2EMax97_T-OIB&index=34&t=80.09031s)
+![Captured Video screenshot](hover-notes-images/screenshot-01KJD6ESV81SFJCXPHM78ZH4YR.png)
+[00:01:20](https://www.youtube.com/watch?v=OREE2Iui6m0&list=PLIivdWyY5sqLvGdVLJZh2EMax97_T-OIB&index=34&t=80s)
 - 더 나은 **벤치마크** 점수를 가진 모델이 항상 더 나은 어플리케이션 성능을 보장하지 않음. 다른 요소들 존재:
 - **프롬프트 템플릿**
 - **RAG 접근 방식**
@@ -34,11 +37,11 @@ tags:
 - AI 앱의 출력을 알려진 좋은 데이터와 비교하여 정확성 및 진실성 확인.
 - AI가 원하는 스타일로 응답하는지 평가 가능 (예: AI의 답변이 충분히 정중한지, 답변의 길이가 적절한지 등).
 
-![00:02:15](hover-notes-images/screenshot-01KJD6GDMPW2Q8CFGRR2JVXWFP.png)
-[00:02:15](https://www.youtube.com/watch?v=OREE2Iui6m0&list=PLIivdWyY5sqLvGdVLJZh2EMax97_T-OIB&index=34&t=135.561255s)
+![Captured Video screenshot](hover-notes-images/screenshot-01KJD6GDMPW2Q8CFGRR2JVXWFP.png)
+[00:02:15](https://www.youtube.com/watch?v=OREE2Iui6m0&list=PLIivdWyY5sqLvGdVLJZh2EMax97_T-OIB&index=34&t=135s)
 
-![00:02:39](hover-notes-images/screenshot-01KJD6GYMNSJCCGWQ5SD1NCPD3.png)
-[00:02:39](https://www.youtube.com/watch?v=OREE2Iui6m0&list=PLIivdWyY5sqLvGdVLJZh2EMax97_T-OIB&index=34&t=159.578946s)
+![Captured Video screenshot](hover-notes-images/screenshot-01KJD6GYMNSJCCGWQ5SD1NCPD3.png)
+[00:02:39](https://www.youtube.com/watch?v=OREE2Iui6m0&list=PLIivdWyY5sqLvGdVLJZh2EMax97_T-OIB&index=34&t=159s)
 - **평가 데이터 확보 방법**: AI 앱을 평가하기 위한 데이터는 어떻게 얻을 수 있을까?
 - **사용자**: 정책 허용 시, AI와의 상호 작용 로그 및 평가 활용.
 - **수동 생성**: 사용자 및 AI 어플리케이션의 도메인 지식을 활용하여 데이터셋을 직접 생성.
@@ -53,8 +56,8 @@ tags:
 - 다른 AI에게 평가 요청.
 - 모델을 사용하여 생성된 결과 검증 시에도 사람이 검토하여 **합성 데이터**가 AI 어플리케이션의 의도대로 작동하는지 확인 필요.
 
-![00:04:11](hover-notes-images/screenshot-01KJD6KFTVQ9SBB738GK87179H.png)
-[00:04:11](https://www.youtube.com/watch?v=OREE2Iui6m0&list=PLIivdWyY5sqLvGdVLJZh2EMax97_T-OIB&index=34&t=251.033718s)
+![Captured Video screenshot](hover-notes-images/screenshot-01KJD6KFTVQ9SBB738GK87179H.png)
+[00:04:11](https://www.youtube.com/watch?v=OREE2Iui6m0&list=PLIivdWyY5sqLvGdVLJZh2EMax97_T-OIB&index=34&t=251s)
 ### AI 어플리케이션 평가 측정 기준
 - 어플리케이션에 중요한 특정 **측정 기준** 정의 필요.
 - AI 어플리케이션이 사용자 질문에 답변하는 경우:
@@ -84,3 +87,19 @@ tags:
     - 앱 출시 직전에 일회성으로 수행하여 앱이 잘 작동하는지 확인?
     - 아니면 정기적으로 평가를 실행 (예: 모든 체크인 시)?
         - 통합 테스트와 유사하게 보일 수 있음.
+### AI 어플리케이션 평가 시점 (계속)
+- 앱의 모든 응답에 대한 **실시간 평가** 가능.
+- **오프라인 평가**는 앱 개발 중 개선을 위해 실행 가능.
+- 배포 전 품질 기준 충족 확인.
+- **MLOps 파이프라인**의 일부로 활용 가능.
+- 앱 코드 변경이 지표에 부정적 영향 주지 않는지 확인.
+
+![Captured Video screenshot](hover-notes-images/screenshot-01KJD6XQFAVEW0JAHK5NF0QSQN.png)
+[00:08:05](https://www.youtube.com/watch?v=OREE2Iui6m0&list=PLIivdWyY5sqLvGdVLJZh2EMax97_T-OIB&index=34&t=485s)
+### AI 어플리케이션 평가 요약
+- **평가**는 AI 어플리케이션이 요구 사항을 충족하는 결과물을 내는지 확인하는 기술.
+- 평가를 위해 필요한 요소:
+    - **측정 기준**: 정확성, 지연 시간, 어조, 유용성 등.
+    - **평가 데이터**: 프롬프트-응답 쌍 (Ground Truth 또는 Golden Data Set), 테스트 프롬프트 세트 등.
+- 기성 도구 사용 또는 자체 평가 방법 개발 가능.
+- AI 어플리케이션 평가는 개발 초기부터 운영 환경까지 전 과정에서 유용함.
