@@ -1,0 +1,42 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor / IDE
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+apps/*/node_modules/
+apps/*/.next/
+apps/*/out/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Android
+apps/mobile/.gradle/
+apps/mobile/build/
+apps/mobile/**/build/
+apps/mobile/local.properties
+
+# Java / Gradle
+services/backend/.gradle/
+services/backend/build/
+
+# AI Python venv
+services/ai/.venv/
+
+# Env / secrets
+.env
+.env.*
+
+# Logs
+*.log

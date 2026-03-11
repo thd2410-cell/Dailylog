@@ -1,0 +1,17 @@
+{
+  "name": "daily-log",
+  "private": true,
+  "scripts": {
+    "doctor": "powershell -ExecutionPolicy Bypass -File scripts/doctor.ps1",
+    "dev": "npm run dev:backend",
+    "build": "npm run build:backend",
+    "dev:mobile": "powershell -NoProfile -Command \"Write-Output 'Open apps/mobile in Android Studio and run the app.'\"",
+    "build:mobile": "cmd /c \"cd apps\\mobile && gradlew.bat assembleDebug\"",
+    "dev:backend": "cmd /c \"cd services\\backend && gradlew.bat bootRun\"",
+    "build:backend": "cmd /c \"cd services\\backend && gradlew.bat build\"",
+    "ai:setup": "powershell -ExecutionPolicy Bypass -File scripts/setup-ai.ps1",
+    "dev:ai": "services\\ai\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --app-dir services/ai --host 0.0.0.0 --port 8001",
+    "infra:up": "docker compose -f infra/docker-compose.yml --env-file infra/.env.example up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml down -v"
+  }
+}
