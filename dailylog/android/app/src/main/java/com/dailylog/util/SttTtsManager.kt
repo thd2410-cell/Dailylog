@@ -67,6 +67,33 @@ class SttManager(private val context: Context) {
         awaitClose { recognizer?.destroy(); recognizer = null }
     }
 
+    /** Screens.kt 등에서 사용하는 콜백 기반 API */
+    fun startListening(onResult: (String) -> Unit) {
+        recognizer?.destroy()
+        recognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
+            setRecognitionListener(object : RecognitionListener {
+                override fun onResults(p: Bundle) {
+                    val arr = p.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    onResult(arr?.firstOrNull() ?: "")
+                }
+                override fun onError(error: Int) { onResult("") }
+                override fun onReadyForSpeech(p: Bundle) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(v: Float) {}
+                override fun onBufferReceived(b: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onPartialResults(p: Bundle) {}
+                override fun onEvent(t: Int, p: Bundle?) {}
+            })
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR")
+        }
+        recognizer?.startListening(intent)
+    }
+
+    fun stopListening() { recognizer?.stopListening() }
     fun stop() { recognizer?.stopListening() }
     fun destroy() { recognizer?.destroy(); recognizer = null }
 }

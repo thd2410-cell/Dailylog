@@ -147,7 +147,7 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
         AppScreen.FORGOT_PASSWORD -> ForgotPasswordScreen(
             state           = authState,
             onSendCode      = { email, onResult -> authVm.forgotPassword(email, onResult) },
-            onResetPassword = { token, pw, onDone -> authVm.resetPassword(token, pw, onDone) },
+            onResetPassword = { token, pw, onDone -> authVm.resetPassword(token, pw) { _ -> onDone() } },
             onBack          = { authVm.resetState(); screen = AppScreen.LOGIN },
         )
 
@@ -336,7 +336,7 @@ private fun MainContent(
             profileState     = profileState,
             updating         = updating,
             onUpdateProfile  = { nick, ag, gen, loc ->
-                profileVm.updateProfile(nick, ag, gen, loc) {}
+                profileVm.updateProfile(nick, ag, gen, loc) { _ -> }
             },
             onChangePassword = { cur, new, onDone ->
                 profileVm.changePassword(cur, new, onDone)
