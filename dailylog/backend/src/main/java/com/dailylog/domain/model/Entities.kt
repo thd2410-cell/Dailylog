@@ -203,6 +203,25 @@ class InsightDaily(
     val percentile: Int,
     val statement: String,
     @Column(name = "sample_n") val sampleN: Int,
+    // 6축 웰니스 percentile 맵 {"stability":72, "achievement":45, ...}
+    @JdbcTypeCode(SqlTypes.JSON) val wellnessPct: Map<String, Int> = emptyMap(),
+    val createdAt: OffsetDateTime = OffsetDateTime.now(),
+)
+
+// ── RecItem (추천 아이템 개별 추적) ───────────────────────────────────────────
+@Entity @Table(name = "rec_items")
+class RecItem(
+    @Id @GeneratedValue(strategy = GenerationType.UUID)
+    val id: UUID = UUID.randomUUID(),
+    @Column(nullable = false) val recId: UUID,
+    @Column(nullable = false) val itemId: String,
+    val score: Double = 0.0,
+    val rank: Int,
+    val reasonCode: String? = null,
+    val strategyHint: String? = null,
+    var rated: Int? = null,
+    var completed: Boolean = false,
+    var completedAt: OffsetDateTime? = null,
     val createdAt: OffsetDateTime = OffsetDateTime.now(),
 )
 

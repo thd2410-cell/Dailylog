@@ -116,6 +116,43 @@ interface InsightDailyRepository : JpaRepository<InsightDaily, UUID> {
     fun findByUserIdAndDateLocal(userId: UUID, dateLocal: LocalDate): InsightDaily?
 }
 
+interface RecItemRepository : JpaRepository<RecItem, UUID> {
+    fun findByRecId(recId: UUID): List<RecItem>
+    fun findByItemIdAndRatedIsNotNull(itemId: String): List<RecItem>
+
+    @Query("""
+        SELECT ri.item_id,
+               AVG(ri.rated)   AS avg_rating,
+               COUNT(*)        AS n
+        FROM rec_items ri
+        JOIN recommendations r ON ri.rec_id = r.rec_id
+        JOIN users u ON r.user_id = u.user_id
+        WHERE u.age_group = :ageGroup
+          AND ri.rated IS NOT NULL
+          AND ri.created_at >= :since
+        GROUP BY ri.item_id
+    """, nativeQuery = true)
+    fun getSegmentRatingStatsByRecItems(
+        @Param("ageGroup") ageGroup: String,
+        @Param("since") since: OffsetDateTime,
+    ): List<Array<Any>>
+
+    @Query("""
+        SELECT ri.item_id, COUNT(*) AS completions
+        FROM rec_items ri
+        JOIN recommendations r ON ri.rec_id = r.rec_id
+        JOIN users u ON r.user_id = u.user_id
+        WHERE u.age_group = :ageGroup
+          AND ri.completed = true
+          AND ri.created_at >= :since
+        GROUP BY ri.item_id
+    """, nativeQuery = true)
+    fun getSegmentCompletionStatsByRecItems(
+        @Param("ageGroup") ageGroup: String,
+        @Param("since") since: OffsetDateTime,
+    ): List<Array<Any>>
+}
+
 interface EventRepository : JpaRepository<Event, UUID> {
     fun existsByEventId(eventId: UUID): Boolean
 

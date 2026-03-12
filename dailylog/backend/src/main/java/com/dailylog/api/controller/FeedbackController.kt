@@ -25,6 +25,7 @@ data class CompleteReq(val itemId: String, val moodAfter: Map<String, Double>? =
 class FeedbackController(
     private val diaryRepo: DiaryEntryRepository,
     private val recRepo: RecommendationRepository,
+    private val recItemRepo: RecItemRepository,
     private val insightRepo: InsightDailyRepository,
     private val eventRepo: EventRepository,
     private val settingsRepo: UserSettingsRepository,
@@ -154,27 +155,33 @@ class FeedbackController(
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "피드백 생성 실패")
         }
 
-        // InsightDaily 저장
+        // InsightDaily 저장 (6축 wellness_pct 포함)
         val insightData = aiRes.insight
+        @Suppress("UNCHECKED_CAST")
+        val wellnessPct = (insightData["wellness_pct"] as? Map<String, Any>)
+            ?.mapValues { (it.value as? Number)?.toInt() ?: 50 } ?: emptyMap()
+
         if (insightRepo.findByUserIdAndDateLocal(userId, d) == null) {
             insightRepo.save(InsightDaily(
-                userId     = userId,
-                dateLocal  = d,
-                segment    = mapOf("age_group" to ageGroup),
-                metric     = insightData["metric"]?.toString() ?: "general",
-                percentile = (insightData["percentile"] as? Number)?.toInt() ?: 50,
-                statement  = insightData["statement"]?.toString() ?: "",
-                sampleN    = (insightData["sample_n"] as? Number)?.toInt() ?: 0,
+                userId      = userId,
+                dateLocal   = d,
+                segment     = mapOf("age_group" to ageGroup),
+                metric      = insightData["metric"]?.toString() ?: "general",
+                percentile  = (insightData["percentile"] as? Number)?.toInt() ?: 50,
+                statement   = insightData["statement"]?.toString() ?: "",
+                sampleN     = (insightData["sample_n"] as? Number)?.toInt() ?: 0,
+                wellnessPct = wellnessPct,
             ))
         }
 
-        // Recommendation 저장 (3개)
+        // Recommendation 저장 (3개) — JSONB 배열 유지 (하위 호환)
         val recItems = aiRes.recommendations.mapIndexed { i, r ->
             mapOf<String, Any>(
-                "item_id"     to (r["item_id"] ?: ""),
-                "score"       to (r["score"] ?: 0),
-                "rank"        to (i + 1),
-                "reason_code" to (r["reason_code"] ?: ""),
+                "item_id"      to (r["item_id"] ?: ""),
+                "score"        to (r["score"] ?: 0),
+                "rank"         to (i + 1),
+                "reason_code"  to (r["reason_code"] ?: ""),
+                "strategy_hint" to (r["strategy_hint"] ?: ""),
             )
         }
         val rec = recRepo.save(Recommendation(
@@ -184,6 +191,18 @@ class FeedbackController(
             modelVersion = aiRes.modelVersion,
             exploration  = aiRes.exploration,
         ))
+
+        // rec_items 개별 행 저장 (쿼리 분석용)
+        aiRes.recommendations.forEachIndexed { i, r ->
+            recItemRepo.save(RecItem(
+                recId        = rec.recId,
+                itemId       = r["item_id"]?.toString() ?: "",
+                score        = (r["score"] as? Number)?.toDouble() ?: 0.0,
+                rank         = i + 1,
+                reasonCode   = r["reason_code"]?.toString(),
+                strategyHint = r["strategy_hint"]?.toString(),
+            ))
+        }
 
         // impression 이벤트
         aiRes.recommendations.forEachIndexed { i, r ->
@@ -221,8 +240,9 @@ class FeedbackController(
     @PostMapping("/rate")
     fun rate(@RequestBody req: RateReq): Map<String, Boolean> {
         val userId = SecurityUtils.currentUserId()
-        require(req.rating in 1..5) { throw ResponseStatusException(HttpStatus.BAD_REQUEST, "rating must be 1-5") }
+        if (req.rating !in 1..5) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "rating must be 1-5")
 
+        // events 로그
         eventRepo.save(Event(
             eventId   = UUID.randomUUID(),
             userId    = userId,
@@ -232,8 +252,16 @@ class FeedbackController(
             payload   = mapOf("rating" to req.rating, "rec_id" to req.recId),
         ))
 
-        val rec = recRepo.findById(UUID.fromString(req.recId)).orElse(null)
-        rec?.let { it.chosenItemId = req.itemId; recRepo.save(it) }
+        // rec_items 평점 업데이트
+        val recId = runCatching { UUID.fromString(req.recId) }.getOrNull()
+        if (recId != null) {
+            recItemRepo.findByRecId(recId)
+                .firstOrNull { it.itemId == req.itemId }
+                ?.let { it.rated = req.rating; recItemRepo.save(it) }
+
+            val rec = recRepo.findById(recId).orElse(null)
+            rec?.let { it.chosenItemId = req.itemId; recRepo.save(it) }
+        }
 
         return mapOf("ok" to true)
     }
@@ -242,6 +270,8 @@ class FeedbackController(
     @PostMapping("/complete")
     fun complete(@RequestBody req: CompleteReq): Map<String, Boolean> {
         val userId = SecurityUtils.currentUserId()
+
+        // events 로그
         eventRepo.save(Event(
             eventId   = UUID.randomUUID(),
             userId    = userId,
@@ -250,6 +280,13 @@ class FeedbackController(
             itemId    = req.itemId,
             payload   = mapOf("mood_after" to (req.moodAfter ?: emptyMap<String, Double>())),
         ))
+
+        // rec_items 완료 표시 (가장 최근 미완료 행)
+        recItemRepo.findByItemIdAndRatedIsNotNull(req.itemId)
+            .filter { !it.completed }
+            .maxByOrNull { it.createdAt }
+            ?.let { it.completed = true; it.completedAt = OffsetDateTime.now(); recItemRepo.save(it) }
+
         return mapOf("ok" to true)
     }
 }
