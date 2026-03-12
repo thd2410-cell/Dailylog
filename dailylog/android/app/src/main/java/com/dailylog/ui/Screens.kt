@@ -1,1127 +1,1232 @@
 package com.dailylog.ui
 
-import androidx.compose.animation.*
-import androidx.compose.foundation.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.draw.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.*
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.*
-import androidx.compose.ui.text.style.*
-import androidx.compose.ui.unit.*
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.dailylog.data.remote.dto.*
 import com.dailylog.util.SttManager
 import com.dailylog.util.TtsManager
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import kotlin.math.*
 
-// ── 디자인 토큰 ──────────────────────────────────────────────────────────────
-object DL {
-    val Cream   = Color(0xFFF7F3EE)
-    val Ink     = Color(0xFF1A1614)
-    val Soft    = Color(0xFF7A6F68)
-    val Line    = Color(0xFFE4DDD6)
-    val Accent  = Color(0xFFC26A3D)
-    val Accent2 = Color(0xFF4A7C8E)
-    val Green   = Color(0xFF4A8C6A)
-    val CardBg  = Color(0xFFFFFFFF)
+// ── Wellness 색상 정의 ──────────────────────────────────────────────────────────
+private val WellnessColors = mapOf(
+    "stability"   to Color(0xFF4A90D9),
+    "achievement" to Color(0xFF4CAF50),
+    "energy"      to Color(0xFFFF9800),
+    "connection"  to Color(0xFF9C27B0),
+    "joy"         to Color(0xFFFFC107),
+    "ease"        to Color(0xFF009688),
+)
+private val WellnessKo = mapOf(
+    "stability"   to "안정감",
+    "achievement" to "성취감",
+    "energy"      to "활력",
+    "connection"  to "유대감",
+    "joy"         to "즐거움",
+    "ease"        to "여유",
+)
+private val EkmanKo = mapOf(
+    "anger"     to "분노",
+    "disgust"   to "혐오",
+    "fear"      to "두려움",
+    "happiness" to "행복",
+    "sadness"   to "슬픔",
+    "surprise"  to "놀람",
+    "neutral"   to "평범",
+)
+private fun ekmanEmoji(emotion: String) = when (emotion) {
+    "anger"     -> "😡"
+    "disgust"   -> "🤢"
+    "fear"      -> "😨"
+    "happiness" -> "😊"
+    "sadness"   -> "😢"
+    "surprise"  -> "😮"
+    else        -> "😐"
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// HomeScreen
-// ─────────────────────────────────────────────────────────────────────────────
+// ── LoginScreen ───────────────────────────────────────────────────────────────
+
+@Composable
+fun LoginScreen(
+    state: AuthUiState,
+    onLogin: (String, String) -> Unit,
+    onRegister: () -> Unit,
+    onForgotPassword: () -> Unit,
+) {
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 28.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+
+            Text("DailyLog", style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold))
+            Text("나의 하루를 기록해보세요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            Spacer(Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = username, onValueChange = { username = it },
+                label = { Text("아이디 또는 이메일") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            )
+
+            OutlinedTextField(
+                value = password, onValueChange = { password = it },
+                label = { Text("비밀번호") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = null)
+                    }
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus(); onLogin(username, password) }),
+            )
+
+            if (state is AuthUiState.Error) {
+                Text(state.msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+
+            Button(
+                onClick = { focusManager.clearFocus(); onLogin(username, password) },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                enabled = state !is AuthUiState.Loading,
+            ) {
+                if (state is AuthUiState.Loading) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary)
+                else Text("로그인", style = MaterialTheme.typography.titleMedium)
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onRegister) { Text("회원가입") }
+                Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onForgotPassword) { Text("비밀번호 찾기") }
+            }
+        }
+    }
+}
+
+// ── RegisterScreen (5-page flow) ──────────────────────────────────────────────
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RegisterScreen(
+    state: AuthUiState,
+    onRegister: (RegisterReq) -> Unit,
+    onBack: () -> Unit,
+) {
+    var page by remember { mutableStateOf(0) }
+
+    // Page 1
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordConfirm by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+
+    // Page 2
+    var email by remember { mutableStateOf("") }
+    var birthday by remember { mutableStateOf("") }
+    var gender by remember { mutableStateOf("") }
+    var job by remember { mutableStateOf("") }
+    var region by remember { mutableStateOf("") }
+
+    // Page 3
+    var selectedPurpose by remember { mutableStateOf("") }
+    val purposes = listOf("꾸준히 일기 써보기", "나의 기분을 정리하기", "오늘 있었던 일을 정리하기")
+
+    // Page 4
+    val allInterests = listOf("노래","게임","러닝","웹툰","반려동물","SNS","건강","독서","스타트업","재테크","커리어","자기계발","사진","영상","패션","뷰티","강좌","테크","창작","인테리어","드라마","영화","전시","아이들","헬스","요리")
+    val selectedInterests = remember { mutableStateListOf<String>() }
+
+    // Page 5
+    var privacyConsented by remember { mutableStateOf(false) }
+    var pageError by remember { mutableStateOf("") }
+
+    fun validatePage(): Boolean {
+        pageError = ""
+        return when (page) {
+            0 -> when {
+                username.isBlank()     -> { pageError = "아이디를 입력해주세요."; false }
+                username.length < 3    -> { pageError = "아이디는 3자 이상이어야 합니다."; false }
+                password.isBlank()     -> { pageError = "비밀번호를 입력해주세요."; false }
+                password.length < 6    -> { pageError = "비밀번호는 6자 이상이어야 합니다."; false }
+                password != passwordConfirm -> { pageError = "비밀번호가 일치하지 않습니다."; false }
+                name.isBlank()         -> { pageError = "이름을 입력해주세요."; false }
+                else -> true
+            }
+            1 -> when {
+                email.isBlank() -> { pageError = "이메일을 입력해주세요."; false }
+                !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() -> { pageError = "올바른 이메일 형식이 아닙니다."; false }
+                else -> true
+            }
+            2 -> if (selectedPurpose.isEmpty()) { pageError = "목적을 선택해주세요."; false } else true
+            4 -> if (!privacyConsented) { pageError = "개인정보 수집에 동의해주세요."; false } else true
+            else -> true
+        }
+    }
+
+    val ageGroup = if (birthday.length >= 4) runCatching {
+        val age = 2025 - birthday.take(4).toInt()
+        when { age < 20 -> "10s"; age < 30 -> "20s"; age < 40 -> "30s"; age < 50 -> "40s"; else -> "50s" }
+    }.getOrDefault("20s") else "20s"
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("회원가입 (${page + 1}/5)") },
+                navigationIcon = {
+                    IconButton(onClick = { if (page > 0) page-- else onBack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
+                    }
+                },
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LinearProgressIndicator(progress = { (page + 1) / 5f }, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(4.dp))
+
+            when (page) {
+                0 -> {
+                    Text("기본 정보", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    var pwV by remember { mutableStateOf(false) }
+                    var pwcV by remember { mutableStateOf(false) }
+                    OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text("아이디 *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("비밀번호 * (6자 이상)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = if (pwV) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { IconButton(onClick = { pwV = !pwV }) { Icon(if (pwV) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null) } })
+                    OutlinedTextField(value = passwordConfirm, onValueChange = { passwordConfirm = it }, label = { Text("비밀번호 확인 *") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = if (pwcV) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { IconButton(onClick = { pwcV = !pwcV }) { Icon(if (pwcV) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null) } })
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("이름 *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                1 -> {
+                    Text("추가 정보", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("이메일 *") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    OutlinedTextField(value = birthday, onValueChange = { birthday = it }, label = { Text("생년월일 (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("예: 1995-03-15") })
+                    Text("성별", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("남" to "male", "여" to "female", "기타" to "other").forEach { (label, value) ->
+                            FilterChip(selected = gender == value, onClick = { gender = if (gender == value) "" else value }, label = { Text(label) })
+                        }
+                    }
+                    OutlinedTextField(value = job, onValueChange = { job = it }, label = { Text("직업") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = region, onValueChange = { region = it }, label = { Text("지역") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                2 -> {
+                    Text("일기 목적", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    Text("어떤 목적으로 일기를 쓰시나요?", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    purposes.forEach { p ->
+                        val sel = selectedPurpose == p
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { selectedPurpose = p },
+                            colors = CardDefaults.cardColors(containerColor = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
+                            border = if (sel) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = sel, onClick = { selectedPurpose = p })
+                                Spacer(Modifier.width(8.dp))
+                                Text(p, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+                3 -> {
+                    Text("관심사 선택", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    Text("관심 있는 분야를 선택해주세요 (선택사항)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        allInterests.forEach { interest ->
+                            val sel = interest in selectedInterests
+                            FilterChip(selected = sel, onClick = { if (sel) selectedInterests.remove(interest) else selectedInterests.add(interest) }, label = { Text(interest) })
+                        }
+                    }
+                }
+                4 -> {
+                    Text("개인정보 수집 동의", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("개인정보 수집 및 이용 동의", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                            Text("수집 항목: 아이디, 이름, 이메일, 생년월일, 성별, 직업, 지역\n수집 목적: 서비스 제공, 개인화 추천, 감정 분석\n보유 기간: 회원 탈퇴 시까지", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = privacyConsented, onCheckedChange = { privacyConsented = it })
+                        Text("개인정보 수집 및 이용에 동의합니다 *", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
+            if (pageError.isNotBlank()) Text(pageError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (state is AuthUiState.Error) Text(state.msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+
+            Button(
+                onClick = {
+                    if (!validatePage()) return@Button
+                    if (page < 4) { page++ } else {
+                        onRegister(RegisterReq(
+                            username = username, password = password, passwordConfirm = passwordConfirm,
+                            name = name, email = email, birthday = birthday.ifBlank { null },
+                            gender = gender.ifBlank { null }, job = job.ifBlank { null },
+                            region = region.ifBlank { null }, ageGroup = ageGroup,
+                            privacyConsented = privacyConsented, nickname = name,
+                        ))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                enabled = state !is AuthUiState.Loading,
+            ) {
+                if (state is AuthUiState.Loading && page == 4) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary)
+                else Text(if (page < 4) "다음" else "회원가입 완료", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+// ── ForgotPasswordScreen ──────────────────────────────────────────────────────
+
+@Composable
+fun ForgotPasswordScreen(
+    state: AuthUiState,
+    onSendCode: (String, (String, String?) -> Unit) -> Unit,
+    onResetPassword: (String, String, () -> Unit) -> Unit,
+    onBack: () -> Unit,
+) {
+    var email by remember { mutableStateOf("") }
+    var codeSent by remember { mutableStateOf(false) }
+    var resetToken by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    Scaffold(topBar = { TopAppBar(title = { Text("비밀번호 찾기") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (!codeSent) {
+                Text("가입한 이메일 주소를 입력하시면 재설정 코드를 발송해드립니다.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("이메일") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                if (state is AuthUiState.Error) Text(state.msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { onSendCode(email) { msg, token -> message = msg; if (token != null) { resetToken = token; codeSent = true } } }, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = state !is AuthUiState.Loading) {
+                    if (state is AuthUiState.Loading) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary) else Text("인증 코드 발송")
+                }
+            } else {
+                Text("새 비밀번호를 설정해주세요.", style = MaterialTheme.typography.bodyMedium)
+                var pwV by remember { mutableStateOf(false) }
+                OutlinedTextField(value = newPassword, onValueChange = { newPassword = it }, label = { Text("새 비밀번호") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = if (pwV) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = { IconButton(onClick = { pwV = !pwV }) { Icon(if (pwV) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null) } })
+                if (state is AuthUiState.Error) Text(state.msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { onResetPassword(resetToken, newPassword) { onBack() } }, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = state !is AuthUiState.Loading) {
+                    if (state is AuthUiState.Loading) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary) else Text("비밀번호 재설정")
+                }
+            }
+        }
+    }
+}
+
+// ── OnboardingScreen ──────────────────────────────────────────────────────────
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OnboardingScreen(state: OnboardingUiState, onSubmit: (List<String>, List<String>) -> Unit) {
+    var selectedPurpose by remember { mutableStateOf("") }
+    val selectedInterests = remember { mutableStateListOf<String>() }
+    val purposes  = listOf("꾸준히 일기 써보기", "나의 기분을 정리하기", "오늘 있었던 일을 정리하기")
+    val interests = listOf("노래","게임","러닝","웹툰","반려동물","SNS","건강","독서","스타트업","재테크","커리어","자기계발","사진","영상","패션","뷰티","강좌","테크","창작","인테리어","드라마","영화","전시","아이들","헬스","요리")
+
+    Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Spacer(Modifier.height(16.dp))
+        Text("DailyLog를 어떻게 활용하시겠어요?", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
+        Text("일기 목적을 하나 선택해주세요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        purposes.forEach { p ->
+            val sel = selectedPurpose == p
+            Card(modifier = Modifier.fillMaxWidth().clickable { selectedPurpose = p },
+                colors = CardDefaults.cardColors(containerColor = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
+                border = if (sel) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = sel, onClick = { selectedPurpose = p })
+                    Spacer(Modifier.width(8.dp))
+                    Text(p, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+        Divider()
+        Text("관심사를 선택해주세요", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            interests.forEach { interest ->
+                val sel = interest in selectedInterests
+                FilterChip(selected = sel, onClick = { if (sel) selectedInterests.remove(interest) else selectedInterests.add(interest) }, label = { Text(interest) })
+            }
+        }
+        if (state is OnboardingUiState.Error) Text(state.msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Button(onClick = { if (selectedPurpose.isNotBlank()) onSubmit(listOf(selectedPurpose), selectedInterests.toList()) }, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = selectedPurpose.isNotBlank() && state !is OnboardingUiState.Loading) {
+            if (state is OnboardingUiState.Loading) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary) else Text("시작하기", style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+// ── HomeScreen (4 cards) ──────────────────────────────────────────────────────
+
 @Composable
 fun HomeScreen(
     todayEntry: DiaryEntryRes?,
-    nickname: String? = null,
+    nickname: String?,
     onStartCheckin: () -> Unit,
     onViewDiary: () -> Unit,
     onViewFeedback: () -> Unit,
     onViewCalendar: () -> Unit,
-    onViewProfile: () -> Unit = {},
+    onViewProfile: () -> Unit,
+    onViewInsightGraph: () -> Unit,
 ) {
-    val today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy년 M월 d일 (EEE)", java.util.Locale.KOREAN))
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(DL.Cream)
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 88.dp)
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(24.dp, 32.dp, 16.dp, 0.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Surface(shape = RoundedCornerShape(20.dp), color = DL.Ink) {
-                    Text("📅  $today", color = DL.Cream, fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium, modifier = Modifier.padding(12.dp, 6.dp))
+    Scaffold(topBar = { TopAppBar(title = { Text("DailyLog", fontWeight = FontWeight.Bold) }, actions = { IconButton(onClick = onViewProfile) { Icon(Icons.Filled.Person, "프로필") } }) }) { padding ->
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize().padding(padding)) {
+            item {
+                Text(if (nickname.isNullOrBlank()) "안녕하세요!" else "안녕하세요, ${nickname}님!", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
+                Text(LocalDate.now().format(DateTimeFormatter.ofPattern("M월 d일 EEEE", java.util.Locale.KOREAN)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            item {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), onClick = if (todayEntry == null) onStartCheckin else onViewDiary) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Edit, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("오늘의 일기", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                        if (todayEntry == null) {
+                            Text("오늘 하루를 기록해보세요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Button(onClick = onStartCheckin, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("일기 시작하기")
+                            }
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(ekmanEmoji(todayEntry.dominantEmotion), fontSize = 24.sp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(todayEntry.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text(todayEntry.content, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
                 }
-                Spacer(Modifier.height(16.dp))
-                val greet = if (!nickname.isNullOrBlank()) "안녕하세요, ${nickname}님!\n오늘 하루 어떠셨나요?"
-                            else "안녕하세요,\n오늘 하루 어떠셨나요?"
-                Text(greet, fontSize = 28.sp, fontWeight = FontWeight.Light, lineHeight = 38.sp, color = DL.Ink)
-                Text("잠깐 대화하며 오늘을 기록해보세요.",
-                    fontSize = 14.sp, color = DL.Soft, modifier = Modifier.padding(top = 6.dp))
             }
-            IconButton(onClick = onViewProfile) {
-                Icon(Icons.Default.AccountCircle, contentDescription = "프로필", tint = DL.Soft,
-                    modifier = Modifier.size(32.dp))
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Card(modifier = Modifier.weight(1f), onClick = onViewCalendar) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Filled.CalendarMonth, null, modifier = Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text("캘린더", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                        }
+                    }
+                    Card(modifier = Modifier.weight(1f), onClick = onViewFeedback) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Filled.Insights, null, modifier = Modifier.size(32.dp), tint = MaterialTheme.colorScheme.tertiary)
+                            Text("피드백", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                        }
+                    }
+                }
             }
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        HomeCard(
-            icon   = "✍️",
-            title  = if (todayEntry == null) "오늘 일기 작성하기" else "오늘 일기 다시 보기",
-            desc   = if (todayEntry == null) "AI와 대화하며 오늘의 하루를 일기로 남겨보세요." else todayEntry.title,
-            accent = true,
-            onClick = if (todayEntry == null) onStartCheckin else onViewDiary,
-        )
-
-        if (todayEntry != null) {
-            HomeCard("💡", "오늘의 피드백", "인사이트와 추천 활동을 확인하세요.", onClick = onViewFeedback)
-        }
-
-        HomeCard("📖", "일기 작성 시작", "새로운 체크인을 시작합니다.", onClick = onStartCheckin)
-
-        // Fix 11: 캘린더 카드 추가 — 기존에 진입 방법이 없었음
-        HomeCard("📅", "일기 캘린더", "지난 기록을 날짜별로 돌아보세요.", onClick = onViewCalendar)
-    }
-}
-
-@Composable
-private fun HomeCard(icon: String, title: String, desc: String, accent: Boolean = false, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp).clickable(onClick = onClick),
-        shape  = RoundedCornerShape(16.dp),
-        color  = if (accent) DL.Ink else DL.CardBg,
-        border = if (!accent) BorderStroke(1.dp, DL.Line) else null,
-    ) {
-        Column(Modifier.padding(20.dp)) {
-            Text(icon, fontSize = 28.sp)
-            Spacer(Modifier.height(8.dp))
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                color = if (accent) DL.Cream else DL.Ink)
-            Spacer(Modifier.height(4.dp))
-            Text(desc, fontSize = 13.sp, color = if (accent) DL.Cream.copy(alpha = .6f) else DL.Soft,
-                lineHeight = 20.sp)
+            item {
+                Card(modifier = Modifier.fillMaxWidth(), onClick = onViewInsightGraph) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.BarChart, null, modifier = Modifier.size(28.dp), tint = MaterialTheme.colorScheme.secondary)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("웰니스 그래프", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                            Text("6가지 웰니스 지표 확인", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// CheckinScreen
-// ─────────────────────────────────────────────────────────────────────────────
-private val SLOTS   = listOf("event","cause","highlight","challenge","tomorrow","reflection")
-private val SLOT_KO = mapOf(
-    "event" to "오늘의 사건", "cause" to "원인",
-    "highlight" to "하이라이트", "challenge" to "어려움",
-    "tomorrow" to "내일 계획", "reflection" to "돌아보기",
-)
+// ── CheckinScreen ─────────────────────────────────────────────────────────────
 
 @Composable
 fun CheckinScreen(
     state: CheckinUiState,
     filledSlots: Set<String>,
-    sttEnabled: Boolean,       // Fix 6: 권한 상태 파라미터
-    sttManager: SttManager,
-    ttsManager: TtsManager,
-    onAnswer: (Map<String, Any>) -> Unit,
-    onRetry: () -> Unit,       // Fix 10: 재시도 콜백
-    onBack: () -> Unit,
-) {
-    Column(Modifier.fillMaxSize().background(DL.Cream)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp, 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "뒤로", tint = DL.Ink) }
-            Spacer(Modifier.weight(1f))
-            if (state is CheckinUiState.Question) {
-                Text("턴 ${filledSlots.size + 1} / 7", fontSize = 13.sp, color = DL.Soft)
-            }
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(48.dp))
-        }
-
-        Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            SLOTS.forEach { slot ->
-                Box(
-                    Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp))
-                        .background(when {
-                            slot in filledSlots -> DL.Accent
-                            state is CheckinUiState.Question && state.q.slot == slot -> DL.Accent.copy(.4f)
-                            else -> DL.Line
-                        })
-                )
-            }
-        }
-
-        when (state) {
-            CheckinUiState.Idle,
-            CheckinUiState.LoadingQuestion -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CircularProgressIndicator(color = DL.Accent)
-                    Text("질문 준비 중…", color = DL.Soft)
-                }
-            }
-
-            CheckinUiState.GeneratingDiary -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CircularProgressIndicator(color = DL.Accent)
-                    Text("일기를 작성하고 있어요…", fontSize = 18.sp, color = DL.Ink)
-                    Text("잠시만 기다려주세요", color = DL.Soft)
-                }
-            }
-
-            is CheckinUiState.Question ->
-                QuestionCard(q = state.q, sttEnabled = sttEnabled,
-                    sttManager = sttManager, ttsManager = ttsManager, onAnswer = onAnswer)
-
-            is CheckinUiState.Error -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("⚠️ ${state.msg}", color = DL.Ink, textAlign = TextAlign.Center)
-                    if (state.canRetry) {
-                        // Fix 10: onClick = {} → onRetry 연결
-                        Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = DL.Accent)) {
-                            Text("다시 시도")
-                        }
-                    }
-                }
-            }
-
-            is CheckinUiState.DiaryReady -> {} // MainActivity에서 화면 전환 처리
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun QuestionCard(
-    q: NextQuestionRes,
     sttEnabled: Boolean,
     sttManager: SttManager,
     ttsManager: TtsManager,
     onAnswer: (Map<String, Any>) -> Unit,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    onGenerateDiary: () -> Unit = {},
 ) {
-    var textAnswer  by remember(q.slot) { mutableStateOf("") }
+    val slotNames = listOf("event","emotion","cause","highlight","challenge","tomorrow","reflection")
+    var showGenConfirm by remember { mutableStateOf(false) }
     var isListening by remember { mutableStateOf(false) }
+    var answerAck by remember { mutableStateOf(false) }
+    var textInput by remember { mutableStateOf("") }
 
-    val scope = rememberCoroutineScope()
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
-    ) {
-        Spacer(Modifier.height(16.dp))
-        Surface(modifier = Modifier.padding(start = 24.dp), shape = RoundedCornerShape(6.dp), color = DL.Accent.copy(alpha = .1f)) {
-            Text(SLOT_KO[q.slot] ?: q.slot ?: "", color = DL.Accent, fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(9.dp, 4.dp))
+    LaunchedEffect(state) {
+        if (state is CheckinUiState.Question) {
+            answerAck = false
+            ttsManager.speak(state.q.question ?: "")
         }
+    }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(24.dp, 12.dp),
-            shape  = RoundedCornerShape(16.dp), color = DL.CardBg, border = BorderStroke(1.dp, DL.Line),
-        ) {
-            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.Top) {
-                Text(q.question ?: "", fontSize = 18.sp, fontWeight = FontWeight.Light,
-                    lineHeight = 28.sp, color = DL.Ink, modifier = Modifier.weight(1f))
-                IconButton(onClick = { ttsManager.speak(q.question ?: "") }) {
-                    Icon(Icons.Default.VolumeUp, contentDescription = "읽기", tint = DL.Soft)
+    if (showGenConfirm) {
+        AlertDialog(
+            onDismissRequest = { showGenConfirm = false },
+            title = { Text("일기 생성") },
+            text = { Text("지금까지 답변한 내용으로 일기를 생성할까요?\n(${filledSlots.size}/7 슬롯 완료)") },
+            confirmButton = { TextButton(onClick = { showGenConfirm = false; onGenerateDiary() }) { Text("생성하기") } },
+            dismissButton = { TextButton(onClick = { showGenConfirm = false }) { Text("계속 답변하기") } },
+        )
+    }
+
+    Scaffold(topBar = { TopAppBar(title = { Text("오늘의 체크인") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) }) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            when (state) {
+                is CheckinUiState.Idle, CheckinUiState.LoadingQuestion -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        CircularProgressIndicator()
+                        Text("질문을 불러오는 중...", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-            }
-        }
-
-        OutlinedTextField(
-                    value = textAnswer, onValueChange = { textAnswer = it },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).heightIn(min = 96.dp),
-                    placeholder = { Text("자유롭게 적어보세요…", color = DL.Soft) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = DL.Accent, unfocusedBorderColor = DL.Line),
-                    shape = RoundedCornerShape(14.dp),
-                    trailingIcon = {
-                        // Fix 6: 마이크 권한 없으면 버튼 비활성화
-                        IconButton(
-                            enabled = sttEnabled,
-                            onClick = {
-                                if (isListening) { sttManager.stop(); isListening = false }
-                                else {
-                                    isListening = true
-                                    scope.launch {
-                                        sttManager.listen().collect { result ->
-                                            when (result) {
-                                                is com.dailylog.util.SttResult.Partial -> textAnswer = result.text
-                                                is com.dailylog.util.SttResult.Final   -> { textAnswer = result.text; isListening = false }
-                                                is com.dailylog.util.SttResult.Error   -> isListening = false
-                                            }
-                                        }
-                                    }
+                is CheckinUiState.Question -> {
+                    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            slotNames.forEach { slot ->
+                                Box(Modifier.size(10.dp).clip(CircleShape).background(if (slot in filledSlots) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant))
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(state.q.question ?: "", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium), textAlign = TextAlign.Center, lineHeight = 36.sp)
+                            if (answerAck) Text("✓ 답변이 기록되었어요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            if (sttEnabled) {
+                                FloatingActionButton(
+                                    onClick = {
+                                        if (isListening) { sttManager.stopListening(); isListening = false }
+                                        else { isListening = true; sttManager.startListening { text -> isListening = false; if (text.isNotBlank()) { answerAck = true; onAnswer(mapOf("text" to text)) } } }
+                                    },
+                                    containerColor = if (isListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(72.dp),
+                                ) { Icon(if (isListening) Icons.Filled.Stop else Icons.Filled.Mic, null, modifier = Modifier.size(32.dp)) }
+                                Text(if (isListening) "듣고 있어요... 탭하여 종료" else "마이크를 눌러 답변하세요", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                OutlinedTextField(value = textInput, onValueChange = { textInput = it }, label = { Text("답변 입력") }, modifier = Modifier.fillMaxWidth(),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                    keyboardActions = KeyboardActions(onSend = { if (textInput.isNotBlank()) { answerAck = true; onAnswer(mapOf("text" to textInput)); textInput = "" } }))
+                                Button(onClick = { if (textInput.isNotBlank()) { answerAck = true; onAnswer(mapOf("text" to textInput)); textInput = "" } }, modifier = Modifier.fillMaxWidth()) { Text("답변 저장") }
+                            }
+                            if (filledSlots.size >= 5) {
+                                OutlinedButton(onClick = { showGenConfirm = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                                    Icon(Icons.Filled.AutoAwesome, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                                    Text("일기 생성하기 (${filledSlots.size}/7)", style = MaterialTheme.typography.titleSmall)
                                 }
                             }
-                        ) {
-                            Icon(
-                                if (isListening) Icons.Default.MicOff else Icons.Default.Mic,
-                                contentDescription = "음성 입력",
-                                tint = when {
-                                    !sttEnabled  -> DL.Line
-                                    isListening  -> DL.Accent
-                                    else         -> DL.Soft
-                                },
-                            )
                         }
                     }
-        )
-
-        Spacer(Modifier.height(20.dp))
-
-        val isEnabled = textAnswer.isNotBlank()
-        Button(
-            onClick = {
-                val payload = mapOf("text" to textAnswer)
-                onAnswer(payload)
-            },
-            enabled  = isEnabled,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(52.dp),
-            shape    = RoundedCornerShape(14.dp),
-            colors   = ButtonDefaults.buttonColors(containerColor = DL.Ink, disabledContainerColor = DL.Line),
-        ) {
-            Text("답하기 →", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                is CheckinUiState.GeneratingDiary -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        CircularProgressIndicator(Modifier.size(56.dp), strokeWidth = 4.dp)
+                        Text("일기를 쓰고 있어요...", style = MaterialTheme.typography.titleMedium)
+                        Text("AI가 오늘 하루를 정리하고 있습니다", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                is CheckinUiState.DiaryReady -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Icon(Icons.Filled.CheckCircle, null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text("일기가 완성되었어요!", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    }
+                }
+                is CheckinUiState.Error -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp)) {
+                        Icon(Icons.Filled.ErrorOutline, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.error)
+                        Text(state.msg, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
+                        if (state.canRetry) Button(onClick = onRetry) { Text("다시 시도") }
+                    }
+                }
+            }
         }
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DiaryScreen
-// ─────────────────────────────────────────────────────────────────────────────
+// ── DiaryScreen ───────────────────────────────────────────────────────────────
+
 @Composable
 fun DiaryScreen(
     entry: DiaryEntryRes,
     ttsManager: TtsManager,
     onFeedback: () -> Unit,
     onBack: () -> Unit,
+    onEdit: (DiaryEditReq) -> Unit,
+    onArchive: () -> Unit,
+    diaryEditState: DiaryEditState,
 ) {
-    Column(
-        Modifier.fillMaxSize().background(DL.Cream).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
-    ) {
-        Row(Modifier.fillMaxWidth().padding(16.dp, 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "뒤로", tint = DL.Ink) }
-            Spacer(Modifier.weight(1f))
-            Text("오늘의 일기", fontSize = 18.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { ttsManager.speakDiarySummary(entry.title, entry.content) }) {
-                Icon(Icons.Default.VolumeUp, contentDescription = "읽기", tint = DL.Soft)
-            }
-        }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showArchiveConfirm by remember { mutableStateOf(false) }
 
-        Column(Modifier.padding(24.dp, 0.dp)) {
-            Text(entry.createdAt.take(10), fontSize = 12.sp, color = DL.Soft, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(6.dp))
-            Text(entry.title, fontSize = 24.sp, fontWeight = FontWeight.Light, lineHeight = 32.sp)
-            Spacer(Modifier.height(12.dp))
+    LaunchedEffect(diaryEditState) { if (diaryEditState is DiaryEditState.Success) showEditDialog = false }
 
-            // Fix 13: toInt() + toInt().coerceIn 으로 소수점 제거
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val mv = entry.moodVector
-                fun pct(v: Double?) = (((v ?: 0.0) + 1.0) * 50.0).toInt().coerceIn(0, 100)
-                MoodChip("안정 ${pct(mv["stability"])}%", DL.Accent2.copy(.12f), DL.Accent2)
-                MoodChip("활력 ${pct(mv["vitality"])}%",  DL.Green.copy(.12f),   DL.Green)
-                MoodChip("만족 ${pct(mv["satisfaction"])}%", DL.Accent.copy(.12f), DL.Accent)
-            }
-        }
+    if (showEditDialog) DiaryEditDialog(entry = entry, onSave = onEdit, onDismiss = { showEditDialog = false })
+    if (showArchiveConfirm) AlertDialog(
+        onDismissRequest = { showArchiveConfirm = false },
+        title = { Text("일기 보관") }, text = { Text("이 일기를 보관함으로 이동할까요?") },
+        confirmButton = { TextButton(onClick = { showArchiveConfirm = false; onArchive() }) { Text("보관") } },
+        dismissButton = { TextButton(onClick = { showArchiveConfirm = false }) { Text("취소") } },
+    )
 
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(24.dp, 16.dp),
-            shape  = RoundedCornerShape(16.dp), color = DL.CardBg, border = BorderStroke(1.dp, DL.Line),
-        ) {
-            Text(entry.content, fontSize = 15.sp, lineHeight = 26.sp, color = Color(0xFF2C2521),
-                modifier = Modifier.padding(20.dp))
-        }
-
-        val tomorrow = entry.tomorrowAction["text"]?.toString()
-        if (!tomorrow.isNullOrBlank()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                shape  = RoundedCornerShape(12.dp), color = DL.Accent2.copy(.08f),
-            ) {
-                Text("🌅 내일의 다짐: $tomorrow", fontSize = 13.sp, color = DL.Accent2,
-                    fontWeight = FontWeight.Medium, modifier = Modifier.padding(16.dp))
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            entry.tags.forEach { tag ->
-                Surface(shape = RoundedCornerShape(6.dp), color = DL.Line) {
-                    Text("#$tag", fontSize = 12.sp, color = DL.Soft, modifier = Modifier.padding(9.dp, 3.dp))
-                }
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-        Button(
-            onClick  = onFeedback,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(52.dp),
-            shape    = RoundedCornerShape(14.dp),
-            colors   = ButtonDefaults.buttonColors(containerColor = DL.Accent),
-        ) {
-            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-            Text("오늘의 피드백 보기", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-@Composable
-private fun MoodChip(text: String, bg: Color, textColor: Color) {
-    Surface(shape = RoundedCornerShape(20.dp), color = bg) {
-        Text(text, fontSize = 12.sp, color = textColor, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(12.dp, 5.dp))
-    }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// FeedbackScreen
-// ─────────────────────────────────────────────────────────────────────────────
-@Composable
-fun FeedbackScreen(
-    state: FeedbackUiState,
-    onItemChosen: (String) -> Unit,
-    onRating: (String, Int) -> Unit,
-    onComplete: (String) -> Unit,
-    onRetry: () -> Unit,   // Fix 11: retry 콜백
-    onBack: () -> Unit,
-) {
-    Column(Modifier.fillMaxSize().background(DL.Cream)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp, 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "뒤로", tint = DL.Ink) }
-            Spacer(Modifier.weight(1f))
-            Text("오늘의 피드백", fontSize = 18.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(48.dp))
-        }
-
-        when (state) {
-            FeedbackUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CircularProgressIndicator(color = DL.Accent)
-                    Text("인사이트를 분석하고 있어요…", color = DL.Soft)
-                }
-            }
-            is FeedbackUiState.Error -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("⚠️ ${state.msg}", color = DL.Soft, textAlign = TextAlign.Center)
-                    // Fix 11: Error에 retry 버튼 추가
-                    Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = DL.Accent)) {
-                        Text("다시 시도")
+    Scaffold(topBar = { TopAppBar(
+        title = { Text("일기") },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
+        actions = {
+            IconButton(onClick = { ttsManager.speak(entry.title + ". " + entry.content) }) { Icon(Icons.Filled.VolumeUp, "TTS") }
+            IconButton(onClick = { showEditDialog = true }) { Icon(Icons.Filled.Edit, "수정") }
+            IconButton(onClick = { showArchiveConfirm = true }) { Icon(Icons.Filled.Archive, "보관") }
+        },
+    ) }) { padding ->
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize().padding(padding)) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(ekmanEmoji(entry.dominantEmotion), fontSize = 32.sp)
+                    Column {
+                        Text(runCatching { LocalDate.parse(entry.createdAt.take(10)).format(DateTimeFormatter.ofPattern("M월 d일 EEEE", java.util.Locale.KOREAN)) }.getOrDefault(entry.createdAt.take(10)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(EkmanKo[entry.dominantEmotion] ?: entry.dominantEmotion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
-            is FeedbackUiState.Ready -> FeedbackContent(state.res, onItemChosen, onRating, onComplete)
-        }
-    }
-}
-
-@Composable
-private fun FeedbackContent(
-    res: FeedbackRes,
-    onItemChosen: (String) -> Unit,
-    onRating: (String, Int) -> Unit,
-    onComplete: (String) -> Unit,
-) {
-    LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(24.dp, 0.dp, 24.dp, 16.dp),
-                shape  = RoundedCornerShape(18.dp), color = DL.Ink,
-            ) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("💡 인사이트",
-                        fontSize = 11.sp, color = DL.Cream.copy(.5f),
-                        fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Text(res.insight.statement.ifBlank { "오늘의 감정을 분석했습니다." },
-                        fontSize = 18.sp, color = DL.Cream, fontWeight = FontWeight.Light, lineHeight = 26.sp)
-                    Spacer(Modifier.height(8.dp))
-                    // Fix 4: stabilityPct 등 없는 필드 제거 → percentile만 표시
-                    Text("샘플 ${res.insight.sampleN}명 중 ${res.insight.percentile}번째",
-                        fontSize = 12.sp, color = DL.Cream.copy(.5f))
-                }
-            }
-        }
-
-        item {
-            Text("추천 활동", fontSize = 20.sp, fontWeight = FontWeight.Light,
-                modifier = Modifier.padding(24.dp, 0.dp, 24.dp, 12.dp))
-        }
-
-        itemsIndexed(res.recommendations) { idx, rec ->
-            var rating   by remember { mutableStateOf(0) }
-            var expanded by remember { mutableStateOf(false) }
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 5.dp)
-                    .clickable { expanded = !expanded; if (expanded) onItemChosen(rec.itemId) },
-                shape  = RoundedCornerShape(14.dp), color = DL.CardBg,
-                border = if (idx == 0) BorderStroke(1.5.dp, DL.Accent) else BorderStroke(1.dp, DL.Line),
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(rec.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Spacer(Modifier.height(3.dp))
-                            Text(rec.desc.ifBlank { rec.moodTarget }, fontSize = 13.sp, color = DL.Soft, lineHeight = 19.sp)
-                        }
-                        if (idx == 0) Surface(shape = RoundedCornerShape(6.dp), color = DL.Accent.copy(.1f)) {
-                            Text("추천 1위", fontSize = 11.sp, color = DL.Accent,
-                                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(8.dp, 3.dp))
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        RecChip("${rec.duration}분")
-                        if (rec.place.isNotBlank() && rec.place != "any") RecChip(rec.place, blue = true)
-                        if (rec.reasonCode.isNotBlank()) RecChip(rec.reasonCode.replace("_", " "))
-                    }
-                    AnimatedVisibility(expanded) {
-                        Column(Modifier.padding(top = 12.dp)) {
-                            Button(
-                                onClick  = { onComplete(rec.itemId) },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors   = ButtonDefaults.buttonColors(containerColor = DL.Green),
-                                shape    = RoundedCornerShape(10.dp),
-                            ) { Text("완료했어요 ✓") }
-                            Spacer(Modifier.height(8.dp))
-                            Text("어떠셨나요?", fontSize = 13.sp, color = DL.Soft)
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                (1..5).forEach { n ->
-                                    IconButton(onClick = { rating = n; onRating(rec.itemId, n) }) {
-                                        Text(if (n <= rating) "⭐" else "☆", fontSize = 20.sp)
-                                    }
+            item { Text(entry.title, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)) }
+            if (entry.wellnessMetrics.isNotEmpty()) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("오늘의 웰니스", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                            listOf("stability","achievement","energy","connection","joy","ease").forEach { axis ->
+                                val value = (entry.wellnessMetrics[axis] ?: 0.5).coerceIn(0.0, 1.0)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(WellnessKo[axis] ?: axis, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(44.dp))
+                                    LinearProgressIndicator(progress = { value.toFloat() }, modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)), color = WellnessColors[axis] ?: MaterialTheme.colorScheme.primary)
+                                    Text("${(value * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
                                 }
                             }
                         }
                     }
                 }
             }
+            item { Text(entry.content, style = MaterialTheme.typography.bodyLarge, lineHeight = 28.sp) }
+            if (entry.highlights.isNotEmpty()) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("✨ 오늘의 하이라이트", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                            entry.highlights.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
+                }
+            }
+            if (entry.challenges.isNotEmpty()) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("💪 어려웠던 점", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                            entry.challenges.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
+                }
+            }
+            val tomorrowText = entry.tomorrowAction["text"]?.toString()
+            if (!tomorrowText.isNullOrBlank()) {
+                item {
+                    Card {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Filled.CalendarToday, null, tint = MaterialTheme.colorScheme.primary)
+                            Column { Text("내일 할 일", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(tomorrowText, style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
+                }
+            }
+            if (entry.tags.isNotEmpty()) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        entry.tags.forEach { SuggestionChip(onClick = {}, label = { Text("#$it") }) }
+                    }
+                }
+            }
+            item { Button(onClick = onFeedback, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.Insights, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("피드백 & 추천 보기") } }
+        }
+    }
+}
+
+// ── DiaryEditDialog ────────────────────────────────────────────────────────────
+
+@Composable
+fun DiaryEditDialog(entry: DiaryEntryRes, onSave: (DiaryEditReq) -> Unit, onDismiss: () -> Unit) {
+    var title   by remember { mutableStateOf(entry.title) }
+    var content by remember { mutableStateOf(entry.content) }
+    Dialog(onDismissRequest = onDismiss) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("일기 수정", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("제목") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = content, onValueChange = { content = it }, label = { Text("내용") }, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp), maxLines = 10)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("취소") }; Spacer(Modifier.width(8.dp))
+                    Button(onClick = { onSave(DiaryEditReq(title = title, content = content)) }) { Text("저장") }
+                }
+            }
+        }
+    }
+}
+
+// ── HexagonRadarChart ─────────────────────────────────────────────────────────
+
+@Composable
+fun HexagonRadarChart(metrics: Map<String, Double>, modifier: Modifier = Modifier) {
+    val axes   = listOf("stability","achievement","energy","connection","joy","ease")
+    val values = axes.map { (metrics[it] ?: 0.5).coerceIn(0.0, 1.0).toFloat() }
+    val n = axes.size
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f; val cy = size.height / 2f
+        val r  = minOf(cx, cy) * 0.65f
+        val angleStep = (2 * PI / n).toFloat()
+        val startAngle = -PI.toFloat() / 2f
+        for (level in 1..3) {
+            val lr = r * level / 3f
+            val path = Path()
+            for (i in 0 until n) { val a = startAngle + i * angleStep; val x = cx + lr * cos(a); val y = cy + lr * sin(a); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+            path.close()
+            drawPath(path, Color.Gray.copy(0.2f), style = Stroke(1.dp.toPx()))
+        }
+        for (i in 0 until n) { val a = startAngle + i * angleStep; drawLine(Color.Gray.copy(0.3f), Offset(cx, cy), Offset(cx + r * cos(a), cy + r * sin(a)), 1.dp.toPx()) }
+        val dp = Path()
+        for (i in 0 until n) { val a = startAngle + i * angleStep; val rv = r * values[i]; val x = cx + rv * cos(a); val y = cy + rv * sin(a); if (i == 0) dp.moveTo(x, y) else dp.lineTo(x, y) }
+        dp.close()
+        drawPath(dp, Color(0xFF4A90D9).copy(0.3f))
+        drawPath(dp, Color(0xFF4A90D9), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+        for (i in 0 until n) { val a = startAngle + i * angleStep; val rv = r * values[i]; drawCircle(Color(0xFF4A90D9), 4.dp.toPx(), Offset(cx + rv * cos(a), cy + rv * sin(a))) }
+    }
+}
+
+// ── HalfStarRating ────────────────────────────────────────────────────────────
+
+@Composable
+fun HalfStarRating(value: Int, onValueChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (star in 1..5) {
+            val full = value >= star * 2; val half = value == star * 2 - 1
+            Box(Modifier.size(36.dp).pointerInput(star) { detectTapGestures { offset -> onValueChange(if (offset.x < size.width / 2f) star * 2 - 1 else star * 2) } }, contentAlignment = Alignment.Center) {
+                Text(if (full) "★" else if (half) "⯨" else "☆", color = if (full || half) Color(0xFFFFC107) else Color(0xFFBDBDBD), fontSize = 28.sp)
+            }
+        }
+    }
+}
+
+// ── PrevDayCheckDialog ─────────────────────────────────────────────────────────
+
+@Composable
+fun PrevDayCheckDialog(state: PrevDayState, onSubmitRating: (Int) -> Unit, onDismiss: () -> Unit) {
+    if (state !is PrevDayState.HasAction) return
+    var rating by remember { mutableStateOf(5) }
+    val todoText = state.res.tomorrowAction["text"]?.toString() ?: ""
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("어제 계획은 어떻게 됐나요?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (todoText.isNotBlank()) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) { Text(todoText, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium) }
+                Text("달성도를 평가해주세요", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    HalfStarRating(value = rating, onValueChange = { rating = it })
+                    Text("${rating / 2}.${if (rating % 2 == 1) "5" else "0"} / 5.0", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = { Button(onClick = { onSubmitRating(rating) }) { Text("저장") } },
+    )
+}
+
+// ── FeedbackScreen ─────────────────────────────────────────────────────────────
+
+@Composable
+fun FeedbackScreen(
+    state: FeedbackUiState,
+    onItemChosen: (String) -> Unit,
+    onRating: (String, Int) -> Unit,
+    onComplete: (String, Map<String, Double>?) -> Unit,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    onSchedule: () -> Unit = {},
+) {
+    Scaffold(topBar = { TopAppBar(title = { Text("피드백 & 추천") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) }) { padding ->
+        when (state) {
+            is FeedbackUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) { CircularProgressIndicator(); Text("피드백을 생성하고 있어요...") } }
+            is FeedbackUiState.Error   -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp)) { Icon(Icons.Filled.ErrorOutline, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.error); Text(state.msg, textAlign = TextAlign.Center); Button(onClick = onRetry) { Text("다시 시도") } } }
+            is FeedbackUiState.Ready   -> {
+                val res = state.res
+                LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize().padding(padding)) {
+                    item {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("오늘의 웰니스", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                                Text(res.insight.statement, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 22.sp)
+                            }
+                            HexagonRadarChart(metrics = res.wellnessMetrics.ifEmpty { mapOf("stability" to 0.5,"achievement" to 0.5,"energy" to 0.5,"connection" to 0.5,"joy" to 0.5,"ease" to 0.5) }, modifier = Modifier.size(140.dp))
+                        }
+                    }
+                    if (res.wellnessMetrics.isNotEmpty()) {
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("stability","achievement","energy","connection","joy","ease").forEach { axis ->
+                                        val pct = res.insight.wellnessPct[axis] ?: 50
+                                        val value = (res.wellnessMetrics[axis] ?: 0.5).coerceIn(0.0, 1.0)
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Box(Modifier.size(8.dp).clip(CircleShape).background(WellnessColors[axis] ?: Color.Gray))
+                                            Text(WellnessKo[axis] ?: axis, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(40.dp))
+                                            LinearProgressIndicator(progress = { value.toFloat() }, modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)), color = WellnessColors[axis] ?: MaterialTheme.colorScheme.primary)
+                                            Text("상위 ${100 - pct}%", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(50.dp), textAlign = TextAlign.End)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { Text("오늘의 추천 활동", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
+                    items(res.recommendations) { rec -> RecItemCard(rec = rec, onChosen = { onItemChosen(rec.itemId) }, onRating = { r -> onRating(rec.itemId, r) }, onComplete = { onComplete(rec.itemId, null) }) }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Home, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("홈으로") }
+                            Button(onClick = onSchedule, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.CalendarMonth, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("일정 추가") }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun RecChip(text: String, blue: Boolean = false) {
-    Surface(shape = RoundedCornerShape(5.dp), color = if (blue) DL.Accent2.copy(.1f) else DL.Accent.copy(.1f)) {
-        Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-            color = if (blue) DL.Accent2 else DL.Accent, modifier = Modifier.padding(8.dp, 3.dp))
+private fun RecItemCard(rec: RecItem, onChosen: () -> Unit, onRating: (Int) -> Unit, onComplete: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var userRating by remember { mutableStateOf(0) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(when (rec.category) { "exercise" -> "🏃"; "meditation" -> "🧘"; "social" -> "👥"; "creative" -> "🎨"; "learning" -> "📚"; "rest" -> "😴"; else -> "✨" }, fontSize = 24.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(rec.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                    if (rec.desc.isNotBlank()) Text(rec.desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                SuggestionChip(onClick = {}, label = { Text("${rec.duration}분") })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onChosen(); expanded = !expanded }, modifier = Modifier.weight(1f)) { Text("선택") }
+                if (expanded) OutlinedButton(onClick = onComplete, modifier = Modifier.weight(1f)) { Text("완료") }
+            }
+            if (expanded) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("평가:", style = MaterialTheme.typography.labelSmall)
+                    for (i in 1..5) {
+                        IconButton(onClick = { userRating = i; onRating(i) }, modifier = Modifier.size(28.dp)) {
+                            Text(if (i <= userRating) "★" else "☆", color = if (i <= userRating) Color(0xFFFFC107) else Color.Gray, fontSize = 18.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// CalendarScreen
-// ─────────────────────────────────────────────────────────────────────────────
+// ── CalendarScreen ─────────────────────────────────────────────────────────────
+
 @Composable
 fun CalendarScreen(
     month: YearMonth,
     entries: List<CalendarItem>,
-    selected: DiaryEntryRes?,
+    dayState: CalendarDayState,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onDay: (String) -> Unit,
     onViewEntry: (String) -> Unit,
-    onBack: () -> Unit,  // Fix 11: 뒤로가기 추가
+    onViewFeedback: () -> Unit,
+    onAddEvent: (String) -> Unit,
+    onCreateEvent: (CalendarEventReq) -> Unit,
+    onDeleteEvent: (String) -> Unit,
+    onBack: () -> Unit,
 ) {
-    val entryDates = entries.map { it.date }.toSet()
+    var selectedDate by remember { mutableStateOf("") }
+    var showAddDialog by remember { mutableStateOf(false) }
+    val entryByDate = entries.groupBy { it.date }
+    val today = LocalDate.now().toString()
 
-    Column(Modifier.fillMaxSize().background(DL.Cream).padding(bottom = 88.dp)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp, 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "뒤로", tint = DL.Ink) }
-            Text("${month.year}년 ${month.monthValue}월",
-                fontSize = 20.sp, fontWeight = FontWeight.Light,
-                modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-            Row {
-                IconButton(onClick = onPrev) { Icon(Icons.Default.ChevronLeft,  contentDescription = "이전", tint = DL.Ink) }
-                IconButton(onClick = onNext) { Icon(Icons.Default.ChevronRight, contentDescription = "다음", tint = DL.Ink) }
+    if (showAddDialog && selectedDate.isNotBlank()) {
+        AddCalendarEventDialog(initialDate = selectedDate, onSave = { req -> onCreateEvent(req); showAddDialog = false }, onDismiss = { showAddDialog = false })
+    }
+
+    Scaffold(topBar = { TopAppBar(title = { Text("${month.year}년 ${month.monthValue}월") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onPrev) { Icon(Icons.Filled.ChevronLeft, "이전 달") }
+                Text("${month.year}년 ${month.monthValue}월", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                IconButton(onClick = onNext) { Icon(Icons.Filled.ChevronRight, "다음 달") }
             }
-        }
-
-        Row(Modifier.padding(horizontal = 24.dp)) {
-            listOf("일","월","화","수","목","금","토").forEach {
-                Text(it, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DL.Soft)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                listOf("일","월","화","수","목","금","토").forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-
-        val firstDow = month.atDay(1).dayOfWeek.value % 7
-        val days     = month.lengthOfMonth()
-        val today    = LocalDate.now()
-
-        val cells = buildList {
-            repeat(firstDow) { add(null) }
-            (1..days).forEach { add(it) }
-        }
-
-        cells.chunked(7).forEach { week ->
-            Row(Modifier.padding(horizontal = 24.dp)) {
-                week.forEach { day ->
-                    if (day == null) {
-                        Box(Modifier.weight(1f))
-                    } else {
-                        val dateStr = "%d-%02d-%02d".format(month.year, month.monthValue, day)
-                        val isToday  = dateStr == today.toString()
-                        val hasDiary = dateStr in entryDates
-
-                        Box(
-                            Modifier.weight(1f).aspectRatio(1f).padding(2.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isToday) DL.Ink else Color.Transparent)
-                                .clickable { onDay(dateStr) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$day", fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                                    color = if (isToday) DL.Cream else DL.Ink)
-                                if (hasDiary) Box(
-                                    Modifier.size(4.dp).clip(CircleShape)
-                                        .background(if (isToday) DL.Cream else DL.Accent)
-                                )
-                            }
+            Divider()
+            val firstDay = month.atDay(1).dayOfWeek.value % 7
+            val daysInMonth = month.lengthOfMonth()
+            LazyVerticalGrid(columns = GridCells.Fixed(7), modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                items(firstDay) { Box(Modifier.aspectRatio(1f)) }
+                items(daysInMonth) { idx ->
+                    val day = idx + 1
+                    val dateStr = "${month.year}-${month.monthValue.toString().padStart(2,'0')}-${day.toString().padStart(2,'0')}"
+                    val hasEntry = entryByDate.containsKey(dateStr)
+                    val isToday = dateStr == today; val isSelected = dateStr == selectedDate
+                    val emotion = entryByDate[dateStr]?.firstOrNull()?.dominantEmotion ?: ""
+                    Box(Modifier.aspectRatio(1f).padding(2.dp).clip(CircleShape).background(when { isSelected -> MaterialTheme.colorScheme.primaryContainer; isToday -> MaterialTheme.colorScheme.secondaryContainer; else -> Color.Transparent }).clickable { selectedDate = dateStr; onDay(dateStr) }, contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(day.toString(), style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal))
+                            if (hasEntry) Text(ekmanEmoji(emotion), fontSize = 10.sp)
                         }
                     }
                 }
-                repeat(7 - week.size) { Box(Modifier.weight(1f)) }
             }
-            Spacer(Modifier.height(4.dp))
-        }
-
-        selected?.let { e ->
-            Spacer(Modifier.height(16.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).clickable { onViewEntry(e.entryId) },
-                shape  = RoundedCornerShape(14.dp), color = DL.CardBg, border = BorderStroke(1.dp, DL.Line),
-            ) {
-                Column(Modifier.padding(18.dp)) {
-                    Text(e.createdAt.take(10), fontSize = 12.sp, color = DL.Soft)
-                    Spacer(Modifier.height(4.dp))
-                    Text(e.title, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(6.dp))
-                    Text(e.content.take(100) + if (e.content.length > 100) "…" else "",
-                        fontSize = 13.sp, color = DL.Soft, lineHeight = 20.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        e.tags.take(3).forEach { tag ->
-                            Surface(shape = RoundedCornerShape(5.dp), color = DL.Line) {
-                                Text("#$tag", fontSize = 11.sp, color = DL.Soft, modifier = Modifier.padding(8.dp, 3.dp))
+            Divider()
+            if (selectedDate.isNotBlank()) {
+                when (dayState) {
+                    is CalendarDayState.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    is CalendarDayState.Ready -> {
+                        val dayRes = dayState.day
+                        Column(Modifier.fillMaxWidth().weight(0.5f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val fmt = runCatching { LocalDate.parse(selectedDate).format(DateTimeFormatter.ofPattern("M월 d일 EEEE", java.util.Locale.KOREAN)) }.getOrDefault(selectedDate)
+                            Text(fmt, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (dayRes.diaries.isNotEmpty()) {
+                                    OutlinedButton(onClick = { onViewEntry(dayRes.diaries.first().entryId) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Book, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("일기 보기", style = MaterialTheme.typography.labelMedium) }
+                                    OutlinedButton(onClick = onViewFeedback, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Insights, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("피드백", style = MaterialTheme.typography.labelMedium) }
+                                }
+                                OutlinedButton(onClick = { showAddDialog = true }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("일정 추가", style = MaterialTheme.typography.labelMedium) }
+                            }
+                            if (dayRes.events.isNotEmpty()) {
+                                Text("일정", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                dayRes.events.forEach { ev ->
+                                    Card(Modifier.fillMaxWidth()) {
+                                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(ev.title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                                                if (ev.startTime.isNotBlank()) Text(ev.startTime + if (ev.endTime.isNotBlank()) " ~ ${ev.endTime}" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                if (ev.source == "ai_auto") Text("AI 자동 생성", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                            }
+                                            IconButton(onClick = { onDeleteEvent(ev.eventId) }) { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
+                    else -> {}
                 }
             }
         }
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Auth Screens
-// ─────────────────────────────────────────────────────────────────────────────
+// ── AddCalendarEventDialog ────────────────────────────────────────────────────
 
 @Composable
-private fun AuthTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    isPassword: Boolean = false,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    leadingIcon: @Composable (() -> Unit)? = null,
-) {
-    var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-        leadingIcon = leadingIcon,
-        visualTransformation = if (isPassword && !visible) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = if (isPassword) KeyboardType.Password else keyboardType),
-        trailingIcon = if (isPassword) ({
-            IconButton(onClick = { visible = !visible }) {
-                Icon(if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = null)
+fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Unit, onDismiss: () -> Unit) {
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var startTime by remember { mutableStateOf("") }
+    var endTime by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    Dialog(onDismissRequest = onDismiss) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("일정 추가", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                Text(initialDate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("제목 *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("설명") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = startTime, onValueChange = { startTime = it }, label = { Text("시작 시간") }, placeholder = { Text("HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = endTime, onValueChange = { endTime = it }, label = { Text("종료 시간") }, placeholder = { Text("HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("취소") }; Spacer(Modifier.width(8.dp))
+                    Button(onClick = { if (title.isBlank()) { error = "제목을 입력해주세요."; return@Button }; onSave(CalendarEventReq(dateLocal = initialDate, title = title, description = description.ifBlank { null }, startTime = startTime.ifBlank { null }, endTime = endTime.ifBlank { null })) }) { Text("저장") }
+                }
             }
-        }) else null,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = DL.Accent,
-            focusedLabelColor  = DL.Accent,
-        ),
-    )
-}
-
-@Composable
-fun LoginScreen(
-    state: AuthUiState,
-    onLogin: (email: String, password: String) -> Unit,
-    onRegister: () -> Unit,
-    onForgotPassword: () -> Unit,
-) {
-    var email    by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-
-    Column(
-        Modifier.fillMaxSize().background(DL.Cream).verticalScroll(rememberScrollState())
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(64.dp))
-        Text("DailyLog", fontSize = 36.sp, fontWeight = FontWeight.Light, color = DL.Ink)
-        Text("오늘 하루를 기록하세요", fontSize = 14.sp, color = DL.Soft, modifier = Modifier.padding(top = 4.dp))
-
-        Spacer(Modifier.height(48.dp))
-
-        AuthTextField(email, { email = it }, "이메일", keyboardType = KeyboardType.Email,
-            leadingIcon = { Icon(Icons.Default.Email, null, tint = DL.Soft) })
-        Spacer(Modifier.height(12.dp))
-        AuthTextField(password, { password = it }, "비밀번호", isPassword = true,
-            leadingIcon = { Icon(Icons.Default.Lock, null, tint = DL.Soft) })
-
-        Spacer(Modifier.height(24.dp))
-
-        if (state is AuthUiState.Error) {
-            Text(state.msg, color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
-                modifier = Modifier.padding(bottom = 8.dp))
-        }
-
-        Button(
-            onClick = { onLogin(email.trim(), password) },
-            enabled = state !is AuthUiState.Loading,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = DL.Ink),
-            shape = RoundedCornerShape(12.dp),
-        ) {
-            if (state is AuthUiState.Loading) CircularProgressIndicator(Modifier.size(20.dp), color = DL.Cream, strokeWidth = 2.dp)
-            else Text("로그인", fontSize = 16.sp)
-        }
-
-        Spacer(Modifier.height(12.dp))
-        TextButton(onClick = onForgotPassword) {
-            Text("비밀번호를 잊으셨나요?", color = DL.Soft, fontSize = 13.sp)
-        }
-
-        Spacer(Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("계정이 없으신가요?", color = DL.Soft, fontSize = 13.sp)
-            TextButton(onClick = onRegister) { Text("회원가입", color = DL.Accent, fontSize = 13.sp) }
         }
     }
 }
 
-@Composable
-fun RegisterScreen(
-    state: AuthUiState,
-    onRegister: (email: String, password: String, nickname: String, ageGroup: String, gender: String?) -> Unit,
-    onBack: () -> Unit,
-) {
-    var email     by remember { mutableStateOf("") }
-    var password  by remember { mutableStateOf("") }
-    var confirm   by remember { mutableStateOf("") }
-    var nickname  by remember { mutableStateOf("") }
-    var ageGroup  by remember { mutableStateOf("20s") }
-    var gender    by remember { mutableStateOf<String?>(null) }
-    var pwError   by remember { mutableStateOf("") }
-
-    val ageGroups = listOf("10s", "20s", "30s", "40s", "50s+")
-    val genders   = listOf("남성" to "male", "여성" to "female", "기타" to "other")
-
-    Column(
-        Modifier.fillMaxSize().background(DL.Cream).verticalScroll(rememberScrollState())
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = DL.Ink) }
-            Text("회원가입", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = DL.Ink)
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        AuthTextField(email, { email = it }, "이메일", keyboardType = KeyboardType.Email,
-            leadingIcon = { Icon(Icons.Default.Email, null, tint = DL.Soft) })
-        Spacer(Modifier.height(12.dp))
-        AuthTextField(password, { password = it; pwError = "" }, "비밀번호 (6자 이상)", isPassword = true,
-            leadingIcon = { Icon(Icons.Default.Lock, null, tint = DL.Soft) })
-        Spacer(Modifier.height(12.dp))
-        AuthTextField(confirm, { confirm = it; pwError = "" }, "비밀번호 확인", isPassword = true,
-            leadingIcon = { Icon(Icons.Default.Lock, null, tint = DL.Soft) })
-        Spacer(Modifier.height(12.dp))
-        AuthTextField(nickname, { nickname = it }, "닉네임",
-            leadingIcon = { Icon(Icons.Default.Person, null, tint = DL.Soft) })
-
-        Spacer(Modifier.height(20.dp))
-
-        Text("연령대", fontSize = 14.sp, color = DL.Soft, modifier = Modifier.align(Alignment.Start))
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ageGroups.forEach { ag ->
-                FilterChip(
-                    selected = ageGroup == ag,
-                    onClick = { ageGroup = ag },
-                    label = { Text(ag, fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = DL.Ink,
-                        selectedLabelColor     = DL.Cream,
-                    ),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        Text("성별 (선택)", fontSize = 14.sp, color = DL.Soft, modifier = Modifier.align(Alignment.Start))
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            genders.forEach { (label, value) ->
-                FilterChip(
-                    selected = gender == value,
-                    onClick = { gender = if (gender == value) null else value },
-                    label = { Text(label, fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = DL.Accent2,
-                        selectedLabelColor     = Color.White,
-                    ),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        if (pwError.isNotBlank()) {
-            Text(pwError, color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
-                modifier = Modifier.padding(bottom = 8.dp))
-        }
-        if (state is AuthUiState.Error) {
-            Text(state.msg, color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
-                modifier = Modifier.padding(bottom = 8.dp))
-        }
-
-        Button(
-            onClick = {
-                if (password != confirm) { pwError = "비밀번호가 일치하지 않습니다."; return@Button }
-                if (password.length < 6) { pwError = "비밀번호는 6자 이상이어야 합니다."; return@Button }
-                onRegister(email.trim(), password, nickname.trim(), ageGroup, gender)
-            },
-            enabled = state !is AuthUiState.Loading,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = DL.Ink),
-            shape = RoundedCornerShape(12.dp),
-        ) {
-            if (state is AuthUiState.Loading) CircularProgressIndicator(Modifier.size(20.dp), color = DL.Cream, strokeWidth = 2.dp)
-            else Text("가입하기", fontSize = 16.sp)
-        }
-        Spacer(Modifier.height(32.dp))
-    }
-}
-
-@Composable
-fun ForgotPasswordScreen(
-    state: AuthUiState,
-    onSendCode: (email: String, onResult: (String, String?) -> Unit) -> Unit,
-    onResetPassword: (token: String, newPassword: String, onDone: (Boolean) -> Unit) -> Unit,
-    onBack: () -> Unit,
-) {
-    var email       by remember { mutableStateOf("") }
-    var resetToken  by remember { mutableStateOf("") }
-    var newPassword by remember { mutableStateOf("") }
-    var confirmPw   by remember { mutableStateOf("") }
-    var message     by remember { mutableStateOf("") }
-    var codeSent    by remember { mutableStateOf(false) }
-    var pwError     by remember { mutableStateOf("") }
-    var resetDone   by remember { mutableStateOf(false) }
-
-    Column(
-        Modifier.fillMaxSize().background(DL.Cream).verticalScroll(rememberScrollState())
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = DL.Ink) }
-            Text("비밀번호 찾기", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = DL.Ink)
-        }
-
-        Spacer(Modifier.height(32.dp))
-
-        if (resetDone) {
-            Text("비밀번호가 재설정되었습니다.\n로그인 화면으로 돌아가세요.",
-                fontSize = 16.sp, color = DL.Green, lineHeight = 26.sp,
-                modifier = Modifier.align(Alignment.Start))
-            Spacer(Modifier.height(24.dp))
-            Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DL.Ink),
-                shape = RoundedCornerShape(12.dp)) { Text("로그인으로 돌아가기") }
-        } else if (!codeSent) {
-            Text("가입한 이메일을 입력하면\n재설정 코드를 받을 수 있습니다.",
-                fontSize = 14.sp, color = DL.Soft, lineHeight = 22.sp,
-                modifier = Modifier.align(Alignment.Start))
-            Spacer(Modifier.height(24.dp))
-
-            AuthTextField(email, { email = it }, "이메일", keyboardType = KeyboardType.Email,
-                leadingIcon = { Icon(Icons.Default.Email, null, tint = DL.Soft) })
-            Spacer(Modifier.height(16.dp))
-
-            if (message.isNotBlank()) Text(message, fontSize = 13.sp, color = DL.Soft)
-            if (state is AuthUiState.Error) Text(state.msg, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
-
-            Button(
-                onClick = {
-                    onSendCode(email.trim()) { msg, token ->
-                        message = msg
-                        if (token != null) { resetToken = token; codeSent = true }
-                    }
-                },
-                enabled = state !is AuthUiState.Loading && email.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DL.Ink),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                if (state is AuthUiState.Loading) CircularProgressIndicator(Modifier.size(20.dp), color = DL.Cream, strokeWidth = 2.dp)
-                else Text("코드 받기", fontSize = 16.sp)
-            }
-        } else {
-            Text("재설정 코드가 발급되었습니다.\n아래에 코드와 새 비밀번호를 입력하세요.",
-                fontSize = 14.sp, color = DL.Soft, lineHeight = 22.sp,
-                modifier = Modifier.align(Alignment.Start))
-            Spacer(Modifier.height(24.dp))
-
-            OutlinedTextField(
-                value = resetToken, onValueChange = { resetToken = it },
-                label = { Text("재설정 코드") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = DL.Accent, focusedLabelColor = DL.Accent),
-            )
-            Spacer(Modifier.height(12.dp))
-            AuthTextField(newPassword, { newPassword = it; pwError = "" }, "새 비밀번호 (6자 이상)", isPassword = true)
-            Spacer(Modifier.height(12.dp))
-            AuthTextField(confirmPw, { confirmPw = it; pwError = "" }, "새 비밀번호 확인", isPassword = true)
-            Spacer(Modifier.height(16.dp))
-
-            if (pwError.isNotBlank()) Text(pwError, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-            if (state is AuthUiState.Error) Text(state.msg, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
-
-            Button(
-                onClick = {
-                    if (newPassword != confirmPw) { pwError = "비밀번호가 일치하지 않습니다."; return@Button }
-                    if (newPassword.length < 6)   { pwError = "비밀번호는 6자 이상이어야 합니다."; return@Button }
-                    onResetPassword(resetToken.trim(), newPassword) { ok -> if (ok) resetDone = true }
-                },
-                enabled = state !is AuthUiState.Loading,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DL.Ink),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                if (state is AuthUiState.Loading) CircularProgressIndicator(Modifier.size(20.dp), color = DL.Cream, strokeWidth = 2.dp)
-                else Text("비밀번호 재설정", fontSize = 16.sp)
-            }
-        }
-    }
-}
+// ── ProfileScreen ─────────────────────────────────────────────────────────────
 
 @Composable
 fun ProfileScreen(
     profileState: ProfileUiState,
     updating: Boolean,
-    onUpdateProfile: (nickname: String?, ageGroup: String?, gender: String?, locale: String?) -> Unit,
-    onChangePassword: (current: String, new: String, onDone: (Boolean, String) -> Unit) -> Unit,
+    onUpdateProfile: (String?, String?, String?, String?) -> Unit,
+    onChangePassword: (String, String, (Boolean, String) -> Unit) -> Unit,
     onLogout: () -> Unit,
+    onDeleteAccount: (onDone: (Boolean) -> Unit) -> Unit,
     onBack: () -> Unit,
 ) {
-    when (profileState) {
-        is ProfileUiState.Loading -> Box(Modifier.fillMaxSize().background(DL.Cream), Alignment.Center) {
-            CircularProgressIndicator(color = DL.Accent)
-        }
-        is ProfileUiState.Error -> Box(Modifier.fillMaxSize().background(DL.Cream), Alignment.Center) {
-            Text(profileState.msg, color = DL.Soft)
-        }
-        is ProfileUiState.Ready -> ProfileReadyContent(
-            profile = profileState.profile,
-            updating = updating,
-            onUpdateProfile = onUpdateProfile,
-            onChangePassword = onChangePassword,
-            onLogout = onLogout,
-            onBack = onBack,
-        )
-    }
-}
+    Scaffold(topBar = { TopAppBar(title = { Text("프로필") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) }) { padding ->
+        when (profileState) {
+            is ProfileUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            is ProfileUiState.Error   -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(profileState.msg, color = MaterialTheme.colorScheme.error) }
+            is ProfileUiState.Ready   -> {
+                val profile = profileState.profile
+                var nickname by remember { mutableStateOf(profile.nickname ?: "") }
+                var editMode by remember { mutableStateOf(false) }
+                var showPwDialog by remember { mutableStateOf(false) }
+                var showDeleteConfirm by remember { mutableStateOf(false) }
+                var showLogoutConfirm by remember { mutableStateOf(false) }
+                var pwMessage by remember { mutableStateOf("") }
 
-@Composable
-private fun ProfileReadyContent(
-    profile: ProfileRes,
-    updating: Boolean,
-    onUpdateProfile: (nickname: String?, ageGroup: String?, gender: String?, locale: String?) -> Unit,
-    onChangePassword: (current: String, new: String, onDone: (Boolean, String) -> Unit) -> Unit,
-    onLogout: () -> Unit,
-    onBack: () -> Unit,
-) {
-    var nickname  by remember { mutableStateOf(profile.nickname ?: "") }
-    var ageGroup  by remember { mutableStateOf(profile.ageGroup) }
-    var gender    by remember { mutableStateOf(profile.gender) }
+                if (showPwDialog) ChangePasswordDialog(onSave = { cur, new -> onChangePassword(cur, new) { ok, msg -> pwMessage = msg; if (ok) showPwDialog = false } }, onDismiss = { showPwDialog = false; pwMessage = "" }, errorMsg = pwMessage)
+                if (showDeleteConfirm) AlertDialog(onDismissRequest = { showDeleteConfirm = false }, title = { Text("회원 탈퇴") }, text = { Text("정말로 탈퇴하시겠습니까?\n모든 데이터가 삭제됩니다.") }, confirmButton = { TextButton(onClick = { showDeleteConfirm = false; onDeleteAccount {} }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("탈퇴") } }, dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("취소") } })
+                if (showLogoutConfirm) AlertDialog(onDismissRequest = { showLogoutConfirm = false }, title = { Text("로그아웃") }, text = { Text("로그아웃 하시겠습니까?") }, confirmButton = { TextButton(onClick = { showLogoutConfirm = false; onLogout() }) { Text("로그아웃") } }, dismissButton = { TextButton(onClick = { showLogoutConfirm = false }) { Text("취소") } })
 
-    var curPw     by remember { mutableStateOf("") }
-    var newPw     by remember { mutableStateOf("") }
-    var confirmPw by remember { mutableStateOf("") }
-    var pwMsg     by remember { mutableStateOf("") }
-    var pwSuccess by remember { mutableStateOf(false) }
-
-    var showLogoutDialog by remember { mutableStateOf(false) }
-    val snackHost = remember { SnackbarHostState() }
-    val scope     = rememberCoroutineScope()
-
-    val ageGroups = listOf("10s", "20s", "30s", "40s", "50s+")
-    val genders   = listOf("남성" to "male", "여성" to "female", "기타" to "other")
-
-    Scaffold(snackbarHost = { SnackbarHost(snackHost) }, containerColor = DL.Cream) { pad ->
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad).padding(24.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = DL.Ink) }
-                Text("프로필", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = DL.Ink)
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            Surface(shape = RoundedCornerShape(16.dp), color = DL.CardBg,
-                border = BorderStroke(1.dp, DL.Line)) {
-                Column(Modifier.padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AccountCircle, null, tint = DL.Accent,
-                            modifier = Modifier.size(40.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(profile.nickname ?: "닉네임 없음", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                            Text(profile.email ?: "이메일 없음", fontSize = 13.sp, color = DL.Soft)
+                LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize().padding(padding)) {
+                    item {
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                                    Text((profile.nickname ?: profile.name ?: "?").take(1), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineMedium)
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(profile.nickname ?: profile.name ?: "", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                                Text(profile.email ?: "", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                if (!profile.username.isNullOrBlank()) Text("@${profile.username}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        }
+                    }
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                    Text("프로필 수정", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = { if (editMode) onUpdateProfile(nickname.ifBlank { null }, null, null, null); editMode = !editMode }) { Text(if (editMode) "저장" else "편집") }
+                                }
+                                OutlinedTextField(value = nickname, onValueChange = { nickname = it }, label = { Text("닉네임") }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = editMode)
+                                if (updating) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("계정 정보", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                                if (!profile.username.isNullOrBlank()) ProfileInfoRow("아이디", profile.username)
+                                if (!profile.name.isNullOrBlank()) ProfileInfoRow("이름", profile.name)
+                                ProfileInfoRow("연령대", profile.ageGroup)
+                                if (!profile.gender.isNullOrBlank()) ProfileInfoRow("성별", profile.gender)
+                                if (!profile.job.isNullOrBlank()) ProfileInfoRow("직업", profile.job)
+                                if (!profile.region.isNullOrBlank()) ProfileInfoRow("지역", profile.region)
+                            }
+                        }
+                    }
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                ListItem(headlineContent = { Text("비밀번호 변경") }, leadingContent = { Icon(Icons.Filled.Lock, null) }, trailingContent = { Icon(Icons.Filled.ChevronRight, null) }, modifier = Modifier.clickable { showPwDialog = true })
+                            }
+                        }
+                    }
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                ListItem(headlineContent = { Text("로그아웃") }, leadingContent = { Icon(Icons.Filled.Logout, null) }, modifier = Modifier.clickable { showLogoutConfirm = true })
+                                Divider(Modifier.padding(horizontal = 16.dp))
+                                ListItem(headlineContent = { Text("회원 탈퇴", color = MaterialTheme.colorScheme.error) }, leadingContent = { Icon(Icons.Filled.DeleteForever, null, tint = MaterialTheme.colorScheme.error) }, modifier = Modifier.clickable { showDeleteConfirm = true })
+                            }
                         }
                     }
                 }
             }
-
-            Spacer(Modifier.height(24.dp))
-            Text("프로필 수정", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DL.Ink)
-            Spacer(Modifier.height(12.dp))
-
-            OutlinedTextField(value = nickname, onValueChange = { nickname = it },
-                label = { Text("닉네임") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = DL.Accent, focusedLabelColor = DL.Accent))
-            Spacer(Modifier.height(12.dp))
-
-            Text("연령대", fontSize = 14.sp, color = DL.Soft)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ageGroups.forEach { ag ->
-                    FilterChip(selected = ageGroup == ag, onClick = { ageGroup = ag },
-                        label = { Text(ag, fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = DL.Ink, selectedLabelColor = DL.Cream))
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-
-            Text("성별 (선택)", fontSize = 14.sp, color = DL.Soft)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                genders.forEach { (label, value) ->
-                    FilterChip(selected = gender == value, onClick = { gender = if (gender == value) null else value },
-                        label = { Text(label, fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = DL.Accent2, selectedLabelColor = Color.White))
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-
-            Button(
-                onClick = {
-                    onUpdateProfile(nickname.trim().ifBlank { null }, ageGroup, gender, null)
-                    scope.launch { snackHost.showSnackbar("프로필이 저장되었습니다.") }
-                },
-                enabled = !updating,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DL.Accent),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                if (updating) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                else Text("저장")
-            }
-
-            Spacer(Modifier.height(32.dp))
-            HorizontalDivider(color = DL.Line)
-            Spacer(Modifier.height(24.dp))
-
-            Text("비밀번호 변경", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DL.Ink)
-            Spacer(Modifier.height(12.dp))
-
-            AuthTextField(curPw, { curPw = it; pwMsg = ""; pwSuccess = false }, "현재 비밀번호", isPassword = true)
-            Spacer(Modifier.height(10.dp))
-            AuthTextField(newPw, { newPw = it; pwMsg = "" }, "새 비밀번호", isPassword = true)
-            Spacer(Modifier.height(10.dp))
-            AuthTextField(confirmPw, { confirmPw = it; pwMsg = "" }, "새 비밀번호 확인", isPassword = true)
-
-            if (pwMsg.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
-                Text(pwMsg, fontSize = 13.sp,
-                    color = if (pwSuccess) DL.Green else MaterialTheme.colorScheme.error)
-            }
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = {
-                    if (newPw != confirmPw) { pwMsg = "새 비밀번호가 일치하지 않습니다."; return@Button }
-                    if (newPw.length < 6)   { pwMsg = "비밀번호는 6자 이상이어야 합니다."; return@Button }
-                    onChangePassword(curPw, newPw) { ok, msg -> pwMsg = msg; pwSuccess = ok
-                        if (ok) { curPw = ""; newPw = ""; confirmPw = "" }
-                    }
-                },
-                enabled = !updating,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DL.Ink),
-                shape = RoundedCornerShape(12.dp),
-            ) { Text("비밀번호 변경") }
-
-            Spacer(Modifier.height(32.dp))
-            HorizontalDivider(color = DL.Line)
-            Spacer(Modifier.height(16.dp))
-
-            OutlinedButton(
-                onClick = { showLogoutDialog = true },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text("로그아웃") }
-
-            Spacer(Modifier.height(32.dp))
         }
     }
+}
 
-    if (showLogoutDialog) {
-        AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            title = { Text("로그아웃") },
-            text  = { Text("정말 로그아웃 하시겠습니까?") },
-            confirmButton = {
-                TextButton(onClick = { showLogoutDialog = false; onLogout() }) {
-                    Text("로그아웃", color = MaterialTheme.colorScheme.error)
+@Composable
+private fun ProfileInfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun ChangePasswordDialog(onSave: (String, String) -> Unit, onDismiss: () -> Unit, errorMsg: String) {
+    var current by remember { mutableStateOf("") }
+    var newPw by remember { mutableStateOf("") }
+    var curV by remember { mutableStateOf(false) }
+    var newV by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = onDismiss) {
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("비밀번호 변경", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                OutlinedTextField(value = current, onValueChange = { current = it }, label = { Text("현재 비밀번호") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = if (curV) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { IconButton(onClick = { curV = !curV }) { Icon(if (curV) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null) } })
+                OutlinedTextField(value = newPw, onValueChange = { newPw = it }, label = { Text("새 비밀번호") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = if (newV) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { IconButton(onClick = { newV = !newV }) { Icon(if (newV) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null) } })
+                if (errorMsg.isNotBlank()) Text(errorMsg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("취소") }; Spacer(Modifier.width(8.dp))
+                    Button(onClick = { onSave(current, newPw) }) { Text("변경") }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) { Text("취소") }
-            },
-        )
+            }
+        }
+    }
+}
+
+// ── InsightGraphScreen ─────────────────────────────────────────────────────────
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun InsightGraphScreen(
+    state: InsightUiState,
+    range: String,
+    selectedAxis: String?,
+    onRangeChange: (String) -> Unit,
+    onAxisChange: (String?) -> Unit,
+    onBack: () -> Unit,
+) {
+    Scaffold(topBar = { TopAppBar(title = { Text("웰니스 그래프") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("week" to "주간", "month" to "월간").forEach { (key, label) -> FilterChip(selected = range == key, onClick = { onRangeChange(key) }, label = { Text(label) }) }
+            }
+            val axisOptions = listOf(null to "전체") + listOf("stability","achievement","energy","connection","joy","ease").map { it to (WellnessKo[it] ?: it) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                axisOptions.forEach { (key, label) ->
+                    FilterChip(selected = selectedAxis == key, onClick = { onAxisChange(key) }, label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = (if (key != null) WellnessColors[key] else MaterialTheme.colorScheme.primary) ?: MaterialTheme.colorScheme.primary, selectedLabelColor = Color.White))
+                }
+            }
+            when (state) {
+                is InsightUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                is InsightUiState.Error   -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(state.msg, color = MaterialTheme.colorScheme.error) }
+                is InsightUiState.Ready   -> {
+                    val points = state.graph.points
+                    if (points.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { Text("아직 데이터가 없어요.\n일기를 작성하면 그래프가 표시됩니다.", textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    } else {
+                        val displayAxes = if (selectedAxis != null) listOf(selectedAxis) else listOf("stability","achievement","energy","connection","joy","ease")
+                        Card(Modifier.fillMaxWidth()) {
+                            Canvas(Modifier.fillMaxWidth().height(200.dp).padding(16.dp)) {
+                                val padL = 32.dp.toPx(); val padR = 16.dp.toPx(); val padT = 16.dp.toPx(); val padB = 24.dp.toPx()
+                                val chartW = size.width - padL - padR; val chartH = size.height - padT - padB
+                                for (i in 0..4) { val y = padT + chartH * (1f - i / 4f); drawLine(Color.Gray.copy(0.2f), Offset(padL, y), Offset(padL + chartW, y), 1.dp.toPx()) }
+                                if (points.size < 2) return@Canvas
+                                val stepX = chartW / (points.size - 1).coerceAtLeast(1).toFloat()
+                                displayAxes.forEach { axis ->
+                                    val color = WellnessColors[axis] ?: Color.Blue
+                                    val path = Path()
+                                    points.forEachIndexed { i, pt ->
+                                        val v = when (axis) { "stability" -> pt.stability; "achievement" -> pt.achievement; "energy" -> pt.energy; "connection" -> pt.connection; "joy" -> pt.joy; "ease" -> pt.ease; else -> 0.5 }.coerceIn(0.0, 1.0).toFloat()
+                                        val x = padL + i * stepX; val y = padT + chartH * (1f - v)
+                                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                    }
+                                    drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                                    points.forEachIndexed { i, pt ->
+                                        val v = when (axis) { "stability" -> pt.stability; "achievement" -> pt.achievement; "energy" -> pt.energy; "connection" -> pt.connection; "joy" -> pt.joy; "ease" -> pt.ease; else -> 0.5 }.coerceIn(0.0, 1.0).toFloat()
+                                        drawCircle(color, 4.dp.toPx(), Offset(padL + i * stepX, padT + chartH * (1f - v)))
+                                    }
+                                }
+                            }
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            displayAxes.forEach { axis -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Box(Modifier.size(10.dp).clip(CircleShape).background(WellnessColors[axis] ?: Color.Gray)); Text(WellnessKo[axis] ?: axis, style = MaterialTheme.typography.labelSmall) } }
+                        }
+                        LazyColumn(Modifier.weight(1f)) {
+                            items(points.reversed()) { pt ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(pt.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (selectedAxis == null) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            listOf("stability","achievement","energy","connection","joy","ease").forEach { axis ->
+                                                val v = when (axis) { "stability" -> pt.stability; "achievement" -> pt.achievement; "energy" -> pt.energy; "connection" -> pt.connection; "joy" -> pt.joy; "ease" -> pt.ease; else -> 0.5 }
+                                                Box(Modifier.size(16.dp).clip(CircleShape).background((WellnessColors[axis] ?: Color.Gray).copy(v.toFloat().coerceIn(0.2f, 1f))))
+                                            }
+                                        }
+                                    } else {
+                                        val v = when (selectedAxis) { "stability" -> pt.stability; "achievement" -> pt.achievement; "energy" -> pt.energy; "connection" -> pt.connection; "joy" -> pt.joy; "ease" -> pt.ease; else -> 0.5 }
+                                        Text("${(v * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                                Divider()
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

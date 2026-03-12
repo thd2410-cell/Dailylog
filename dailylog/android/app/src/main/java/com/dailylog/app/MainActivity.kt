@@ -2,6 +2,7 @@ package com.dailylog.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -26,17 +27,23 @@ import com.dailylog.ui.*
 import com.dailylog.util.SttManager
 import com.dailylog.util.TtsManager
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 class MainActivity : ComponentActivity() {
 
     private var micPermissionGranted by mutableStateOf(false)
+    private var notifPermissionGranted by mutableStateOf(false)
 
     private val requestMicPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             micPermissionGranted = granted
-            if (!granted) {
-                Toast.makeText(this, "마이크 권한이 없으면 음성 입력을 사용할 수 없습니다.", Toast.LENGTH_SHORT).show()
-            }
+            if (!granted) Toast.makeText(this, "마이크 권한이 없으면 음성 입력을 사용할 수 없습니다.", Toast.LENGTH_SHORT).show()
+        }
+
+    private val requestNotifPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            notifPermissionGranted = granted
+            if (!granted) Toast.makeText(this, "알림 권한이 없으면 푸시 알림을 받을 수 없습니다.", Toast.LENGTH_SHORT).show()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,9 +52,16 @@ class MainActivity : ComponentActivity() {
         micPermissionGranted = ContextCompat.checkSelfPermission(
             this, Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
+        if (!micPermissionGranted) requestMicPermission.launch(Manifest.permission.RECORD_AUDIO)
 
-        if (!micPermissionGranted) {
-            requestMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+        // us-f-004: Android 13+ 푸시 알림 권한
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifPermissionGranted = ContextCompat.checkSelfPermission(
+                this, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!notifPermissionGranted) requestNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            notifPermissionGranted = true
         }
 
         setContent {
@@ -61,7 +75,8 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppScreen {
-    SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, HOME, CHECKIN, DIARY, FEEDBACK, CALENDAR, PROFILE,
+    SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING,
+    HOME, CHECKIN, DIARY, FEEDBACK, CALENDAR, PROFILE, INSIGHT_GRAPH,
 }
 
 @Composable
@@ -82,14 +97,14 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
         onDispose { sttManager.destroy(); ttsManager.destroy() }
     }
 
-    // Splash: decide whether to show login or home
+    // Splash: 자동 로그인 또는 로그인 화면
     LaunchedEffect(Unit) {
         val token = sessionStore.token()
         val uid   = sessionStore.userId()
         if (!token.isNullOrBlank() && !uid.isNullOrBlank()) {
             userId     = uid
             todayEntry = runCatching { api.diaryToday() }.getOrNull()
-            screen     = AppScreen.HOME
+            screen = if (!sessionStore.onboardingDone()) AppScreen.ONBOARDING else AppScreen.HOME
         } else {
             screen = AppScreen.LOGIN
         }
@@ -102,32 +117,30 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
         return
     }
 
-    val authVm: AuthViewModel = viewModel(
-        factory = AuthViewModelFactory(api, sessionStore, context)
-    )
+    val authVm: AuthViewModel = viewModel(factory = AuthViewModelFactory(api, sessionStore, context))
     val authState by authVm.state.collectAsStateWithLifecycle()
 
-    // ── Auth flow ──────────────────────────────────────────────────────────────
+    // 로그인/회원가입 성공 처리
     LaunchedEffect(authState) {
         if (authState is AuthUiState.Success) {
             userId     = sessionStore.userId()
             todayEntry = runCatching { RetrofitProvider.get(context).diaryToday() }.getOrNull()
             authVm.resetState()
-            screen = AppScreen.HOME
+            screen = if (!sessionStore.onboardingDone()) AppScreen.ONBOARDING else AppScreen.HOME
         }
     }
 
     when (screen) {
         AppScreen.LOGIN -> LoginScreen(
-            state           = authState,
-            onLogin         = { email, pw -> authVm.login(email, pw) },
-            onRegister      = { authVm.resetState(); screen = AppScreen.REGISTER },
+            state            = authState,
+            onLogin          = { username, pw -> authVm.login(username, pw) },
+            onRegister       = { authVm.resetState(); screen = AppScreen.REGISTER },
             onForgotPassword = { authVm.resetState(); screen = AppScreen.FORGOT_PASSWORD },
         )
 
         AppScreen.REGISTER -> RegisterScreen(
             state      = authState,
-            onRegister = { email, pw, nick, ag, gen -> authVm.register(email, pw, nick, ag, gen) },
+            onRegister = { req -> authVm.register(req) },
             onBack     = { authVm.resetState(); screen = AppScreen.LOGIN },
         )
 
@@ -137,6 +150,23 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
             onResetPassword = { token, pw, onDone -> authVm.resetPassword(token, pw, onDone) },
             onBack          = { authVm.resetState(); screen = AppScreen.LOGIN },
         )
+
+        // us-f-003: 온보딩
+        AppScreen.ONBOARDING -> {
+            val onboardingVm: OnboardingViewModel = viewModel(
+                factory = OnboardingViewModelFactory(api, sessionStore)
+            )
+            val onboardingState by onboardingVm.state.collectAsStateWithLifecycle()
+
+            LaunchedEffect(onboardingState) {
+                if (onboardingState is OnboardingUiState.Done) screen = AppScreen.HOME
+            }
+
+            OnboardingScreen(
+                state    = onboardingState,
+                onSubmit = { purposes, interests -> onboardingVm.submit(purposes, interests) },
+            )
+        }
 
         AppScreen.SPLASH -> { /* handled above */ }
 
@@ -176,19 +206,33 @@ private fun MainContent(
 ) {
     val scope = rememberCoroutineScope()
 
-    val checkinVm: CheckinViewModel   = viewModel(factory = CheckinViewModelFactory(api, userId, context))
-    val feedbackVm: FeedbackViewModel = viewModel(factory = FeedbackViewModelFactory(api, userId, context))
-    val calendarVm: CalendarViewModel = viewModel(factory = CalendarViewModelFactory(api))
-    val profileVm: ProfileViewModel   = viewModel(factory = ProfileViewModelFactory(api, sessionStore))
+    val checkinVm: CheckinViewModel         = viewModel(factory = CheckinViewModelFactory(api, userId, context))
+    val feedbackVm: FeedbackViewModel       = viewModel(factory = FeedbackViewModelFactory(api, userId, context))
+    val calendarVm: CalendarViewModel       = viewModel(factory = CalendarViewModelFactory(api))
+    val profileVm: ProfileViewModel         = viewModel(factory = ProfileViewModelFactory(api, sessionStore))
+    val prevDayVm: PrevDayCheckViewModel    = viewModel(factory = PrevDayCheckViewModelFactory(api))
+    val diaryVm: DiaryViewModel             = viewModel(factory = DiaryViewModelFactory(api, context))
+    val insightVm: InsightViewModel         = viewModel(factory = InsightViewModelFactory(api))
 
-    val checkinState  by checkinVm.state.collectAsStateWithLifecycle()
-    val filledSlots   by checkinVm.filledSlots.collectAsStateWithLifecycle()
-    val feedbackState by feedbackVm.state.collectAsStateWithLifecycle()
-    val calMonth      by calendarVm.month.collectAsStateWithLifecycle()
-    val calEntries    by calendarVm.entries.collectAsStateWithLifecycle()
-    val calSelected   by calendarVm.selected.collectAsStateWithLifecycle()
-    val profileState  by profileVm.state.collectAsStateWithLifecycle()
-    val updating      by profileVm.updating.collectAsStateWithLifecycle()
+    val checkinState     by checkinVm.state.collectAsStateWithLifecycle()
+    val filledSlots      by checkinVm.filledSlots.collectAsStateWithLifecycle()
+    val canGenerateDiary by checkinVm.canGenerateDiary.collectAsStateWithLifecycle()
+    val feedbackState    by feedbackVm.state.collectAsStateWithLifecycle()
+    val calMonth         by calendarVm.month.collectAsStateWithLifecycle()
+    val calEntries       by calendarVm.entries.collectAsStateWithLifecycle()
+    val calDayState      by calendarVm.dayState.collectAsStateWithLifecycle()
+    val profileState     by profileVm.state.collectAsStateWithLifecycle()
+    val updating         by profileVm.updating.collectAsStateWithLifecycle()
+    val prevDayState     by prevDayVm.state.collectAsStateWithLifecycle()
+    val diaryEditState   by diaryVm.editState.collectAsStateWithLifecycle()
+    val insightState     by insightVm.state.collectAsStateWithLifecycle()
+    val insightRange     by insightVm.range.collectAsStateWithLifecycle()
+    val insightAxis      by insightVm.selectedAxis.collectAsStateWithLifecycle()
+
+    // ci-f-001: 홈 진입 시 전날 성과 체크
+    LaunchedEffect(screen) {
+        if (screen == AppScreen.HOME) prevDayVm.check()
+    }
 
     LaunchedEffect(checkinState) {
         val state = checkinState
@@ -205,36 +249,50 @@ private fun MainContent(
         if (screen == AppScreen.FEEDBACK) feedbackVm.load()
     }
 
+    // ci-f-001: 전날 성과 체크 팝업 표시
+    PrevDayCheckDialog(
+        state          = prevDayState,
+        onSubmitRating = { rating -> prevDayVm.submitRating(rating) },
+        onDismiss      = { /* 필수 팝업 */ },
+    )
+
     when (screen) {
         AppScreen.HOME -> HomeScreen(
-            todayEntry     = todayEntry,
-            nickname       = sessionStore.nickname(),
-            onStartCheckin = { scope.launch { checkinVm.start() }; onScreen(AppScreen.CHECKIN) },
-            onViewDiary    = { onActiveDiary(todayEntry); onScreen(AppScreen.DIARY) },
-            onViewFeedback = { onScreen(AppScreen.FEEDBACK) },
-            onViewCalendar = { onScreen(AppScreen.CALENDAR) },
-            onViewProfile  = { onScreen(AppScreen.PROFILE) },
+            todayEntry         = todayEntry,
+            nickname           = sessionStore.nickname(),
+            onStartCheckin     = { scope.launch { checkinVm.start() }; onScreen(AppScreen.CHECKIN) },
+            onViewDiary        = { onActiveDiary(todayEntry); onScreen(AppScreen.DIARY) },
+            onViewFeedback     = { onScreen(AppScreen.FEEDBACK) },
+            onViewCalendar     = { onScreen(AppScreen.CALENDAR) },
+            onViewProfile      = { onScreen(AppScreen.PROFILE) },
+            onViewInsightGraph = { onScreen(AppScreen.INSIGHT_GRAPH) },
         )
 
         AppScreen.CHECKIN -> CheckinScreen(
-            state       = checkinState,
-            filledSlots = filledSlots,
-            sttEnabled  = micPermGranted,
-            sttManager  = sttManager,
-            ttsManager  = ttsManager,
-            onAnswer    = { payload -> checkinVm.submitAnswer(payload) },
-            onRetry     = { checkinVm.retry() },
-            onBack      = { onScreen(AppScreen.HOME) },
+            state           = checkinState,
+            filledSlots     = filledSlots,
+            sttEnabled      = micPermGranted,
+            sttManager      = sttManager,
+            ttsManager      = ttsManager,
+            onAnswer        = { payload -> checkinVm.submitAnswer(payload) },
+            onRetry         = { checkinVm.retry() },
+            onBack          = { onScreen(AppScreen.HOME) },
+            onGenerateDiary = { checkinVm.generateDiaryNow() },
         )
 
         AppScreen.DIARY -> {
             val entry = activeDiary ?: todayEntry
             if (entry != null) {
                 DiaryScreen(
-                    entry      = entry,
-                    ttsManager = ttsManager,
-                    onFeedback = { onScreen(AppScreen.FEEDBACK) },
-                    onBack     = { onScreen(AppScreen.HOME) },
+                    entry          = entry,
+                    ttsManager     = ttsManager,
+                    onFeedback     = { onScreen(AppScreen.FEEDBACK) },
+                    onBack         = { onScreen(AppScreen.HOME) },
+                    onEdit         = { req -> diaryVm.editDiary(entry.entryId, req) },
+                    onArchive      = { diaryVm.archiveDiary(entry.entryId) { ok ->
+                        if (ok) { onTodayEntry(null); onScreen(AppScreen.HOME) }
+                    }},
+                    diaryEditState = diaryEditState,
                 )
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -247,26 +305,31 @@ private fun MainContent(
             state        = feedbackState,
             onItemChosen = { itemId -> feedbackVm.onItemChosen(itemId) },
             onRating     = { itemId, rating -> feedbackVm.submitRating(itemId, rating) },
-            onComplete   = { itemId -> feedbackVm.onItemCompleted(itemId, null) },
+            onComplete   = { itemId, moodAfter -> feedbackVm.onItemCompleted(itemId, moodAfter) },
             onRetry      = { feedbackVm.retry() },
             onBack       = { onScreen(AppScreen.HOME) },
+            onSchedule   = { onScreen(AppScreen.CALENDAR) },
         )
 
         AppScreen.CALENDAR -> CalendarScreen(
-            month   = calMonth,
-            entries = calEntries,
-            selected = calSelected,
-            onPrev  = { calendarVm.prevMonth() },
-            onNext  = { calendarVm.nextMonth() },
-            onDay   = { d -> calendarVm.selectDay(d) },
-            onViewEntry = { id ->
+            month          = calMonth,
+            entries        = calEntries,
+            dayState       = calDayState,
+            onPrev         = { calendarVm.prevMonth() },
+            onNext         = { calendarVm.nextMonth() },
+            onDay          = { d -> calendarVm.selectDay(d) },
+            onViewEntry    = { id ->
                 scope.launch {
                     val entry = runCatching { api.diaryById(id) }.getOrNull()
                     onActiveDiary(entry)
                     if (entry != null) onScreen(AppScreen.DIARY)
                 }
             },
-            onBack  = { onScreen(AppScreen.HOME) },
+            onViewFeedback = { onScreen(AppScreen.FEEDBACK) },
+            onAddEvent     = { /* dialog handled inside CalendarScreen */ },
+            onCreateEvent  = { req -> calendarVm.createEvent(req) },
+            onDeleteEvent  = { id -> calendarVm.deleteEvent(id) },
+            onBack         = { onScreen(AppScreen.HOME) },
         )
 
         AppScreen.PROFILE -> ProfileScreen(
@@ -279,11 +342,38 @@ private fun MainContent(
                 profileVm.changePassword(cur, new, onDone)
             },
             onLogout = {
-                sessionStore.clear()
-                RetrofitProvider.invalidate()
-                onScreen(AppScreen.LOGIN)
+                // us-f-007: 서버 FCM 토큰 무효화 후 로그아웃
+                scope.launch {
+                    val fcmToken = sessionStore.fcmToken()
+                    runCatching {
+                        if (!fcmToken.isNullOrBlank()) {
+                            api.logout(mapOf("fcmToken" to fcmToken))
+                        } else {
+                            api.logout()
+                        }
+                    }
+                    sessionStore.clear()
+                    RetrofitProvider.invalidate()
+                    onScreen(AppScreen.LOGIN)
+                }
+            },
+            onDeleteAccount = { onDone ->
+                profileVm.deleteAccount { ok ->
+                    if (ok) onScreen(AppScreen.LOGIN)
+                    onDone(ok)
+                }
             },
             onBack = { onScreen(AppScreen.HOME) },
+        )
+
+        // 인사이트 그래프 화면
+        AppScreen.INSIGHT_GRAPH -> InsightGraphScreen(
+            state         = insightState,
+            range         = insightRange,
+            selectedAxis  = insightAxis,
+            onRangeChange = { r -> insightVm.load(r) },
+            onAxisChange  = { axis -> insightVm.setAxis(axis) },
+            onBack        = { onScreen(AppScreen.HOME) },
         )
 
         else -> {}

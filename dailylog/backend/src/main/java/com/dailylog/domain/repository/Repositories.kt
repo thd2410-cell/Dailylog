@@ -11,11 +11,18 @@ import java.util.UUID
 interface UserRepository : JpaRepository<User, UUID> {
     fun findByUserId(userId: UUID): User?
     fun findByEmail(email: String): User?
+    fun findByUsername(username: String): User?
 }
 
 interface PasswordResetTokenRepository : JpaRepository<PasswordResetToken, String>
 
 interface UserSettingsRepository : JpaRepository<UserSettings, UUID>
+
+// us-f-005
+interface FcmTokenRepository : JpaRepository<FcmToken, UUID> {
+    fun findByUserIdAndIsActiveTrue(userId: UUID): List<FcmToken>
+    fun findByToken(token: String): FcmToken?
+}
 
 interface CheckinSessionRepository : JpaRepository<CheckinSession, UUID> {
     fun findByUserIdAndDateLocal(userId: UUID, dateLocal: LocalDate): CheckinSession?
@@ -25,7 +32,13 @@ interface CheckinTurnRepository : JpaRepository<CheckinTurn, UUID> {
     fun findBySessionIdOrderByCreatedAt(sessionId: UUID): List<CheckinTurn>
 }
 
+// ci-f-001
+interface DailyRatingRepository : JpaRepository<DailyRating, UUID> {
+    fun findByUserIdAndDateLocal(userId: UUID, dateLocal: LocalDate): DailyRating?
+}
+
 interface DiaryEntryRepository : JpaRepository<DiaryEntry, UUID> {
+    fun findTopByUserIdAndIsArchivedFalseOrderByCreatedAtDesc(userId: UUID): DiaryEntry?
     fun findTopByUserIdOrderByCreatedAtDesc(userId: UUID): DiaryEntry?
 
     @Query("""
@@ -33,6 +46,7 @@ interface DiaryEntryRepository : JpaRepository<DiaryEntry, UUID> {
         WHERE d.userId = :userId
           AND d.createdAt >= :from
           AND d.createdAt < :to
+          AND d.isArchived = false
         ORDER BY d.createdAt DESC
     """)
     fun findByUserIdAndMonth(
@@ -40,6 +54,42 @@ interface DiaryEntryRepository : JpaRepository<DiaryEntry, UUID> {
         @Param("from")   from: OffsetDateTime,
         @Param("to")     to:   OffsetDateTime,
     ): List<DiaryEntry>
+
+    @Query("""
+        SELECT d FROM DiaryEntry d
+        WHERE d.userId = :userId
+          AND d.createdAt >= :from
+          AND d.isArchived = false
+        ORDER BY d.createdAt ASC
+    """)
+    fun findByUserIdSince(
+        @Param("userId") userId: UUID,
+        @Param("from")   from: OffsetDateTime,
+    ): List<DiaryEntry>
+}
+
+// di-f-002
+interface DiaryPhotoRepository : JpaRepository<DiaryPhoto, UUID> {
+    fun findByEntryIdOrderBySortOrder(entryId: UUID): List<DiaryPhoto>
+    fun deleteByEntryId(entryId: UUID)
+}
+
+// CalendarEvent CRUD
+interface CalendarEventRepository : JpaRepository<CalendarEvent, UUID> {
+    fun findByUserIdAndDateLocalOrderByStartTimeAsc(userId: UUID, dateLocal: LocalDate): List<CalendarEvent>
+
+    @Query("""
+        SELECT c FROM CalendarEvent c
+        WHERE c.userId = :userId
+          AND c.dateLocal >= :from
+          AND c.dateLocal <= :to
+        ORDER BY c.dateLocal ASC, c.startTime ASC NULLS LAST
+    """)
+    fun findByUserIdAndDateRange(
+        @Param("userId") userId: UUID,
+        @Param("from")   from: LocalDate,
+        @Param("to")     to: LocalDate,
+    ): List<CalendarEvent>
 }
 
 interface ItemRepository : JpaRepository<Item, String> {
@@ -111,6 +161,27 @@ interface EventRepository : JpaRepository<Event, UUID> {
     """, nativeQuery = true)
     fun getImpressionStats(@Param("since") since: OffsetDateTime): List<Array<Any>>
 
+    // 6축 웰니스 기반 세그먼트 분포
+    @Query("""
+        SELECT
+            CAST(de.wellness_metrics->>'stability'   AS FLOAT),
+            CAST(de.wellness_metrics->>'achievement' AS FLOAT),
+            CAST(de.wellness_metrics->>'energy'      AS FLOAT),
+            CAST(de.wellness_metrics->>'connection'  AS FLOAT),
+            CAST(de.wellness_metrics->>'joy'         AS FLOAT),
+            CAST(de.wellness_metrics->>'ease'        AS FLOAT)
+        FROM diary_entries de
+        JOIN users u ON de.user_id = u.user_id
+        WHERE u.age_group = :ageGroup
+          AND de.created_at >= :since
+          AND de.wellness_metrics != '{}'::jsonb
+    """, nativeQuery = true)
+    fun getSegmentWellnessVectors(
+        @Param("ageGroup") ageGroup: String,
+        @Param("since") since: OffsetDateTime,
+    ): List<Array<Any>>
+
+    // 하위 호환: 3축 mood_vector (wellness_metrics 없는 레거시 데이터)
     @Query("""
         SELECT CAST(de.mood_vector->>'stability' AS FLOAT),
                CAST(de.mood_vector->>'vitality'  AS FLOAT),

@@ -25,7 +25,7 @@ data class AiCheckinNextReq(
 )
 
 data class AiCheckinNextRes(
-    val type: String,             // "next_question" | "finish"
+    val type: String,
     val slot: String?,
     val question: String?,
     val inputType: String?,
@@ -43,6 +43,12 @@ data class AiDiaryGenerateReq(
     val stylePrefs: Map<String, String> = mapOf("tone" to "warm", "length" to "medium"),
 )
 
+data class TomorrowActionRes(
+    val text: String = "",
+    val timeBudget: Int = 15,
+    val hasSchedule: Boolean = false,
+)
+
 data class AiDiaryGenerateRes(
     val title: String,
     val content: String,
@@ -50,19 +56,26 @@ data class AiDiaryGenerateRes(
     val challenges: List<String> = emptyList(),
     val tomorrowAction: Map<String, Any> = emptyMap(),
     val tags: List<String> = emptyList(),
-    val moodVector: Map<String, Double>,
-    val modelVersion: String = "diary-v1",
+    // 하위 호환 3축
+    val moodVector: Map<String, Double> = emptyMap(),
+    // 7 Ekman 감정
+    val dominantEmotion: String = "neutral",
+    val ekmanEmotions: Map<String, Double> = emptyMap(),
+    // 6축 웰니스
+    val wellnessMetrics: Map<String, Double> = emptyMap(),
+    val modelVersion: String = "diary-v2",
 )
 
 data class AiFeedbackReq(
     val userKey: String,
     val dateLocal: String,
     val moodVector: Map<String, Double>,
+    val wellnessMetrics: Map<String, Double> = emptyMap(),
     val ageGroup: String,
     val constraints: Map<String, Any>,
     val recentRecs: List<Map<String, Any>>,
-    val segmentStats: Map<String, Any>,          // Backend가 집계해서 전달
-    val segmentMoodPopulation: Map<String, List<Double>>,  // Backend가 집계해서 전달
+    val segmentStats: Map<String, Any>,
+    val segmentMoodPopulation: Map<String, List<Double>>,
 )
 
 data class AiFeedbackRes(
@@ -159,5 +172,5 @@ class AiServerClient(
             .bodyToMono<AiEmbedRes>()
             .timeout(Duration.ofSeconds(10))
             .block()
-    } catch (e: Exception) { null }   // 임베딩 실패는 무시
+    } catch (e: Exception) { null }
 }
