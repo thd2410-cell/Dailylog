@@ -19,22 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.dailylog.mobile.ui.components.AppBodyFamily
-
-private data class SignupStep2PreviewState(
-    val loading: Boolean,
-    val message: String,
-)
-
-private class SignupStep2PreviewProvider : CollectionPreviewParameterProvider<SignupStep2PreviewState>(
-    listOf(
-        SignupStep2PreviewState(loading = false, message = "추가 정보를 입력해 주세요."),
-        SignupStep2PreviewState(loading = true, message = "회원가입을 처리하는 중입니다."),
-    ),
-)
 
 @Composable
 fun SignupStep2Screen(
@@ -171,36 +157,9 @@ fun SignupStep2Screen(
     }
 }
 
+@Preview(name = "Signup Step2 Preview", showBackground = true)
 @Composable
-private fun SignupStep2ScreenPreviewFallback(state: SignupStep2PreviewState) {
-    MaterialTheme {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFFF7F7F7))
-                .padding(24.dp),
-        ) {
-            Text(text = "회원가입 2단계", style = MaterialTheme.typography.headlineMedium)
-            Text(text = "이름 / 생년월일 / 성별 / 직업 / 지역", modifier = Modifier.padding(top = 12.dp))
-            Text(text = state.message, modifier = Modifier.padding(top = 16.dp))
-            if (state.loading) {
-                CircularProgressIndicator(modifier = Modifier.padding(top = 20.dp))
-            }
-        }
-    }
-}
-
-@Preview(name = "Signup Step2 Preview Fallback", showBackground = true)
-@Composable
-private fun SignupStep2ScreenPreview(
-    @PreviewParameter(SignupStep2PreviewProvider::class) state: SignupStep2PreviewState,
-) {
-    SignupStep2ScreenPreviewFallback(state)
-}
-
-@Preview(name = "Signup Step2 Preview Actual", showBackground = true)
-@Composable
-private fun SignupStep2ScreenActualPreview() {
+private fun SignupStep2ScreenPreview() {
     SignupStep2Screen(
         nameValue = "",
         birthDateValue = "",
