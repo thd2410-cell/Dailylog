@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,7 +59,18 @@ val SignupTextColor = Color(0xFF000000)
 val SignupNavTextColor = Color(0xFFA6794D)
 val SignupStatusColor = Color(0xFF6E4F2A)
 
-private val AsteriskPasswordTransformation = VisualTransformation { text ->
+fun fontScale(
+    base: Float,
+    screenWidth: Dp,
+    referenceWidth: Float = 360f,
+    minScale: Float = 0.95f,
+    maxScale: Float = 1.15f,
+): TextUnit {
+    val scale = (screenWidth.value / referenceWidth).coerceIn(minScale, maxScale)
+    return (base * scale).sp
+}
+
+val PasswordMaskTransformation = VisualTransformation { text ->
     TransformedText(
         text = androidx.compose.ui.text.AnnotatedString("●".repeat(text.text.length)),
         offsetMapping = OffsetMapping.Identity,
@@ -84,7 +96,7 @@ fun AuthInputField(
         onValueChange = onValueChange,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        visualTransformation = if (isPassword) AsteriskPasswordTransformation else VisualTransformation.None,
+        visualTransformation = if (isPassword) PasswordMaskTransformation else VisualTransformation.None,
         textStyle = TextStyle(
             color = LoginTextColor,
             fontSize = textSize,
@@ -164,7 +176,7 @@ fun SignupUnderlineInputField(
                 fontSize = textSize,
             ),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            visualTransformation = if (isPassword) AsteriskPasswordTransformation else VisualTransformation.None,
+            visualTransformation = if (isPassword) PasswordMaskTransformation else VisualTransformation.None,
             cursorBrush = SolidColor(SignupTextColor),
             decorationBox = { inner ->
                 Box(
@@ -208,6 +220,15 @@ fun SignupStepNavButton(
     } else {
         R.drawable.wood_right
     }
+    val textPadding = if ("이전" in text) {
+        Modifier
+            .padding(start = 30.dp, end = 18.dp)
+            .offset(x = (-4).dp, y = (-2).dp)
+    } else {
+        Modifier
+            .padding(start = 20.dp, end = 28.dp)
+            .offset(x = (-4).dp, y = (-2).dp)
+    }
 
     Box(
         modifier = modifier
@@ -226,6 +247,7 @@ fun SignupStepNavButton(
             color = SignupNavTextColor,
             fontFamily = AppBodyFamily,
             fontSize = textSize,
+            modifier = textPadding,
         )
     }
 }

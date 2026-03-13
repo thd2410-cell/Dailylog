@@ -41,6 +41,7 @@ import com.dailylog.mobile.ui.components.AppBodyFamily
 import com.dailylog.mobile.ui.components.CormorantFamily
 import com.dailylog.mobile.ui.components.AuthActionButton
 import com.dailylog.mobile.ui.components.AuthInputField
+import com.dailylog.mobile.ui.components.fontScale
 import com.dailylog.mobile.ui.components.LoginStatusColor
 import com.dailylog.mobile.ui.components.LoginTextColor
 import com.dailylog.mobile.ui.components.LoginTitleColor
@@ -64,8 +65,13 @@ fun LoginScreen(
         fun sx(px: Float): Dp = (maxWidth.value * (px / figmaLoginCanvasWidth)).dp
         fun sy(px: Float): Dp = (maxHeight.value * (px / figmaLoginCanvasHeight)).dp
         fun ssp(px: Float, minSp: Float, maxSp: Float = px): TextUnit {
-            val scaled = maxWidth.value * (px / figmaLoginCanvasWidth)
-            return scaled.coerceIn(minSp, maxSp).sp
+            return fontScale(
+                base = px,
+                screenWidth = maxWidth,
+                referenceWidth = figmaLoginCanvasWidth,
+                minScale = minSp / px,
+                maxScale = maxSp / px,
+            )
         }
 
         Image(
@@ -239,25 +245,25 @@ fun LoginScreen(
         ) {
             AuthActionButton(
                 text = "비밀번호 찾기",
-                textSize = ssp(17f, 13f, 18f),
+                textSize = ssp(18.7f, 14.3f, 19.8f),
                 enabled = !isLoading,
                 borderWidth = sx(4f).coerceAtLeast(2.dp),
                 cornerRadius = sx(9f),
                 modifier = Modifier
-                    .width(sx(115.2f).coerceAtLeast(90.dp))
-                    .height(sy(44.8f).coerceAtLeast(35.dp)),
+                    .width(sx(126.72f).coerceAtLeast(99.dp))
+                    .height(sy(49.28f).coerceAtLeast(38.5.dp)),
                 onClick = onForgotPassword,
             )
 
             AuthActionButton(
                 text = "회원가입",
-                textSize = ssp(17f, 13f, 18f),
+                textSize = ssp(18.7f, 14.3f, 19.8f),
                 enabled = !isLoading,
                 borderWidth = sx(4f).coerceAtLeast(2.dp),
                 cornerRadius = sx(9f),
                 modifier = Modifier
-                    .width(sx(94.4f).coerceAtLeast(74.dp))
-                    .height(sy(36.8f).coerceAtLeast(35.dp)),
+                    .width(sx(103.84f).coerceAtLeast(81.4.dp))
+                    .height(sy(40.48f).coerceAtLeast(38.5.dp)),
                 onClick = onGoSignup,
             )
         }

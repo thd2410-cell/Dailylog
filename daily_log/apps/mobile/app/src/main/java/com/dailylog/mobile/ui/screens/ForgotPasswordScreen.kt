@@ -41,6 +41,7 @@ import com.dailylog.mobile.ui.components.AppBodyFamily
 import com.dailylog.mobile.ui.components.AuthActionButton
 import com.dailylog.mobile.ui.components.AuthInputField
 import com.dailylog.mobile.ui.components.CormorantFamily
+import com.dailylog.mobile.ui.components.fontScale
 import com.dailylog.mobile.ui.components.LoginStatusColor
 import com.dailylog.mobile.ui.components.LoginTitleColor
 import androidx.compose.ui.geometry.Offset
@@ -73,8 +74,13 @@ fun ForgotPasswordScreen(
         fun sx(px: Float): Dp = (maxWidth.value * (px / figmaForgotCanvasWidth)).dp
         fun sy(px: Float): Dp = (maxHeight.value * (px / figmaForgotCanvasHeight)).dp
         fun ssp(px: Float, minSp: Float, maxSp: Float = px): TextUnit {
-            val scaled = maxWidth.value * (px / figmaForgotCanvasWidth)
-            return scaled.coerceIn(minSp, maxSp).sp
+            return fontScale(
+                base = px,
+                screenWidth = maxWidth,
+                referenceWidth = figmaForgotCanvasWidth,
+                minScale = minSp / px,
+                maxScale = maxSp / px,
+            )
         }
 
         Image(
@@ -119,7 +125,7 @@ fun ForgotPasswordScreen(
                 color = LoginTitleColor,
                 fontFamily = CormorantFamily,
                 fontWeight = FontWeight.Black,
-                fontSize = ssp(74f, 40f, 82f),
+                fontSize = ssp(88.8f, 48f, 98.4f),
                 style = TextStyle(
                     shadow = Shadow(
                         color = LoginTitleColor.copy(alpha = 0.35f),
@@ -134,7 +140,7 @@ fun ForgotPasswordScreen(
                 text = "비밀번호 찾기",
                 color = Color.Black,
                 fontFamily = AppBodyFamily,
-                fontSize = ssp(30f, 20f, 34f),
+                fontSize = ssp(36f, 24f, 40.8f),
                 modifier = Modifier.padding(top = sy(18f)),
             )
 
@@ -142,7 +148,7 @@ fun ForgotPasswordScreen(
                 text = "가입한 이메일을 입력하면 임시 안내 문구를 보여줍니다.",
                 color = Color.Black,
                 fontFamily = AppBodyFamily,
-                fontSize = ssp(18f, 14f, 20f),
+                fontSize = ssp(21.6f, 16.8f, 24f),
                 modifier = Modifier.padding(top = sy(18f)),
             )
 
@@ -150,7 +156,7 @@ fun ForgotPasswordScreen(
                 value = emailValue,
                 onValueChange = onEmailChange,
                 placeholder = "EMAIL",
-                textSize = ssp(20f, 16f, 22f),
+                textSize = ssp(24f, 19.2f, 26.4f),
                 borderWidth = sx(4f).coerceAtLeast(2.dp),
                 cornerRadius = sx(9f),
                 keyboardType = KeyboardType.Email,
@@ -167,7 +173,7 @@ fun ForgotPasswordScreen(
                     text = statusMessage,
                     color = LoginStatusColor,
                     fontFamily = AppBodyFamily,
-                    fontSize = ssp(14f, 12f, 15f),
+                    fontSize = ssp(16.8f, 14.4f, 18f),
                     modifier = Modifier.padding(top = sy(18f)),
                 )
             }
@@ -189,7 +195,7 @@ fun ForgotPasswordScreen(
             ) {
                 AuthActionButton(
                     text = "새 비밀번호 보내기",
-                    textSize = ssp(18f, 15f, 20f),
+                    textSize = ssp(21.6f, 18f, 24f),
                     enabled = !isLoading,
                     borderWidth = sx(4f).coerceAtLeast(2.dp),
                     cornerRadius = sx(9f),

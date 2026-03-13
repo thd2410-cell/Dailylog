@@ -49,6 +49,7 @@ import com.dailylog.mobile.ui.screens.ForgotPasswordScreen
 import com.dailylog.mobile.ui.screens.LoginScreen
 import com.dailylog.mobile.ui.screens.SignupStep1Screen
 import com.dailylog.mobile.ui.screens.SignupStep2Screen
+import com.dailylog.mobile.ui.screens.SignupStep3Screen
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -76,8 +77,10 @@ private fun DailyLogApp(
 
     var draftEmail by rememberSaveable { mutableStateOf("") }
     var draftPassword by rememberSaveable { mutableStateOf("") }
-    var draftPasswordConfirm by rememberSaveable { mutableStateOf("test1234") }
-    var draftName by rememberSaveable { mutableStateOf("테스트 유저") }
+    var draftPasswordConfirm by rememberSaveable { mutableStateOf("") }
+    var draftName by rememberSaveable { mutableStateOf("") }
+    var draftSignupEmail by rememberSaveable { mutableStateOf("") }
+    var draftSignupGoal by rememberSaveable { mutableStateOf("steady") }
     var draftBirthDate by rememberSaveable { mutableStateOf("") }
     var draftGender by rememberSaveable { mutableStateOf("남") }
     var draftJob by rememberSaveable { mutableStateOf("") }
@@ -254,14 +257,14 @@ private fun DailyLogApp(
 
             composable(AppDestination.SignupStep2.route) {
                 SignupStep2Screen(
-                    nameValue = draftName,
+                    nameValue = draftSignupEmail,
                     birthDateValue = draftBirthDate,
                     gender = draftGender,
                     jobValue = draftJob,
                     regionValue = draftRegion,
                     isLoading = isLoading,
                     statusMessage = statusMessage,
-                    onNameChange = { updateDraft { draftName = it } },
+                    onNameChange = { updateDraft { draftSignupEmail = it } },
                     onBirthDateChange = { updateDraft { draftBirthDate = it } },
                     onGenderChange = { updateDraft { draftGender = it } },
                     onJobChange = { updateDraft { draftJob = it } },
@@ -271,24 +274,117 @@ private fun DailyLogApp(
                         navController.popBackStack()
                     },
                     onNext = {
-                        if (!validateSignupFinal()) {
-                            return@SignupStep2Screen
+                        navigateTo(AppDestination.SignupStep3.route)
+                    },
+                )
+            }
+
+            composable(AppDestination.SignupStep3.route) {
+                SignupStep3Screen(
+                    selectedOption = draftSignupGoal,
+                    onOptionChange = { updateDraft { draftSignupGoal = it } },
+                    isLoading = isLoading,
+                    onPrev = {
+                        clearStatus()
+                        navController.popBackStack()
+                    },
+                    onNext = {
+                        navigateTo(AppDestination.SignupStep4.route)
+                    },
+                )
+            }
+
+            composable(AppDestination.SignupStep4.route) {
+                SignupStep1Screen(
+                    idValue = draftEmail,
+                    passwordValue = draftPassword,
+                    passwordConfirmValue = draftPasswordConfirm,
+                    nameValue = draftName,
+                    isLoading = isLoading,
+                    statusMessage = statusMessage,
+                    onIdChange = { updateDraft { draftEmail = it } },
+                    onPasswordChange = { updateDraft { draftPassword = it } },
+                    onPasswordConfirmChange = { updateDraft { draftPasswordConfirm = it } },
+                    onNameChange = { updateDraft { draftName = it } },
+                    onPrev = {
+                        clearStatus()
+                        navController.popBackStack()
+                    },
+                    onNext = {
+                        if (validateSignupStep1()) {
+                            navigateTo(AppDestination.SignupStep5.route)
                         }
-                        launchRequest(
-                            apiErrorMessage = { "회원가입 실패(${it.statusCode}): ${it.message}" },
-                            networkErrorMessage = "회원가입 중 네트워크 오류가 발생했습니다.",
-                        ) {
-                            authSession = authRepository.register(
-                                email = draftEmail.trim(),
-                                password = draftPassword.trim(),
-                                name = draftName.trim(),
-                            )
-                            statusMessage = "회원가입 성공: ${authSession?.user?.name}"
-                            navigateTo(
-                                route = AppDestination.Checkin.route,
-                                popUpToRoute = AppDestination.Login.route,
-                                inclusive = true,
-                            )
+                    },
+                )
+            }
+
+            composable(AppDestination.SignupStep5.route) {
+                SignupStep1Screen(
+                    idValue = draftEmail,
+                    passwordValue = draftPassword,
+                    passwordConfirmValue = draftPasswordConfirm,
+                    nameValue = draftName,
+                    isLoading = isLoading,
+                    statusMessage = statusMessage,
+                    onIdChange = { updateDraft { draftEmail = it } },
+                    onPasswordChange = { updateDraft { draftPassword = it } },
+                    onPasswordConfirmChange = { updateDraft { draftPasswordConfirm = it } },
+                    onNameChange = { updateDraft { draftName = it } },
+                    onPrev = {
+                        clearStatus()
+                        navController.popBackStack()
+                    },
+                    onNext = {
+                        if (validateSignupStep1()) {
+                            navigateTo(AppDestination.SignupStep6.route)
+                        }
+                    },
+                )
+            }
+
+            composable(AppDestination.SignupStep6.route) {
+                SignupStep1Screen(
+                    idValue = draftEmail,
+                    passwordValue = draftPassword,
+                    passwordConfirmValue = draftPasswordConfirm,
+                    nameValue = draftName,
+                    isLoading = isLoading,
+                    statusMessage = statusMessage,
+                    onIdChange = { updateDraft { draftEmail = it } },
+                    onPasswordChange = { updateDraft { draftPassword = it } },
+                    onPasswordConfirmChange = { updateDraft { draftPasswordConfirm = it } },
+                    onNameChange = { updateDraft { draftName = it } },
+                    onPrev = {
+                        clearStatus()
+                        navController.popBackStack()
+                    },
+                    onNext = {
+                        if (validateSignupStep1()) {
+                            navigateTo(AppDestination.SignupStep7.route)
+                        }
+                    },
+                )
+            }
+
+            composable(AppDestination.SignupStep7.route) {
+                SignupStep1Screen(
+                    idValue = draftEmail,
+                    passwordValue = draftPassword,
+                    passwordConfirmValue = draftPasswordConfirm,
+                    nameValue = draftName,
+                    isLoading = isLoading,
+                    statusMessage = statusMessage,
+                    onIdChange = { updateDraft { draftEmail = it } },
+                    onPasswordChange = { updateDraft { draftPassword = it } },
+                    onPasswordConfirmChange = { updateDraft { draftPasswordConfirm = it } },
+                    onNameChange = { updateDraft { draftName = it } },
+                    onPrev = {
+                        clearStatus()
+                        navController.popBackStack()
+                    },
+                    onNext = {
+                        if (validateSignupStep1()) {
+                            statusMessage = "회원가입 7단계까지 임시 생성되었습니다."
                         }
                     },
                 )

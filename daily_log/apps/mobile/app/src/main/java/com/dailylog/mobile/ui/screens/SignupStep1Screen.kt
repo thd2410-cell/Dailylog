@@ -2,8 +2,6 @@ package com.dailylog.mobile.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -23,25 +22,29 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dailylog.mobile.R
 import com.dailylog.mobile.ui.components.AppBodyFamily
+import com.dailylog.mobile.ui.components.fontScale
+import com.dailylog.mobile.ui.components.LoginPlaceholderColor
+import com.dailylog.mobile.ui.components.PasswordMaskTransformation
 import com.dailylog.mobile.ui.components.SignupStatusColor
+import com.dailylog.mobile.ui.components.SignupStepNavButton
 
 private const val StageWidthPx = 380f
 private const val StageHeightPx = 760f
@@ -108,6 +111,11 @@ private fun SignupStep1Stage(
     onNext: () -> Unit,
 ) {
     val stageHeight = stageWidth * (StageHeightPx / StageWidthPx)
+    val statusFontSize = fontScale(14f, stageWidth)
+    val statusLineHeight = fontScale(17f, stageWidth)
+    val navTextSize = fontScale(22f, stageWidth)
+    val fieldLabelSize = fontScale(22f, stageWidth)
+    val fieldValueSize = fontScale(20f, stageWidth)
 
     fun sx(value: Float): Dp = stageWidth * (value / StageWidthPx)
     fun sy(value: Float): Dp = stageHeight * (value / StageHeightPx)
@@ -120,25 +128,21 @@ private fun SignupStep1Stage(
         Image(
             painter = painterResource(id = R.drawable.signup1_bg_table),
             contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 1.2f
+                    scaleY = 1.2f
+                    transformOrigin = TransformOrigin.Center
+                },
         )
 
-        Image(
-            painter = painterResource(id = R.drawable.signup1_progress_bg),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
+        ProgressHeader(
             modifier = Modifier
-                .offset(x = sx(32f), y = sy(14f))
-                .width(sx(292f))
-                .height(sy(73f)),
-        )
-
-        ProgressPawRow(
-            modifier = Modifier
-                .offset(x = sx(42f), y = sy(18f))
-                .width(sx(256f))
-                .height(sy(38f)),
+                .offset(x = sx(36f), y = sy(18f))
+                .width(sx(304f))
+                .height(sy(80f)),
         )
 
         Image(
@@ -146,7 +150,7 @@ private fun SignupStep1Stage(
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
-                .offset(x = 0.dp, y = sy(58f))
+                .offset(x = 0.dp, y = sy(90f))
                 .width(stageWidth)
                 .height(sy(590f)),
         )
@@ -156,7 +160,7 @@ private fun SignupStep1Stage(
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
-                .offset(x = sx(18f), y = sy(342f))
+                .offset(x = sx(18f), y = sy(374f))
                 .width(sx(35f))
                 .height(sy(220f)),
         )
@@ -165,20 +169,26 @@ private fun SignupStep1Stage(
             label = "ID",
             value = idValue,
             onValueChange = onIdChange,
+            placeholder = "ID를 입력해주세요",
             keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Next,
-            modifier = Modifier.offset(x = sx(48f), y = sy(147f)),
+            modifier = Modifier.offset(x = sx(48f), y = sy(179f)),
             lineWidth = sx(255f),
+            labelFontSize = fieldLabelSize,
+            valueFontSize = fieldValueSize,
         )
 
         FieldBlock(
             label = "비밀번호",
             value = passwordValue,
             onValueChange = onPasswordChange,
+            placeholder = "비밀번호를 입력해주세요",
             keyboardType = KeyboardType.Password,
             imeAction = ImeAction.Next,
-            modifier = Modifier.offset(x = sx(48f), y = sy(256f)),
+            modifier = Modifier.offset(x = sx(48f), y = sy(288f)),
             lineWidth = sx(255f),
+            labelFontSize = fieldLabelSize,
+            valueFontSize = fieldValueSize,
             isPassword = true,
         )
 
@@ -186,10 +196,13 @@ private fun SignupStep1Stage(
             label = "비밀번호 확인",
             value = passwordConfirmValue,
             onValueChange = onPasswordConfirmChange,
+            placeholder = "비밀번호를 다시 입력해주세요",
             keyboardType = KeyboardType.Password,
             imeAction = ImeAction.Next,
-            modifier = Modifier.offset(x = sx(48f), y = sy(366f)),
+            modifier = Modifier.offset(x = sx(48f), y = sy(398f)),
             lineWidth = sx(255f),
+            labelFontSize = fieldLabelSize,
+            valueFontSize = fieldValueSize,
             isPassword = true,
         )
 
@@ -197,10 +210,13 @@ private fun SignupStep1Stage(
             label = "이름",
             value = nameValue,
             onValueChange = onNameChange,
+            placeholder = "이름을 입력해주세요",
             keyboardType = KeyboardType.Text,
             imeAction = ImeAction.Done,
-            modifier = Modifier.offset(x = sx(48f), y = sy(475f)),
+            modifier = Modifier.offset(x = sx(48f), y = sy(507f)),
             lineWidth = sx(255f),
+            labelFontSize = fieldLabelSize,
+            valueFontSize = fieldValueSize,
         )
 
         if (statusMessage.isNotBlank()) {
@@ -208,10 +224,10 @@ private fun SignupStep1Stage(
                 text = statusMessage,
                 color = SignupStatusColor,
                 fontFamily = AppBodyFamily,
-                fontSize = 14.sp,
-                lineHeight = 17.sp,
+                fontSize = statusFontSize,
+                lineHeight = statusLineHeight,
                 modifier = Modifier
-                    .offset(x = sx(48f), y = sy(548f))
+                    .offset(x = sx(48f), y = sy(580f))
                     .width(sx(255f)),
             )
         }
@@ -221,30 +237,30 @@ private fun SignupStep1Stage(
                 color = SignupStatusColor,
                 strokeWidth = 3.dp,
                 modifier = Modifier
-                    .offset(x = sx(174f), y = sy(602f))
+                    .offset(x = sx(174f), y = sy(634f))
                     .size(sx(24f)),
             )
         }
 
-        NavButton(
+        SignupStepNavButton(
             text = "이전",
-            backgroundRes = R.drawable.signup2_prev,
+            textSize = navTextSize,
+            isLoading = isLoading,
             modifier = Modifier
-                .offset(x = sx(13f), y = sy(687f))
+                .offset(x = sx(30f), y = sy(714f))
                 .width(sx(118f))
                 .height(sy(52f)),
-            enabled = !isLoading,
             onClick = onPrev,
         )
 
-        NavButton(
+        SignupStepNavButton(
             text = "다음",
-            backgroundRes = R.drawable.signup2_next,
+            textSize = navTextSize,
+            isLoading = isLoading,
             modifier = Modifier
-                .offset(x = sx(190f), y = sy(687f))
+                .offset(x = sx(230f), y = sy(714f))
                 .width(sx(118f))
                 .height(sy(52f)),
-            enabled = !isLoading,
             onClick = onNext,
         )
     }
@@ -253,25 +269,40 @@ private fun SignupStep1Stage(
 @Composable
 private fun ProgressPawRow(modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier,
+        modifier = modifier.fillMaxSize(),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            painter = painterResource(id = R.drawable.signup1_paw),
+            painter = painterResource(id = R.drawable.active_footprint),
             contentDescription = null,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(38.dp),
         )
-        Spacer(modifier = Modifier.width(14.dp))
-        repeat(4) {
+        repeat(5) {
             Image(
                 painter = painterResource(id = R.drawable.deactive_footprint),
                 contentDescription = null,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(34.dp),
             )
-            if (it != 3) {
-                Spacer(modifier = Modifier.width(12.dp))
-            }
         }
+    }
+}
+
+@Composable
+private fun ProgressHeader(modifier: Modifier = Modifier) {
+    Box(modifier = modifier) {
+        Image(
+            painter = painterResource(id = R.drawable.signup1_progress_bg),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        ProgressPawRow(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 22.dp, vertical = 20.dp),
+        )
     }
 }
 
@@ -280,10 +311,13 @@ private fun FieldBlock(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
+    placeholder: String,
     keyboardType: KeyboardType,
     imeAction: ImeAction,
     modifier: Modifier,
     lineWidth: Dp,
+    labelFontSize: androidx.compose.ui.unit.TextUnit,
+    valueFontSize: androidx.compose.ui.unit.TextUnit,
     isPassword: Boolean = false,
 ) {
     Column(modifier = modifier.width(lineWidth)) {
@@ -291,7 +325,7 @@ private fun FieldBlock(
             text = label,
             color = Color(0xFF19140E),
             fontFamily = AppBodyFamily,
-            fontSize = 22.sp,
+            fontSize = labelFontSize,
         )
         Spacer(modifier = Modifier.height(14.dp))
         BasicTextField(
@@ -301,55 +335,63 @@ private fun FieldBlock(
             textStyle = TextStyle(
                 color = Color(0xFF19140E),
                 fontFamily = AppBodyFamily,
-                fontSize = 20.sp,
+                fontSize = valueFontSize,
             ),
             keyboardOptions = KeyboardOptions(
                 keyboardType = keyboardType,
                 imeAction = imeAction,
             ),
-            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+            visualTransformation = if (isPassword) PasswordMaskTransformation else VisualTransformation.None,
             cursorBrush = SolidColor(Color(0xFF19140E)),
             modifier = Modifier.fillMaxWidth(),
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.isBlank()) {
+                        Text(
+                            text = placeholder,
+                            color = LoginPlaceholderColor.copy(alpha = 0.8f),
+                            fontFamily = AppBodyFamily,
+                            fontSize = valueFontSize,
+                        )
+                    }
+                    innerTextField()
+                }
+            },
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Box(
+        Image(
+            painter = painterResource(id = R.drawable.signup1_line),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
             modifier = Modifier
                 .width(lineWidth)
-                .height(4.dp)
-                .background(Color(0xFF18110C)),
+                .height(4.dp),
         )
     }
 }
 
+@Preview(
+    name = "Signup Step1 Preview",
+    showBackground = true,
+    device = "spec:width=360dp,height=780dp,dpi=420",
+)
 @Composable
-private fun NavButton(
-    text: String,
-    backgroundRes: Int,
-    modifier: Modifier,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = modifier.clickable(
-            enabled = enabled,
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            onClick = onClick,
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(id = backgroundRes),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Text(
-            text = text,
-            color = Color(0xFF9D6A3E),
-            fontFamily = AppBodyFamily,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Normal,
-        )
-    }
+private fun SignupStep1ScreenPreview() {
+    SignupStep1Screen(
+        idValue = "",
+        passwordValue = "",
+        passwordConfirmValue = "",
+        nameValue = "",
+        isLoading = false,
+        statusMessage = "",
+        onIdChange = {},
+        onPasswordChange = {},
+        onPasswordConfirmChange = {},
+        onNameChange = {},
+        onPrev = {},
+        onNext = {},
+    )
 }
