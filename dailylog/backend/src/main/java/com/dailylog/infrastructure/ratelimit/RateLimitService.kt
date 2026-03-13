@@ -30,7 +30,7 @@ class RateLimitService(
         val current = ops.increment(redisKey) ?: 1L
 
         if (current == 1L) {
-            // 오늘 자정까지 TTL 설정
+            // ?�늘 ?�정까�? TTL ?�정
             redis.expire(redisKey, Duration.ofDays(1))
         }
 
@@ -48,3 +48,4 @@ class RateLimitService(
         RateLimitKey.FEEDBACK         -> feedbackLimit
     }
 }
+

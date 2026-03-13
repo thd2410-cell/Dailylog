@@ -13,3 +13,4 @@ class DailyLogApplication
 fun main(args: Array<String>) {
     runApplication<DailyLogApplication>(*args)
 }
+

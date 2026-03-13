@@ -14,7 +14,7 @@ import org.springframework.web.reactive.function.client.bodyToMono
 import reactor.util.retry.Retry
 import java.time.Duration
 
-// â”€â”€ AI Server ìš”ì²­/ì‘ë‹µ DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ?€?€ AI Server ?”ì²­/?‘ë‹µ DTOs ?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€
 
 data class AiCheckinNextReq(
     val userKey: String,
@@ -73,7 +73,7 @@ data class AiInsightRes(
 data class AiEmbedReq(val entryId: String, val content: String, val tags: List<String>)
 data class AiEmbedRes(val entryId: String, val vector: List<Double>?, val dim: Int?, val error: String?)
 
-// â”€â”€ WebClient â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ?€?€ WebClient ?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€?€
 @Component
 class AiServerClient(
     @Value("\${ai-server.url}") private val aiUrl: String,
@@ -159,3 +159,4 @@ class AiServerClient(
             .block()
     } catch (e: Exception) { null }
 }
+
