@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.DailyLog" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- 기본 컬러 설정 -->
+        <item name="colorPrimary">#6750A4</item>
+        <item name="android:statusBarColor">?attr/colorPrimary</item>
+    </style>
+</resources>
