@@ -249,11 +249,10 @@ private fun MainContent(
         if (screen == AppScreen.FEEDBACK) feedbackVm.load()
     }
 
-    // ci-f-001: 전날 성과 체크 팝업 표시
+    // ci-f-001: 전날 할 일 확인 팝업
     PrevDayCheckDialog(
-        state          = prevDayState,
-        onSubmitRating = { rating -> prevDayVm.submitRating(rating) },
-        onDismiss      = { /* 필수 팝업 */ },
+        state     = prevDayState,
+        onDismiss = { prevDayVm.dismiss() },
     )
 
     when (screen) {
@@ -335,8 +334,8 @@ private fun MainContent(
         AppScreen.PROFILE -> ProfileScreen(
             profileState     = profileState,
             updating         = updating,
-            onUpdateProfile  = { nick, ag, gen, loc ->
-                profileVm.updateProfile(nick, ag, gen, loc) { _ -> }
+            onUpdateProfile  = { nick, gender, name, job ->
+                profileVm.updateProfile(nick, gender, name, job) { _ -> }
             },
             onChangePassword = { cur, new, onDone ->
                 profileVm.changePassword(cur, new, onDone)

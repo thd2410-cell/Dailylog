@@ -16,7 +16,6 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.UUID
 
 // ── AuthViewModel ─────────────────────────────────────────────────────────────
 
@@ -42,10 +41,9 @@ class AuthViewModel(
             try {
                 val res = api.login(LoginReq(username, password))
                 sessionStore.saveSession(res.userId, res.token)
-                sessionStore.saveProfile(res.email, res.nickname, res.ageGroup)
+                sessionStore.saveProfile(res.nickname)
                 sessionStore.setOnboardingDone(res.onboardingDone)
                 RetrofitProvider.invalidate()
-                registerDeviceToken()
                 _state.value = AuthUiState.Success(res.userId)
             } catch (e: Exception) {
                 _state.value = AuthUiState.Error(parseError(e, "로그인에 실패했습니다."))
@@ -59,10 +57,9 @@ class AuthViewModel(
             try {
                 val res = api.register(req)
                 sessionStore.saveSession(res.userId, res.token)
-                sessionStore.saveProfile(res.email, res.nickname, req.ageGroup)
+                sessionStore.saveProfile(res.nickname)
                 sessionStore.setOnboardingDone(false)
                 RetrofitProvider.invalidate()
-                registerDeviceToken()
                 _state.value = AuthUiState.Success(res.userId)
             } catch (e: Exception) {
                 _state.value = AuthUiState.Error(parseError(e, "회원가입에 실패했습니다."))
@@ -70,44 +67,14 @@ class AuthViewModel(
         }
     }
 
-    private suspend fun registerDeviceToken() {
-        try {
-            val deviceId = android.provider.Settings.Secure.getString(
-                context.contentResolver,
-                android.provider.Settings.Secure.ANDROID_ID
-            ) ?: UUID.randomUUID().toString()
-            val token = sessionStore.fcmToken() ?: deviceId
-            sessionStore.saveFcmToken(token)
-            RetrofitProvider.get(context).registerFcmToken(FcmTokenReq(token = token, deviceId = deviceId))
-        } catch (_: Exception) {}
-    }
-
+    /** 비밀번호 찾기는 현재 지원되지 않습니다. */
     fun forgotPassword(email: String, onResult: (String, String?) -> Unit) {
-        viewModelScope.launch {
-            _state.value = AuthUiState.Loading
-            try {
-                val res = api.forgotPassword(ForgotPasswordReq(email))
-                _state.value = AuthUiState.Idle
-                onResult(res.message, res.resetToken)
-            } catch (e: Exception) {
-                _state.value = AuthUiState.Error(parseError(e, "요청에 실패했습니다."))
-                onResult("오류가 발생했습니다.", null)
-            }
-        }
+        onResult("비밀번호 찾기 기능은 현재 지원되지 않습니다.", null)
     }
 
+    /** 비밀번호 재설정은 현재 지원되지 않습니다. */
     fun resetPassword(token: String, newPassword: String, onDone: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            _state.value = AuthUiState.Loading
-            try {
-                api.resetPassword(ResetPasswordReq(token, newPassword))
-                _state.value = AuthUiState.Idle
-                onDone(true)
-            } catch (e: Exception) {
-                _state.value = AuthUiState.Error(parseError(e, "비밀번호 재설정에 실패했습니다."))
-                onDone(false)
-            }
-        }
+        onDone(false)
     }
 
     fun resetState() { _state.value = AuthUiState.Idle }
@@ -115,11 +82,9 @@ class AuthViewModel(
     private fun parseError(e: Exception, fallback: String): String {
         val msg = e.message ?: fallback
         return when {
-            "409" in msg || "email_already_exists" in msg     -> "이미 사용 중인 이메일입니다."
             "409" in msg || "username_already_exists" in msg  -> "이미 사용 중인 아이디입니다."
             "401" in msg || "invalid_credentials" in msg      -> "아이디 또는 비밀번호가 올바르지 않습니다."
             "passwords_do_not_match" in msg                   -> "비밀번호가 일치하지 않습니다."
-            "privacy_consent_required" in msg                 -> "개인정보 수집에 동의해주세요."
             "400" in msg                                       -> "입력값을 확인해주세요."
             else                                               -> fallback
         }
@@ -189,12 +154,12 @@ class ProfileViewModel(
         }
     }
 
-    fun updateProfile(nickname: String?, ageGroup: String?, gender: String?, locale: String?, onDone: (Boolean) -> Unit) {
+    fun updateProfile(nickname: String?, gender: String?, name: String?, job: String?, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
             _updating.value = true
             try {
-                val profile = api.updateProfile(ProfileUpdateReq(nickname, ageGroup, gender, locale))
-                sessionStore.saveProfile(profile.email ?: "", profile.nickname ?: "", profile.ageGroup)
+                val profile = api.updateProfile(ProfileUpdateReq(nickname = nickname, gender = gender, name = name, job = job))
+                sessionStore.saveProfile(profile.nickname)
                 _state.value = ProfileUiState.Ready(profile)
                 onDone(true)
             } catch (e: Exception) {
@@ -279,17 +244,17 @@ class CheckinViewModel(
                     val entry = api.diaryToday()
                     _state.value = CheckinUiState.DiaryReady(
                         FinishRes(entry.entryId, DiaryData(
-                            title          = entry.title,
-                            content        = entry.content,
-                            tags           = entry.tags,
-                            moodVector     = entry.moodVector,
+                            title           = entry.title,
+                            content         = entry.content,
+                            tags            = entry.tags,
+                            moodVector      = entry.moodVector,
                             dominantEmotion = entry.dominantEmotion,
-                            ekmanEmotions  = entry.ekmanEmotions,
+                            ekmanEmotions   = entry.ekmanEmotions,
                             wellnessMetrics = entry.wellnessMetrics,
-                            tomorrowAction = entry.tomorrowAction,
-                            highlights     = entry.highlights,
-                            challenges     = entry.challenges,
-                            modelVersion   = "diary-v2",
+                            tomorrowAction  = entry.tomorrowAction,
+                            highlights      = entry.highlights,
+                            challenges      = entry.challenges,
+                            modelVersion    = "diary-v2",
                         ))
                     )
                     return@launch
@@ -307,7 +272,6 @@ class CheckinViewModel(
         try {
             val q = api.checkinNext(sid)
             if (q.type == "finish") {
-                // 서버가 종료를 알릴 때만 자동 생성
                 generateDiary()
             } else {
                 currentQuestion = q
@@ -335,7 +299,6 @@ class CheckinViewModel(
         }
     }
 
-    // 사용자가 5개 이상 채우고 일기 생성 버튼 누를 때
     fun generateDiaryNow() {
         viewModelScope.launch { generateDiary() }
     }
@@ -376,26 +339,16 @@ class PrevDayCheckViewModel(private val api: ApiService) : ViewModel() {
             _state.value = PrevDayState.Loading
             try {
                 val res = api.yesterdayTodos()
-                when {
-                    res.alreadyRated -> _state.value = PrevDayState.Done
-                    res.tomorrowAction["text"]?.toString().isNullOrBlank() -> _state.value = PrevDayState.NoAction
-                    else -> _state.value = PrevDayState.HasAction(res)
-                }
+                _state.value = if (res.todos.isEmpty()) PrevDayState.NoAction
+                               else PrevDayState.HasAction(res)
             } catch (e: Exception) {
                 _state.value = PrevDayState.NoAction
             }
         }
     }
 
-    fun submitRating(rating: Int, comment: String? = null) {
-        viewModelScope.launch {
-            try {
-                api.saveYesterdayRating(YesterdayRatingReq(rating, comment))
-                _state.value = PrevDayState.Done
-            } catch (e: Exception) {
-                _state.value = PrevDayState.Error(e.message ?: "별점 저장 실패")
-            }
-        }
+    fun dismiss() {
+        _state.value = PrevDayState.Done
     }
 }
 
@@ -536,9 +489,9 @@ class FeedbackViewModel(
 // ── InsightViewModel (6축 웰니스 그래프) ──────────────────────────────────────
 
 sealed class InsightUiState {
-    object Loading                              : InsightUiState()
+    object Loading                               : InsightUiState()
     data class Ready(val graph: InsightGraphRes) : InsightUiState()
-    data class Error(val msg: String)           : InsightUiState()
+    data class Error(val msg: String)            : InsightUiState()
 }
 
 class InsightViewModel(private val api: ApiService) : ViewModel() {
@@ -549,7 +502,6 @@ class InsightViewModel(private val api: ApiService) : ViewModel() {
     private val _range = MutableStateFlow("week")
     val range: StateFlow<String> = _range.asStateFlow()
 
-    // 표시할 축 필터 (null = 전체)
     private val _selectedAxis = MutableStateFlow<String?>(null)
     val selectedAxis: StateFlow<String?> = _selectedAxis.asStateFlow()
 
@@ -573,10 +525,10 @@ class InsightViewModel(private val api: ApiService) : ViewModel() {
 // ── CalendarViewModel ─────────────────────────────────────────────────────────
 
 sealed class CalendarDayState {
-    object Idle                                    : CalendarDayState()
-    object Loading                                 : CalendarDayState()
-    data class Ready(val day: CalendarDayRes)      : CalendarDayState()
-    data class Error(val msg: String)              : CalendarDayState()
+    object Idle                               : CalendarDayState()
+    object Loading                            : CalendarDayState()
+    data class Ready(val day: CalendarDayRes) : CalendarDayState()
+    data class Error(val msg: String)         : CalendarDayState()
 }
 
 class CalendarViewModel(private val api: ApiService) : ViewModel() {
@@ -586,12 +538,11 @@ class CalendarViewModel(private val api: ApiService) : ViewModel() {
     private val _dayState = MutableStateFlow<CalendarDayState>(CalendarDayState.Idle)
     private val _events   = MutableStateFlow<List<CalendarEventRes>>(emptyList())
 
-    val month    : StateFlow<YearMonth>        = _month.asStateFlow()
-    val entries  : StateFlow<List<CalendarItem>> = _entries.asStateFlow()
-    val dayState : StateFlow<CalendarDayState>  = _dayState.asStateFlow()
+    val month    : StateFlow<YearMonth>           = _month.asStateFlow()
+    val entries  : StateFlow<List<CalendarItem>>  = _entries.asStateFlow()
+    val dayState : StateFlow<CalendarDayState>    = _dayState.asStateFlow()
     val events   : StateFlow<List<CalendarEventRes>> = _events.asStateFlow()
 
-    // 하위 호환
     val selected : StateFlow<DiaryEntryRes?> = _dayState.map {
         (it as? CalendarDayState.Ready)?.day?.diaries?.firstOrNull()
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
@@ -622,7 +573,6 @@ class CalendarViewModel(private val api: ApiService) : ViewModel() {
 
     fun clearDay() { _dayState.value = CalendarDayState.Idle }
 
-    // CalendarEvent CRUD
     fun createEvent(req: CalendarEventReq, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
             try {

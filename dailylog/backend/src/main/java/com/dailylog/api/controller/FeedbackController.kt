@@ -1,8 +1,9 @@
 package com.dailylog.api.controller
 
-import com.dailylog.domain.model.*
+import com.dailylog.domain.model.Recommendation
 import com.dailylog.domain.repository.*
-import com.dailylog.infrastructure.ai.*
+import com.dailylog.infrastructure.ai.AiInsightReq
+import com.dailylog.infrastructure.ai.AiServerClient
 import com.dailylog.infrastructure.observability.ApiMetrics
 import com.dailylog.infrastructure.ratelimit.RateLimitKey
 import com.dailylog.infrastructure.ratelimit.RateLimitService
@@ -13,9 +14,8 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.web.server.ResponseStatusException
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import java.time.Duration
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.util.UUID
+import kotlin.math.ln
+import kotlin.random.Random
 
 data class RateReq(val recId: String, val itemId: String, val rating: Int)
 data class CompleteReq(val itemId: String, val moodAfter: Map<String, Double>? = null)
@@ -23,13 +23,11 @@ data class CompleteReq(val itemId: String, val moodAfter: Map<String, Double>? =
 @RestController
 @RequestMapping("/feedback")
 class FeedbackController(
-    private val diaryRepo: DiaryEntryRepository,
+    private val insightRepo: DailyInsightRepository,
+    private val activityRepo: ActivityCatalogRepository,
+    private val banditRepo: BanditStatRepository,
     private val recRepo: RecommendationRepository,
-    private val recItemRepo: RecItemRepository,
-    private val insightRepo: InsightDailyRepository,
-    private val eventRepo: EventRepository,
-    private val settingsRepo: UserSettingsRepository,
-    private val userRepo: UserRepository,
+    private val sessionRepo: ConversationSessionRepository,
     private val aiClient: AiServerClient,
     private val rateLimitService: RateLimitService,
     private val metrics: ApiMetrics,
@@ -41,252 +39,238 @@ class FeedbackController(
     @GetMapping("/today")
     fun feedbackToday(@RequestParam(required = false) dateLocal: String?): Map<String, Any> {
         val userId = SecurityUtils.currentUserId()
-        val d      = dateLocal?.let { LocalDate.parse(it) } ?: LocalDate.now()
 
-        // Redis 캐시
-        val cacheKey = "feedback:${userId}:${d}"
+        val cacheKey = "feedback:${userId}:${dateLocal ?: "latest"}"
         val cached   = redis.opsForValue().get(cacheKey)
-        if (cached != null) return mapper.readValue(cached, Map::class.java) as Map<String, Any>
+        if (cached != null) {
+            @Suppress("UNCHECKED_CAST")
+            return mapper.readValue(cached, Map::class.java) as Map<String, Any>
+        }
 
         val rl = rateLimitService.check(userId, RateLimitKey.FEEDBACK)
         if (!rl.allowed) throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "피드백 한도 초과")
 
-        val entry = diaryRepo.findTopByUserIdAndIsArchivedFalseOrderByCreatedAtDesc(userId)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "오늘 작성된 일기가 없습니다")
+        // 최신 daily_insight 조회
+        val insight = insightRepo.findTopByUserIdOrderByInsightIdDesc(userId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "오늘 작성된 일기가 없습니다. 먼저 체크인을 완료해주세요.")
 
-        val user     = userRepo.findById(userId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
-        val settings = settingsRepo.findById(userId).orElse(null)
-        val ageGroup = user.ageGroup
+        val selectedAxis = insight.selectedAxis
+        val wellnessScores = insight.wellnessScores
+        val ekmanEmotions  = insight.ekmanEmotions
 
-        val since30d = OffsetDateTime.now().minusDays(30)
-        val since14d = OffsetDateTime.now().minusDays(14)
-
-        // 6축 웰니스 세그먼트 분포
-        val wellnessRows = eventRepo.getSegmentWellnessVectors(ageGroup, since30d)
-        val wellnessPopulation = if (wellnessRows.isNotEmpty()) {
-            mapOf(
-                "stability"   to wellnessRows.mapNotNull { (it[0] as? Number)?.toDouble() },
-                "achievement" to wellnessRows.mapNotNull { (it[1] as? Number)?.toDouble() },
-                "energy"      to wellnessRows.mapNotNull { (it[2] as? Number)?.toDouble() },
-                "connection"  to wellnessRows.mapNotNull { (it[3] as? Number)?.toDouble() },
-                "joy"         to wellnessRows.mapNotNull { (it[4] as? Number)?.toDouble() },
-                "ease"        to wellnessRows.mapNotNull { (it[5] as? Number)?.toDouble() },
-            )
-        } else {
-            // 하위 호환: 3축 mood_vector 분포
-            val moodRows = eventRepo.getSegmentMoodVectors(ageGroup, since30d)
-            fun norm(v: Double) = ((v + 1.0) / 2.0).coerceIn(0.0, 1.0)
-            val stabilityPop    = moodRows.mapNotNull { (it[0] as? Number)?.toDouble()?.let { v -> norm(v) } }
-            val vitPop          = moodRows.mapNotNull { (it[1] as? Number)?.toDouble()?.let { v -> norm(v) } }
-            val satPop          = moodRows.mapNotNull { (it[2] as? Number)?.toDouble()?.let { v -> norm(v) } }
-            mapOf(
-                "stability"   to stabilityPop,
-                "achievement" to satPop,
-                "energy"      to vitPop,
-                "connection"  to emptyList<Double>(),
-                "joy"         to satPop,
-                "ease"        to stabilityPop,
-            )
+        // 이미 이 세션에 추천이 있으면 그대로 반환
+        val existingRecs = recRepo.findBySessionId(insight.sessionId)
+        if (existingRecs.isNotEmpty()) {
+            val recItems = buildRecItems(existingRecs)
+            val insightText = buildInsightText(selectedAxis, wellnessScores)
+            val result = buildResult(insight, insightText, recItems, existingRecs.first().sessionId.toString())
+            redis.opsForValue().set(cacheKey, mapper.writeValueAsString(result), CACHE_TTL)
+            return result
         }
 
-        // 세그먼트 아이템 성과
-        val ratingRows     = eventRepo.getSegmentRatingStats(ageGroup, since14d)
-        val completionRows = eventRepo.getSegmentCompletionStats(ageGroup, since14d)
-        val impressionRows = eventRepo.getImpressionStats(since14d)
+        // Thompson Sampling으로 추천 계산
+        val activities  = activityRepo.findByTargetAxis(selectedAxis)
+        val banditStats = banditRepo.findBySelectedAxis(selectedAxis)
+        val statMap     = banditStats.associateBy { it.activityId }
 
-        val impressionMap = impressionRows.associate { it[0].toString() to (it[1] as Number).toLong() }
-        val completionMap = completionRows.associate { it[0].toString() to (it[1] as Number).toLong() }
-        val segmentStats  = ratingRows.associate { row ->
-            val itemId    = row[0].toString()
-            val avgRating = (row[1] as? Number)?.toDouble() ?: 3.0
-            val n         = (row[2] as? Number)?.toInt() ?: 0
-            val imp       = impressionMap[itemId] ?: 1L
-            val cmp       = completionMap[itemId] ?: 0L
-            itemId to mapOf(
-                "avg_rating"      to avgRating,
-                "completion_rate" to cmp.toDouble() / maxOf(imp, 1),
-                "n"               to n,
-            )
-        }
+        val scored = activities.map { act ->
+            val stat = statMap[act.activityId]
+            val alpha = (stat?.successCount ?: 1) + 1.0
+            val beta  = (stat?.failureCount  ?: 1) + 1.0
+            // Beta 분포에서 샘플링 (Johnk 방법 간소화: Gamma 비율)
+            val sample = sampleBeta(alpha, beta)
+            act to sample
+        }.sortedByDescending { it.second }
 
-        val recentRecs = recRepo.findRecentByUserId(userId, d.minusDays(14)).map { rec ->
-            mapOf<String, Any>(
-                "items"  to rec.items,
-                "chosen" to (rec.chosenItemId ?: ""),
-                "date"   to rec.dateLocal.toString(),
-            )
-        }
-
-        val constraints = mapOf(
-            "time_budget" to (settings?.timeBudgetDefault ?: 15),
-            "place"       to (settings?.placePreference ?: "any"),
-            "social"      to (settings?.socialPreference ?: "any"),
-        )
-
-        // wellness_metrics 결정 (6축 우선, 없으면 3축에서 변환)
-        val wellnessMetrics = entry.wellnessMetrics.ifEmpty {
-            val mv = entry.moodVector
-            fun norm(v: Double) = ((v + 1.0) / 2.0).coerceIn(0.0, 1.0)
-            mapOf(
-                "stability"   to norm(mv["stability"] ?: 0.0),
-                "achievement" to norm(mv["satisfaction"] ?: 0.0),
-                "energy"      to norm(mv["vitality"] ?: 0.0),
-                "connection"  to 0.5,
-                "joy"         to norm(mv["satisfaction"] ?: 0.0),
-                "ease"        to norm(mv["stability"] ?: 0.0),
-            )
-        }
-
-        val aiReq = AiFeedbackReq(
-            userKey               = userId.toString(),
-            dateLocal             = d.toString(),
-            moodVector            = entry.moodVector,
-            wellnessMetrics       = wellnessMetrics,
-            ageGroup              = ageGroup,
-            constraints           = constraints,
-            recentRecs            = recentRecs,
-            segmentStats          = segmentStats,
-            segmentMoodPopulation = wellnessPopulation,
-        )
-
-        val aiRes = try {
-            aiClient.feedbackToday(aiReq)
-        } catch (e: Exception) {
-            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "피드백 생성 실패")
-        }
-
-        // InsightDaily 저장 (6축 wellness_pct 포함)
-        val insightData = aiRes.insight
-        @Suppress("UNCHECKED_CAST")
-        val wellnessPct = (insightData["wellness_pct"] as? Map<String, Any>)
-            ?.mapValues { (it.value as? Number)?.toInt() ?: 50 } ?: emptyMap()
-
-        if (insightRepo.findByUserIdAndDateLocal(userId, d) == null) {
-            insightRepo.save(InsightDaily(
+        // 상위 3개 추천 저장
+        val top3 = scored.take(3)
+        val savedRecs = top3.map { (act, score) ->
+            recRepo.save(Recommendation(
                 userId      = userId,
-                dateLocal   = d,
-                segment     = mapOf("age_group" to ageGroup),
-                metric      = insightData["metric"]?.toString() ?: "general",
-                percentile  = (insightData["percentile"] as? Number)?.toInt() ?: 50,
-                statement   = insightData["statement"]?.toString() ?: "",
-                sampleN     = (insightData["sample_n"] as? Number)?.toInt() ?: 0,
-                wellnessPct = wellnessPct,
+                sessionId   = insight.sessionId,
+                activityId  = act.activityId,
             ))
         }
 
-        // Recommendation 저장 (3개) — JSONB 배열 유지 (하위 호환)
-        val recItems = aiRes.recommendations.mapIndexed { i, r ->
-            mapOf<String, Any>(
-                "item_id"      to (r["item_id"] ?: ""),
-                "score"        to (r["score"] ?: 0),
-                "rank"         to (i + 1),
-                "reason_code"  to (r["reason_code"] ?: ""),
-                "strategy_hint" to (r["strategy_hint"] ?: ""),
+        val recItems = top3.mapIndexed { i, (act, score) ->
+            mapOf(
+                "item_id"        to act.activityId.toString(),
+                "activity_id"    to act.activityId,
+                "title"          to act.title,
+                "desc"           to (act.description ?: ""),
+                "target_axis"    to act.targetAxis,
+                "score"          to score,
+                "rank"           to (i + 1),
+                "reason_code"    to "bandit_thompson",
+                "strategy_hint"  to selectedAxis,
+                // 하위 호환
+                "category"       to act.targetAxis,
+                "duration"       to 15,
+                "place"          to "any",
+                "social"         to "solo",
+                "mood_target"    to act.targetAxis,
             )
         }
-        val rec = recRepo.save(Recommendation(
-            userId       = userId,
-            dateLocal    = d,
-            items        = recItems,
-            modelVersion = aiRes.modelVersion,
-            exploration  = aiRes.exploration,
-        ))
 
-        // rec_items 개별 행 저장 (쿼리 분석용)
-        aiRes.recommendations.forEachIndexed { i, r ->
-            recItemRepo.save(RecItem(
-                recId        = rec.recId,
-                itemId       = r["item_id"]?.toString() ?: "",
-                score        = (r["score"] as? Number)?.toDouble() ?: 0.0,
-                rank         = i + 1,
-                reasonCode   = r["reason_code"]?.toString(),
-                strategyHint = r["strategy_hint"]?.toString(),
-            ))
+        // AI 인사이트 텍스트 생성 (실패 시 폴백)
+        val insightText = try {
+            aiClient.getInsight(AiInsightReq(userId.toString(), wellnessScores, ekmanEmotions, selectedAxis)).insightText
+        } catch (e: Exception) {
+            buildInsightText(selectedAxis, wellnessScores)
         }
 
-        // impression 이벤트
-        aiRes.recommendations.forEachIndexed { i, r ->
-            eventRepo.save(Event(
-                eventId      = UUID.randomUUID(),
-                userId       = userId,
-                timestamp    = OffsetDateTime.now(),
-                eventType    = "impression",
-                itemId       = r["item_id"]?.toString(),
-                modelVersion = aiRes.modelVersion,
-                payload      = mapOf("score" to (r["score"] ?: 0), "rank" to (i + 1)),
-            ))
-        }
+        metrics.recordRecommendation(userId.toString(), "bandit-v1", recItems.size, false)
 
-        metrics.recordRecommendation(
-            userId.toString(), aiRes.modelVersion,
-            aiRes.recommendations.size,
-            aiRes.exploration["explored"] as? Boolean ?: false,
-        )
-
-        val result = mapOf(
-            "insight"         to aiRes.insight,
-            "recommendations" to aiRes.recommendations,
-            "rec_id"          to rec.recId.toString(),
-            "exploration"     to aiRes.exploration,
-            "model_version"   to aiRes.modelVersion,
-            "wellness_metrics" to wellnessMetrics,
-        )
-
+        val result = buildResult(insight, insightText, recItems, savedRecs.first().recId.toString())
         redis.opsForValue().set(cacheKey, mapper.writeValueAsString(result), CACHE_TTL)
         return result
     }
 
-    /** 추천 아이템 평점 제출 */
     @PostMapping("/rate")
     fun rate(@RequestBody req: RateReq): Map<String, Boolean> {
         val userId = SecurityUtils.currentUserId()
         if (req.rating !in 1..5) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "rating must be 1-5")
 
-        // events 로그
-        eventRepo.save(Event(
-            eventId   = UUID.randomUUID(),
-            userId    = userId,
-            timestamp = OffsetDateTime.now(),
-            eventType = "rating",
-            itemId    = req.itemId,
-            payload   = mapOf("rating" to req.rating, "rec_id" to req.recId),
-        ))
+        val recId = req.recId.toLongOrNull() ?: return mapOf("ok" to false)
+        val rec   = recRepo.findById(recId).orElse(null) ?: return mapOf("ok" to true)
+        if (rec.userId != userId) throw ResponseStatusException(HttpStatus.FORBIDDEN)
 
-        // rec_items 평점 업데이트
-        val recId = runCatching { UUID.fromString(req.recId) }.getOrNull()
-        if (recId != null) {
-            recItemRepo.findByRecId(recId)
-                .firstOrNull { it.itemId == req.itemId }
-                ?.let { it.rated = req.rating; recItemRepo.save(it) }
+        rec.feedbackScore = req.rating
+        recRepo.save(rec)
 
-            val rec = recRepo.findById(recId).orElse(null)
-            rec?.let { it.chosenItemId = req.itemId; recRepo.save(it) }
+        // bandit_stats 업데이트
+        val activity = activityRepo.findById(rec.activityId).orElse(null)
+        if (activity != null) {
+            val stat = banditRepo.findBySelectedAxisAndActivityId(activity.targetAxis, rec.activityId)
+            if (stat != null) {
+                if (req.rating >= 4) stat.successCount++ else if (req.rating <= 2) stat.failureCount++
+                banditRepo.save(stat)
+            }
         }
 
+        // 캐시 무효화
+        redis.delete("feedback:${userId}:latest")
         return mapOf("ok" to true)
     }
 
-    /** 아이템 완료 + 완료 후 감정 변화 */
     @PostMapping("/complete")
     fun complete(@RequestBody req: CompleteReq): Map<String, Boolean> {
         val userId = SecurityUtils.currentUserId()
 
-        // events 로그
-        eventRepo.save(Event(
-            eventId   = UUID.randomUUID(),
-            userId    = userId,
-            timestamp = OffsetDateTime.now(),
-            eventType = "completion",
-            itemId    = req.itemId,
-            payload   = mapOf("mood_after" to (req.moodAfter ?: emptyMap<String, Double>())),
-        ))
-
-        // rec_items 완료 표시 (가장 최근 미완료 행)
-        recItemRepo.findByItemIdAndRatedIsNotNull(req.itemId)
-            .filter { !it.completed }
-            .maxByOrNull { it.createdAt }
-            ?.let { it.completed = true; it.completedAt = OffsetDateTime.now(); recItemRepo.save(it) }
-
+        // 최근 미완료 추천에서 해당 activity 찾기
+        val activityId = req.itemId.toIntOrNull()
+        if (activityId != null) {
+            val latest = insightRepo.findTopByUserIdOrderByInsightIdDesc(userId)
+            if (latest != null) {
+                val recs = recRepo.findBySessionId(latest.sessionId)
+                val rec  = recs.firstOrNull { it.activityId == activityId && it.isSuccess != true }
+                if (rec != null) {
+                    rec.isSuccess = true
+                    recRepo.save(rec)
+                    // bandit success++
+                    val activity = activityRepo.findById(activityId).orElse(null)
+                    if (activity != null) {
+                        val stat = banditRepo.findBySelectedAxisAndActivityId(activity.targetAxis, activityId)
+                        if (stat != null) { stat.successCount++; banditRepo.save(stat) }
+                    }
+                }
+            }
+        }
         return mapOf("ok" to true)
     }
+
+    // ── 헬퍼 ──────────────────────────────────────────────────────────────────
+
+    private fun buildRecItems(recs: List<Recommendation>): List<Map<String, Any>> =
+        recs.mapIndexed { i, rec ->
+            val act = activityRepo.findById(rec.activityId).orElse(null)
+            mapOf(
+                "item_id"       to rec.activityId.toString(),
+                "activity_id"   to rec.activityId,
+                "title"         to (act?.title ?: ""),
+                "desc"          to (act?.description ?: ""),
+                "target_axis"   to (act?.targetAxis ?: ""),
+                "score"         to 0.0,
+                "rank"          to (i + 1),
+                "reason_code"   to "cached",
+                "strategy_hint" to (act?.targetAxis ?: ""),
+                "category"      to (act?.targetAxis ?: ""),
+                "duration"      to 15,
+                "place"         to "any",
+                "social"        to "solo",
+                "mood_target"   to (act?.targetAxis ?: ""),
+            )
+        }
+
+    private val AXIS_KO = mapOf(
+        "stability"   to "안정감",
+        "achievement" to "성취감",
+        "energy"      to "활력",
+        "connection"  to "유대감",
+        "joy"         to "즐거움",
+        "ease"        to "여유",
+    )
+
+    private fun buildInsightText(axis: String, wellness: Map<String, Double>): String {
+        val axisKo = AXIS_KO[axis] ?: axis
+        val score  = wellness[axis] ?: 0.5
+        return when {
+            score < 0.35 -> "오늘은 ${axisKo}이 조금 낮은 편이에요. 나를 위한 작은 회복 활동이 도움이 될 수 있어요."
+            score > 0.7  -> "오늘 ${axisKo}이 좋은 상태예요. 이 에너지를 잘 이어가 보세요."
+            else         -> "오늘 ${axisKo}은 평소와 비슷한 수준이에요. 꾸준한 기록이 패턴을 보여줄 거예요."
+        }
+    }
+
+    private fun buildResult(
+        insight: com.dailylog.domain.model.DailyInsight,
+        insightText: String,
+        recItems: List<Map<String, Any>>,
+        recId: String,
+    ): Map<String, Any> {
+        val wellness = insight.wellnessScores
+        return mapOf(
+            "insight" to mapOf(
+                "metric"       to insight.selectedAxis,
+                "percentile"   to 50,
+                "sample_n"     to 0,
+                "statement"    to insightText,
+                "wellness_pct" to wellness.mapValues { (_, v) -> (v * 100).toInt() },
+            ),
+            "recommendations" to recItems,
+            "rec_id"          to recId,
+            "exploration"     to mapOf("explored" to false),
+            "model_version"   to "bandit-v1",
+            "wellness_metrics" to wellness,
+        )
+    }
+
+    /** Beta(alpha, beta) 샘플링 — Gamma 비율 방법 */
+    private fun sampleBeta(alpha: Double, beta: Double): Double {
+        val x = sampleGamma(alpha)
+        val y = sampleGamma(beta)
+        return x / (x + y)
+    }
+
+    private fun sampleGamma(shape: Double): Double {
+        // Marsaglia-Tsang method (shape >= 1)
+        if (shape < 1.0) return sampleGamma(shape + 1.0) * Math.pow(Random.nextDouble(), 1.0 / shape)
+        val d = shape - 1.0 / 3.0
+        val c = 1.0 / Math.sqrt(9.0 * d)
+        while (true) {
+            var x: Double
+            var v: Double
+            do { x = Random.nextGaussian(); v = 1.0 + c * x } while (v <= 0)
+            v = v * v * v
+            val u = Random.nextDouble()
+            if (u < 1.0 - 0.0331 * (x * x) * (x * x)) return d * v
+            if (ln(u) < 0.5 * x * x + d * (1.0 - v + ln(v))) return d * v
+        }
+    }
+}
+
+private fun Random.nextGaussian(): Double {
+    var u1: Double; var u2: Double
+    do { u1 = nextDouble() } while (u1 == 0.0)
+    u2 = nextDouble()
+    return Math.sqrt(-2.0 * ln(u1)) * Math.cos(2.0 * Math.PI * u2)
 }

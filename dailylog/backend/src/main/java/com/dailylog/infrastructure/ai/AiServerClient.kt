@@ -21,6 +21,7 @@ data class AiCheckinNextReq(
     val sessionId: String,
     val dateLocal: String,
     val state: Map<String, Any>,
+    val conversationHistory: List<Map<String, String>> = emptyList(),
     val ragSnippets: List<String> = emptyList(),
 )
 
@@ -43,12 +44,6 @@ data class AiDiaryGenerateReq(
     val stylePrefs: Map<String, String> = mapOf("tone" to "warm", "length" to "medium"),
 )
 
-data class TomorrowActionRes(
-    val text: String = "",
-    val timeBudget: Int = 15,
-    val hasSchedule: Boolean = false,
-)
-
 data class AiDiaryGenerateRes(
     val title: String,
     val content: String,
@@ -56,33 +51,23 @@ data class AiDiaryGenerateRes(
     val challenges: List<String> = emptyList(),
     val tomorrowAction: Map<String, Any> = emptyMap(),
     val tags: List<String> = emptyList(),
-    // 하위 호환 3축
     val moodVector: Map<String, Double> = emptyMap(),
-    // 7 Ekman 감정
     val dominantEmotion: String = "neutral",
     val ekmanEmotions: Map<String, Double> = emptyMap(),
-    // 6축 웰니스
     val wellnessMetrics: Map<String, Double> = emptyMap(),
     val modelVersion: String = "diary-v2",
 )
 
-data class AiFeedbackReq(
+data class AiInsightReq(
     val userKey: String,
-    val dateLocal: String,
-    val moodVector: Map<String, Double>,
-    val wellnessMetrics: Map<String, Double> = emptyMap(),
-    val ageGroup: String,
-    val constraints: Map<String, Any>,
-    val recentRecs: List<Map<String, Any>>,
-    val segmentStats: Map<String, Any>,
-    val segmentMoodPopulation: Map<String, List<Double>>,
+    val wellnessScores: Map<String, Double>,
+    val ekmanEmotions: Map<String, Double>,
+    val selectedAxis: String,
 )
 
-data class AiFeedbackRes(
-    val insight: Map<String, Any>,
-    val recommendations: List<Map<String, Any>>,
-    val exploration: Map<String, Any>,
-    val modelVersion: String,
+data class AiInsightRes(
+    val insightText: String,
+    val modelVersion: String = "insight-v1",
 )
 
 data class AiEmbedReq(val entryId: String, val content: String, val tags: List<String>)
@@ -146,20 +131,20 @@ class AiServerClient(
         }
     }
 
-    fun feedbackToday(req: AiFeedbackReq): AiFeedbackRes {
+    fun getInsight(req: AiInsightReq): AiInsightRes {
         val start = System.currentTimeMillis()
         return try {
-            val res = client.post().uri("/ai/feedback/today")
+            val res = client.post().uri("/ai/insight/text")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(req)
                 .retrieve()
-                .bodyToMono<AiFeedbackRes>()
-                .timeout(Duration.ofSeconds(30))
+                .bodyToMono<AiInsightRes>()
+                .timeout(Duration.ofSeconds(20))
                 .block()!!
-            metrics.recordAiCall("feedback_today", res.modelVersion, System.currentTimeMillis() - start, true)
+            metrics.recordAiCall("insight_text", res.modelVersion, System.currentTimeMillis() - start, true)
             res
         } catch (e: Exception) {
-            metrics.recordAiCall("feedback_today", "fallback", System.currentTimeMillis() - start, false)
+            metrics.recordAiCall("insight_text", "fallback", System.currentTimeMillis() - start, false)
             throw e
         }
     }

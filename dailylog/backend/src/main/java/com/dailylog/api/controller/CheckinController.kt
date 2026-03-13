@@ -2,7 +2,6 @@ package com.dailylog.api.controller
 
 import com.dailylog.domain.model.*
 import com.dailylog.domain.repository.*
-import java.time.ZoneOffset
 import com.dailylog.infrastructure.ai.*
 import com.dailylog.infrastructure.observability.ApiMetrics
 import com.dailylog.infrastructure.ratelimit.RateLimitKey
@@ -11,11 +10,11 @@ import com.dailylog.infrastructure.security.SecurityUtils
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.scheduling.annotation.Async
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDate
-import java.time.LocalTime
-import java.util.UUID
+import java.time.OffsetDateTime
 
 // ── DTOs ──────────────────────────────────────────────────────────────────────
 
@@ -25,27 +24,29 @@ data class StartCheckinRes(val sessionId: String, val status: String, val turnCo
 data class AnswerReq(val sessionId: String, val slot: String, val questionText: String, val answerPayload: Map<String, Any>)
 data class AnswerRes(val ok: Boolean, val turnCount: Int, val status: String, val filledCount: Int)
 
-data class FinishReq(val sessionId: String, val ragSnippets: List<String> = emptyList(), val stylePrefs: Map<String, String> = mapOf("tone" to "warm"))
-
-data class YesterdayRatingReq(val rating: Int, val comment: String? = null)
+data class FinishReq(
+    val sessionId: String,
+    val ragSnippets: List<String> = emptyList(),
+    val stylePrefs: Map<String, String> = mapOf("tone" to "warm"),
+)
 
 // ── Controller ────────────────────────────────────────────────────────────────
 
 @RestController
 @RequestMapping("/checkin")
 class CheckinController(
-    private val sessionRepo: CheckinSessionRepository,
-    private val turnRepo: CheckinTurnRepository,
-    private val diaryRepo: DiaryEntryRepository,
-    private val settingsRepo: UserSettingsRepository,
-    private val dailyRatingRepo: DailyRatingRepository,
-    private val calEventRepo: CalendarEventRepository,
+    private val sessionRepo: ConversationSessionRepository,
+    private val messageRepo: ConversationMessageRepository,
+    private val diaryRepo: DiaryRepository,
+    private val todoRepo: TodoItemRepository,
+    private val insightRepo: DailyInsightRepository,
     private val aiClient: AiServerClient,
     private val rateLimitService: RateLimitService,
     private val metrics: ApiMetrics,
 ) {
     private val SLOTS = listOf("event", "emotion", "cause", "highlight", "challenge", "tomorrow", "reflection")
-    private val MIN_FILLED_FOR_DIARY = 5  // 5개 이상 슬롯 채워야 일기 생성 가능
+    private val MIN_FILLED_FOR_DIARY = 5
+    private val TURN_LIMIT = 7
 
     @PostMapping("/start")
     @ResponseStatus(HttpStatus.CREATED)
@@ -53,16 +54,19 @@ class CheckinController(
         val userId = SecurityUtils.currentUserId()
         val d = LocalDate.parse(req.dateLocal)
 
-        val existing = sessionRepo.findByUserIdAndDateLocal(userId, d)
+        val existing = sessionRepo.findByUserIdAndSessionDate(userId, d)
         if (existing != null) {
-            return StartCheckinRes(existing.sessionId.toString(), existing.status, existing.turnCount, existing.turnLimit)
+            val turnCount = (messageRepo.countBySessionId(existing.sessionId) / 2).toInt()
+            val status = when {
+                existing.isCompleted && diaryRepo.findByUserIdAndSessionId(userId, existing.sessionId) != null -> "generated"
+                existing.isCompleted -> "finished"
+                else -> "active"
+            }
+            return StartCheckinRes(existing.sessionId.toString(), status, turnCount, TURN_LIMIT)
         }
-        val sess = sessionRepo.save(CheckinSession(
-            userId    = userId,
-            dateLocal = d,
-            turnLimit = if (req.mode == "quick") 3 else 7,
-        ))
-        return StartCheckinRes(sess.sessionId.toString(), "active", 0, sess.turnLimit)
+
+        val sess = sessionRepo.save(ConversationSession(userId = userId, sessionDate = d))
+        return StartCheckinRes(sess.sessionId.toString(), "active", 0, TURN_LIMIT)
     }
 
     @GetMapping("/next")
@@ -70,7 +74,10 @@ class CheckinController(
         @RequestParam(required = false) sessionId: String?,
         @RequestParam(name = "session_id", required = false) sessionIdSnake: String?,
     ): AiCheckinNextRes {
-        val sid    = sessionId ?: sessionIdSnake ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "sessionId is required")
+        val sidStr = sessionId ?: sessionIdSnake
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "sessionId is required")
+        val sid    = sidStr.toLongOrNull()
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid sessionId")
         val userId = SecurityUtils.currentUserId()
 
         val rl = rateLimitService.check(userId, RateLimitKey.CHECKIN_QUESTION)
@@ -79,23 +86,28 @@ class CheckinController(
             throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "일일 질문 한도(${rl.limit}회)에 도달했어요.")
         }
 
-        val sess = sessionRepo.findById(UUID.fromString(sid))
+        val sess = sessionRepo.findById(sid)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "session not found") }
 
-        if (sess.status != "active")
+        if (sess.isCompleted)
             return AiCheckinNextRes("finish", null, null, null, null, null, null, "session_done")
 
-        val missing = SLOTS.filter { it !in sess.filledSlots.keys }
+        val messages   = messageRepo.findBySessionIdOrderByCreatedAt(sid)
+        val turnCount  = (messages.size / 2).coerceAtLeast(0)
+        val missing    = SLOTS.filter { it !in sess.slotStatusJson.keys }
+        val history    = messages.map { mapOf("role" to it.role, "content" to it.content) }
+
         val aiReq = AiCheckinNextReq(
             userKey   = userId.toString(),
-            sessionId = sid,
-            dateLocal = sess.dateLocal.toString(),
+            sessionId = sid.toString(),
+            dateLocal = sess.sessionDate.toString(),
             state = mapOf(
-                "filled_slots"  to sess.filledSlots,
+                "filled_slots"  to sess.slotStatusJson,
                 "missing_slots" to missing,
-                "turn_count"    to sess.turnCount,
-                "turn_limit"    to sess.turnLimit,
+                "turn_count"    to turnCount,
+                "turn_limit"    to TURN_LIMIT,
             ),
+            conversationHistory = history,
         )
         return try {
             aiClient.checkinNext(aiReq)
@@ -107,39 +119,43 @@ class CheckinController(
     @PostMapping("/answer")
     fun answer(@Valid @RequestBody req: AnswerReq): AnswerRes {
         val userId = SecurityUtils.currentUserId()
-        val sess = sessionRepo.findById(UUID.fromString(req.sessionId))
+        val sid    = req.sessionId.toLongOrNull()
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid sessionId")
+        val sess   = sessionRepo.findById(sid)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
-        require(sess.userId == userId) { throw ResponseStatusException(HttpStatus.FORBIDDEN) }
+        if (sess.userId != userId) throw ResponseStatusException(HttpStatus.FORBIDDEN)
 
-        turnRepo.save(CheckinTurn(
-            sessionId   = sess.sessionId,
-            slot        = req.slot,
-            questionText = req.questionText,
-            answerPayload = req.answerPayload,
-        ))
+        // 대화 메시지 저장 (assistant 질문 + user 답변)
+        messageRepo.save(ConversationMessage(sessionId = sid, role = "assistant", content = req.questionText))
+        val answerText = req.answerPayload["text"]?.toString()
+            ?: req.answerPayload.values.firstOrNull()?.toString() ?: ""
+        messageRepo.save(ConversationMessage(sessionId = sid, role = "user", content = answerText))
 
-        val updated = sess.filledSlots.toMutableMap()
+        val updated = sess.slotStatusJson.toMutableMap()
         updated[req.slot] = req.answerPayload
-        sess.filledSlots = updated
-        sess.turnCount++
+        sess.slotStatusJson = updated
+        sess.updatedAt = OffsetDateTime.now()
 
-        // 7턴 완료 또는 전체 슬롯 채움 시 세션 종료
-        if (sess.turnCount >= sess.turnLimit || updated.size >= SLOTS.size) {
-            sess.status = "finished"
+        val turnCount = (messageRepo.countBySessionId(sid) / 2).toInt()
+        if (turnCount >= TURN_LIMIT || updated.size >= SLOTS.size) {
+            sess.isCompleted = true
         }
         sessionRepo.save(sess)
 
         return AnswerRes(
-            ok         = true,
-            turnCount  = sess.turnCount,
-            status     = sess.status,
+            ok          = true,
+            turnCount   = turnCount,
+            status      = if (sess.isCompleted) "finished" else "active",
             filledCount = updated.size,
         )
     }
 
     @PostMapping("/finish")
+    @Transactional
     fun finish(@Valid @RequestBody req: FinishReq): Map<String, Any> {
         val userId = SecurityUtils.currentUserId()
+        val sid    = req.sessionId.toLongOrNull()
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid sessionId")
 
         val rl = rateLimitService.check(userId, RateLimitKey.DIARY_GENERATE)
         if (!rl.allowed) {
@@ -147,21 +163,39 @@ class CheckinController(
             throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "일일 일기 생성 한도(${rl.limit}회)에 도달했어요.")
         }
 
-        val sess = sessionRepo.findById(UUID.fromString(req.sessionId))
+        val sess = sessionRepo.findById(sid)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
-        require(sess.userId == userId) { throw ResponseStatusException(HttpStatus.FORBIDDEN) }
+        if (sess.userId != userId) throw ResponseStatusException(HttpStatus.FORBIDDEN)
 
-        if (sess.filledSlots.size < MIN_FILLED_FOR_DIARY)
+        // 이미 일기가 있으면 insight와 함께 완전한 응답 반환
+        val existing = diaryRepo.findByUserIdAndSessionId(userId, sid)
+        if (existing != null) {
+            val insight = insightRepo.findByUserIdAndSessionId(userId, sid)
+            return mapOf(
+                "entry_id" to existing.diaryId.toString(),
+                "diary" to mapOf(
+                    "title"            to existing.title,
+                    "content"          to (existing.body ?: ""),
+                    "tags"             to existing.tags,
+                    "highlights"       to existing.highlights,
+                    "challenges"       to existing.challenges,
+                    "ekman_emotions"   to (insight?.ekmanEmotions  ?: emptyMap<String, Double>()),
+                    "wellness_metrics" to (insight?.wellnessScores ?: emptyMap<String, Double>()),
+                    "dominant_emotion" to (insight?.ekmanEmotions?.maxByOrNull { it.value }?.key ?: "neutral"),
+                    "tomorrow_action"  to emptyMap<String, Any>(),
+                    "mood_vector"      to emptyMap<String, Double>(),
+                    "model_version"    to "diary-v2",
+                ),
+            )
+        }
+
+        if (sess.slotStatusJson.size < MIN_FILLED_FOR_DIARY)
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "need_more_slots")
 
-        val settings    = settingsRepo.findById(userId).orElse(null)
-        val rawSlots    = sess.filledSlots
-        val slotsToSend = if (settings?.serverStoreRawDiary == false) maskSensitive(rawSlots) else rawSlots
-
         val aiReq = AiDiaryGenerateReq(
-            userKey     = userId.toString(),
-            sessionId   = req.sessionId,
-            slots       = slotsToSend,
+            userKey    = userId.toString(),
+            sessionId  = sid.toString(),
+            slots      = sess.slotStatusJson,
             ragSnippets = req.ragSnippets,
             stylePrefs  = req.stylePrefs,
         )
@@ -172,49 +206,55 @@ class CheckinController(
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "일기 생성에 실패했어요. 잠시 후 다시 시도해주세요.")
         }
 
-        val contentToStore = if (settings?.serverStoreRawDiary == false) "" else aiRes.content
-
-        val entry = diaryRepo.save(DiaryEntry(
-            userId          = userId,
-            sessionId       = sess.sessionId,
-            title           = aiRes.title,
-            content         = contentToStore,
-            highlights      = aiRes.highlights,
-            challenges      = aiRes.challenges,
-            tomorrowAction  = aiRes.tomorrowAction,
-            tags            = aiRes.tags.toTypedArray(),
-            moodVector      = aiRes.moodVector,
-            dominantEmotion = aiRes.dominantEmotion,
-            ekmanEmotions   = aiRes.ekmanEmotions,
-            wellnessMetrics = aiRes.wellnessMetrics,
-            modelVersion    = aiRes.modelVersion,
+        val diary = diaryRepo.save(Diary(
+            sessionId  = sid,
+            userId     = userId,
+            title      = aiRes.title,
+            body       = aiRes.content,
+            tags       = aiRes.tags,
+            highlights = aiRes.highlights,
+            challenges = aiRes.challenges,
         ))
 
-        sess.status = "generated"
+        sess.isCompleted = true
+        sess.updatedAt   = OffsetDateTime.now()
         sessionRepo.save(sess)
 
-        // tomorrow_action.has_schedule = true → 캘린더 자동 생성
+        // 웰니스 지표로 selected_axis 결정 (가장 낮은 축)
+        val wellness = aiRes.wellnessMetrics.ifEmpty {
+            mapOf("stability" to 0.5, "achievement" to 0.5, "energy" to 0.5,
+                  "connection" to 0.5, "joy" to 0.5, "ease" to 0.5)
+        }
+        val selectedAxis = wellness.minByOrNull { it.value }?.key ?: "stability"
+
+        // DailyInsight 저장
+        insightRepo.save(DailyInsight(
+            sessionId      = sid,
+            userId         = userId,
+            ekmanEmotions  = aiRes.ekmanEmotions,
+            wellnessScores = wellness,
+            selectedAxis   = selectedAxis,
+        ))
+
+        // tomorrow_action → todo_item 저장
         val hasSchedule = aiRes.tomorrowAction["has_schedule"] as? Boolean ?: false
         if (hasSchedule) {
-            val tomorrowText = aiRes.tomorrowAction["text"]?.toString() ?: ""
-            if (tomorrowText.isNotBlank()) {
-                val tomorrow = LocalDate.now().plusDays(1)
-                calEventRepo.save(CalendarEvent(
-                    userId      = userId,
-                    dateLocal   = tomorrow,
-                    title       = tomorrowText.take(100),
-                    description = "일기에서 자동 생성된 일정",
-                    source      = "ai_auto",
-                    entryId     = entry.entryId,
+            val text = aiRes.tomorrowAction["text"]?.toString() ?: ""
+            if (text.isNotBlank()) {
+                todoRepo.save(TodoItem(
+                    userId    = userId,
+                    sessionId = sid,
+                    content   = text.take(255),
+                    dueDate   = OffsetDateTime.now().plusDays(1),
                 ))
             }
         }
 
         // 임베딩 비동기
-        triggerEmbedAsync(entry.entryId.toString(), aiRes.content, aiRes.tags)
+        triggerEmbedAsync(diary.diaryId.toString(), aiRes.content, aiRes.tags)
 
         return mapOf(
-            "entry_id" to entry.entryId.toString(),
+            "entry_id" to diary.diaryId.toString(),
             "diary"    to aiRes,
         )
     }
@@ -224,67 +264,45 @@ class CheckinController(
         aiClient.embedEntry(AiEmbedReq(entryId, content, tags))
     }
 
-    // ci-f-001: 전날 할 일 조회
+    // 전날 할 일 조회
     @GetMapping("/yesterday-todos")
     fun yesterdayTodos(): Map<String, Any> {
         val userId    = SecurityUtils.currentUserId()
         val yesterday = LocalDate.now().minusDays(1)
-        val from = yesterday.atStartOfDay().atOffset(ZoneOffset.UTC)
-        val to   = LocalDate.now().atStartOfDay().atOffset(ZoneOffset.UTC)
-        val entries = diaryRepo.findByUserIdAndMonth(userId, from, to)
-        val todo = entries.firstOrNull()?.tomorrowAction ?: emptyMap<String, Any>()
-        val alreadyRated = dailyRatingRepo.findByUserIdAndDateLocal(userId, yesterday) != null
+        val session   = sessionRepo.findByUserIdAndSessionDate(userId, yesterday)
+        val todos     = if (session != null)
+            todoRepo.findByUserIdAndSessionId(userId, session.sessionId)
+        else emptyList()
+
         return mapOf(
-            "date"             to yesterday.toString(),
-            "tomorrow_action"  to todo,
-            "already_rated"    to alreadyRated,
+            "date"  to yesterday.toString(),
+            "todos" to todos.map { mapOf(
+                "todo_id"  to it.todoId.toString(),
+                "content"  to it.content,
+                "due_date" to (it.dueDate?.toString() ?: ""),
+            )},
         )
     }
 
-    // ci-f-001: 전날 별점 저장 (0-10 = half-star 0.0~5.0 * 2)
-    @PostMapping("/yesterday-rating")
-    @ResponseStatus(HttpStatus.CREATED)
-    fun saveYesterdayRating(@Valid @RequestBody req: YesterdayRatingReq): Map<String, Boolean> {
-        val userId    = SecurityUtils.currentUserId()
-        val yesterday = LocalDate.now().minusDays(1)
-        if (dailyRatingRepo.findByUserIdAndDateLocal(userId, yesterday) != null)
-            throw ResponseStatusException(HttpStatus.CONFLICT, "already_rated")
-        if (req.rating < 0 || req.rating > 10)
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "rating_out_of_range")
-        dailyRatingRepo.save(DailyRating(
-            userId    = userId,
-            dateLocal = yesterday,
-            rating    = req.rating,
-            comment   = req.comment,
-        ))
-        return mapOf("ok" to true)
-    }
-
-    // ── 고정 폴백 질문 ──────────────────────────────────────────────────────────
+    // ── 폴백 질문 ──────────────────────────────────────────────────────────────
     private fun fallbackQuestion(slot: String) = AiCheckinNextRes(
         type         = "next_question",
         slot         = slot,
         question     = FALLBACK_MAP[slot] ?: "오늘 하루 어땠나요?",
-        inputType    = "text",
-        choices      = null,
-        scale        = null,
+        inputType    = if (slot == "emotion") "choice+scale" else "text",
+        choices      = if (slot == "emotion") listOf("기쁨","만족","평온","불안","짜증","슬픔","무기력","뿌듯","설렘","기타") else null,
+        scale        = if (slot == "emotion") mapOf("min" to 0, "max" to 5) else null,
         reason       = null,
         modelVersion = "fallback-v1",
     )
 
     private val FALLBACK_MAP = mapOf(
         "event"      to "오늘 가장 기억에 남는 일을 짧게 알려줘.",
-        "emotion"    to "그때 어떤 감정이었어?",
+        "emotion"    to "그때 어떤 감정이었어? 강도도 알려줘.",
         "cause"      to "그 감정이 생긴 이유가 뭐였을까?",
         "highlight"  to "오늘 중 가장 좋았던 순간은?",
         "challenge"  to "오늘 힘들었던 점이 있었어?",
         "tomorrow"   to "내일 하고 싶은 일이 있어?",
         "reflection" to "오늘 하루를 한마디로 표현하면?",
     )
-
-    private fun maskSensitive(slots: Map<String, Any>): Map<String, Any> =
-        slots.mapValues { (k, v) ->
-            if (k == "event" || k == "reflection") mapOf("text" to "[마스킹됨]")
-            else v
-        }
 }

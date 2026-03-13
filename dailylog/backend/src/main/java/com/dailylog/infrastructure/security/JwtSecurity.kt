@@ -32,10 +32,9 @@ class JwtProvider(
 ) {
     private val key: SecretKey = Keys.hmacShaKeyFor(secret.toByteArray())
 
-    fun generate(userId: UUID, ageGroup: String): String =
+    fun generate(userId: UUID): String =
         Jwts.builder()
             .subject(userId.toString())
-            .claim("age_group", ageGroup)
             .issuedAt(Date())
             .expiration(Date(System.currentTimeMillis() + expiryMs))
             .signWith(key)
@@ -45,10 +44,9 @@ class JwtProvider(
         Jwts.parser().verifyWith(key).build().parseSignedClaims(token).payload
 
     fun getUserId(token: String): UUID = UUID.fromString(parse(token).subject)
-    fun getAgeGroup(token: String): String = parse(token)["age_group"] as String
 }
 
-// ── JwtFilter ────────────────────────────────────────────────────────────────
+// ── JwtFilter ─────────────────────────────────────────────────────────────────
 @Component
 class JwtAuthFilter(private val jwtProvider: JwtProvider) : OncePerRequestFilter() {
 
@@ -66,7 +64,6 @@ class JwtAuthFilter(private val jwtProvider: JwtProvider) : OncePerRequestFilter
                     claims.subject, null,
                     listOf(SimpleGrantedAuthority("ROLE_USER"))
                 )
-                auth.details = mapOf("age_group" to (claims["age_group"] ?: "unknown"))
                 SecurityContextHolder.getContext().authentication = auth
             } catch (e: Exception) {
                 response.status = HttpStatus.UNAUTHORIZED.value()
@@ -108,9 +105,4 @@ object SecurityUtils {
             SecurityContextHolder.getContext().authentication?.name
                 ?: throw IllegalStateException("No authenticated user")
         )
-
-    fun currentAgeGroup(): String {
-        val details = SecurityContextHolder.getContext().authentication?.details
-        return (details as? Map<*, *>)?.get("age_group") as? String ?: "unknown"
-    }
 }

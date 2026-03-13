@@ -6,64 +6,46 @@ data class RegisterReq(
     val password: String,
     val passwordConfirm: String,
     val name: String,
-    val email: String,
-    val birthday: String? = null,
-    val gender: String? = null,
+    val nickname: String? = null,
+    val birthDate: String? = null,   // "YYYY-MM-DD"
+    val gender: String = "OTHER",
     val job: String? = null,
     val region: String? = null,
-    val ageGroup: String,
-    val locale: String = "ko-KR",
-    val privacyConsented: Boolean = false,
-    val nickname: String? = null,
 )
-data class RegisterRes(val userId: String, val token: String, val email: String, val nickname: String)
+data class RegisterRes(val userId: String, val token: String, val nickname: String)
 
 data class LoginReq(val username: String, val password: String)
 data class LoginRes(
     val token: String,
     val userId: String,
-    val email: String,
     val nickname: String,
-    val ageGroup: String,
     val onboardingDone: Boolean = false,
 )
 
 data class ProfileRes(
     val userId: String,
-    val email: String?,
-    val nickname: String?,
-    val username: String? = null,
-    val name: String? = null,
-    val ageGroup: String,
-    val gender: String?,
-    val locale: String,
-    val birthday: String? = null,
+    val username: String,
+    val nickname: String,
+    val name: String,
+    val gender: String = "OTHER",
+    val birthDate: String? = null,
     val job: String? = null,
     val region: String? = null,
     val createdAt: String,
-    val onboardingDone: Boolean = false,
     val purposes: List<String> = emptyList(),
     val interests: List<String> = emptyList(),
 )
 data class ProfileUpdateReq(
     val nickname: String? = null,
-    val ageGroup: String? = null,
     val gender: String? = null,
-    val locale: String? = null,
     val name: String? = null,
     val job: String? = null,
     val region: String? = null,
 )
 data class ChangePasswordReq(val currentPassword: String, val newPassword: String)
-data class ForgotPasswordReq(val email: String)
-data class ForgotPasswordRes(val message: String, val resetToken: String?)
-data class ResetPasswordReq(val token: String, val newPassword: String)
 
-// us-f-003: 온보딩
+// 온보딩
 data class OnboardingReq(val purposes: List<String>, val interests: List<String>)
-
-// us-f-005: FCM 토큰
-data class FcmTokenReq(val token: String, val deviceId: String? = null)
 
 // ── Checkin ───────────────────────────────────────────────────────────────────
 data class StartCheckinReq(val dateLocal: String, val mode: String = "default")
@@ -83,27 +65,33 @@ data class NextQuestionRes(
     val modelVersion: String?,
 )
 
-// ci-f-001: 전날 성과 체크
+// 전날 할 일
+data class TodoItem(
+    val todoId: String,
+    val content: String,
+    val dueDate: String = "",
+)
 data class YesterdayTodosRes(
     val date: String,
-    val tomorrowAction: Map<String, Any>,
-    val alreadyRated: Boolean,
+    val todos: List<TodoItem> = emptyList(),
+    // 하위 호환
+    val tomorrowAction: Map<String, Any> = emptyMap(),
+    val alreadyRated: Boolean = false,
 )
-data class YesterdayRatingReq(val rating: Int, val comment: String? = null)
 
 // ── Diary ─────────────────────────────────────────────────────────────────────
 data class DiaryData(
     val title: String,
     val content: String,
-    val tags: List<String>,
+    val tags: List<String> = emptyList(),
     val moodVector: Map<String, Double> = emptyMap(),
     val dominantEmotion: String = "neutral",
     val ekmanEmotions: Map<String, Double> = emptyMap(),
     val wellnessMetrics: Map<String, Double> = emptyMap(),
-    val tomorrowAction: Map<String, Any>,
-    val highlights: List<String>,
-    val challenges: List<String>,
-    val modelVersion: String,
+    val tomorrowAction: Map<String, Any> = emptyMap(),
+    val highlights: List<String> = emptyList(),
+    val challenges: List<String> = emptyList(),
+    val modelVersion: String = "diary-v2",
 )
 data class FinishRes(val entryId: String, val diary: DiaryData)
 
@@ -111,35 +99,39 @@ data class FinishRes(val entryId: String, val diary: DiaryData)
 data class DiaryPhotoRes(
     val photoId: String,
     val url: String,
-    val sortOrder: Int,
-    val metadata: Map<String, Any>,
-    val createdAt: String,
+    val sortOrder: Int = 0,
+    val displayOrder: Int = 0,
+    val uploadedAt: String = "",
+    val createdAt: String = "",
+    val fileSize: Long = 0,
+    // 하위 호환
+    val metadata: Map<String, Any> = emptyMap(),
 )
 
 data class DiaryEntryRes(
     val entryId: String,
     val title: String,
     val content: String,
-    val tags: List<String>,
+    val tags: List<String> = emptyList(),
     val moodVector: Map<String, Double> = emptyMap(),
     val dominantEmotion: String = "neutral",
     val ekmanEmotions: Map<String, Double> = emptyMap(),
     val wellnessMetrics: Map<String, Double> = emptyMap(),
-    val highlights: List<String>,
-    val challenges: List<String>,
-    val tomorrowAction: Map<String, Any>,
+    val selectedAxis: String = "",
+    val highlights: List<String> = emptyList(),
+    val challenges: List<String> = emptyList(),
+    val tomorrowAction: Map<String, Any> = emptyMap(),
     val isArchived: Boolean = false,
     val photos: List<DiaryPhotoRes> = emptyList(),
     val createdAt: String,
     val updatedAt: String = "",
 )
 
-// di-f-003: 일기 수정
+// 일기 수정
 data class DiaryEditReq(
     val title: String? = null,
-    val content: String? = null,
-    val highlights: List<String>? = null,
-    val challenges: List<String>? = null,
+    val body: String? = null,
+    val content: String? = null,   // 하위 호환
 )
 
 // ── Feedback ──────────────────────────────────────────────────────────────────
@@ -152,7 +144,11 @@ data class InsightData(
 )
 
 data class RecItem(
-    val itemId: String,
+    // 새 스키마
+    val activityId: Int = 0,
+    val targetAxis: String = "",
+    // 하위 호환
+    val itemId: String = "",
     val title: String,
     val desc: String = "",
     val category: String = "",
@@ -187,7 +183,6 @@ data class InsightGraphPoint(
     val connection: Double = 0.5,
     val joy: Double = 0.5,
     val ease: Double = 0.5,
-    // 하위 호환
     val vitality: Double = 0.5,
     val satisfaction: Double = 0.5,
 )
@@ -197,7 +192,7 @@ data class InsightGraphRes(
     val count: Int,
 )
 
-// ── Calendar ──────────────────────────────────────────────────────────────────
+// ── Calendar / TodoItem ───────────────────────────────────────────────────────
 data class CalendarItem(
     val date: String,
     val entryId: String,
@@ -213,8 +208,10 @@ data class CalendarDayRes(
     val events: List<CalendarEventRes>,
 )
 
+// CalendarEvent (하위 호환 — todo_items를 같은 형식으로 반환)
 data class CalendarEventRes(
     val eventId: String,
+    val todoId: String = "",
     val dateLocal: String,
     val title: String,
     val description: String = "",
@@ -222,8 +219,9 @@ data class CalendarEventRes(
     val endTime: String = "",
     val source: String = "manual",
     val entryId: String = "",
-    val createdAt: String,
-    val updatedAt: String,
+    val createdAt: String = "",
+    val updatedAt: String = "",
+    val dueDate: String = "",
 )
 
 data class CalendarEventReq(
@@ -234,7 +232,7 @@ data class CalendarEventReq(
     val endTime: String? = null,
 )
 
-// ── Events ────────────────────────────────────────────────────────────────────
+// ── Events (오프라인 큐 하위 호환) ────────────────────────────────────────────
 data class EventItem(
     val idempotencyKey: String,
     val timestamp: String,

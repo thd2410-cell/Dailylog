@@ -43,8 +43,9 @@ async def global_error_handler(request: Request, exc: Exception):
 app.include_router(checkin_ai.router,  prefix="/ai/checkin",  tags=["checkin"])
 app.include_router(diary_ai.router,    prefix="/ai/diary",    tags=["diary"])
 app.include_router(feedback_ai.router, prefix="/ai/feedback", tags=["feedback"])
+app.include_router(feedback_ai.router, prefix="/ai/insight",  tags=["insight"])   # /ai/insight/text
 app.include_router(embed_ai.router,    prefix="/ai/embed",    tags=["embed"])
-app.include_router(recsys_ops.router,  prefix="/ai/recsys",   tags=["recsys-ops"])  # Fix 8: 누락 라우터 등록
+app.include_router(recsys_ops.router,  prefix="/ai/recsys",   tags=["recsys-ops"])
 
 @app.get("/health")
 def health():

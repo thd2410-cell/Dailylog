@@ -211,21 +211,12 @@ fun RegisterScreen(
                 name.isBlank()         -> { pageError = "이름을 입력해주세요."; false }
                 else -> true
             }
-            1 -> when {
-                email.isBlank() -> { pageError = "이메일을 입력해주세요."; false }
-                !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() -> { pageError = "올바른 이메일 형식이 아닙니다."; false }
-                else -> true
-            }
+            1 -> true
             2 -> if (selectedPurpose.isEmpty()) { pageError = "목적을 선택해주세요."; false } else true
             4 -> if (!privacyConsented) { pageError = "개인정보 수집에 동의해주세요."; false } else true
             else -> true
         }
     }
-
-    val ageGroup = if (birthday.length >= 4) runCatching {
-        val age = 2025 - birthday.take(4).toInt()
-        when { age < 20 -> "10s"; age < 30 -> "20s"; age < 40 -> "30s"; age < 50 -> "40s"; else -> "50s" }
-    }.getOrDefault("20s") else "20s"
 
     Scaffold(
         topBar = {
@@ -329,10 +320,11 @@ fun RegisterScreen(
                     if (page < 4) { page++ } else {
                         onRegister(RegisterReq(
                             username = username, password = password, passwordConfirm = passwordConfirm,
-                            name = name, email = email, birthday = birthday.ifBlank { null },
-                            gender = gender.ifBlank { null }, job = job.ifBlank { null },
-                            region = region.ifBlank { null }, ageGroup = ageGroup,
-                            privacyConsented = privacyConsented, nickname = name,
+                            name = name, nickname = name,
+                            birthDate = birthday.ifBlank { null },
+                            gender = gender.ifBlank { "OTHER" },
+                            job = job.ifBlank { null },
+                            region = region.ifBlank { null },
                         ))
                     }
                 },
@@ -786,24 +778,22 @@ fun HalfStarRating(value: Int, onValueChange: (Int) -> Unit, modifier: Modifier 
 // ── PrevDayCheckDialog ─────────────────────────────────────────────────────────
 
 @Composable
-fun PrevDayCheckDialog(state: PrevDayState, onSubmitRating: (Int) -> Unit, onDismiss: () -> Unit) {
+fun PrevDayCheckDialog(state: PrevDayState, onDismiss: () -> Unit) {
     if (state !is PrevDayState.HasAction) return
-    var rating by remember { mutableStateOf(5) }
-    val todoText = state.res.tomorrowAction["text"]?.toString() ?: ""
     AlertDialog(
-        onDismissRequest = {},
-        title = { Text("어제 계획은 어떻게 됐나요?") },
+        onDismissRequest = onDismiss,
+        title = { Text("어제 할 일") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (todoText.isNotBlank()) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) { Text(todoText, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium) }
-                Text("달성도를 평가해주세요", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    HalfStarRating(value = rating, onValueChange = { rating = it })
-                    Text("${rating / 2}.${if (rating % 2 == 1) "5" else "0"} / 5.0", style = MaterialTheme.typography.bodySmall)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("어제 예정된 할 일이에요.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                state.res.todos.forEach { todo ->
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Text("• ${todo.content}", Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         },
-        confirmButton = { Button(onClick = { onSubmitRating(rating) }) { Text("저장") } },
+        confirmButton = { Button(onClick = onDismiss) { Text("확인") } },
     )
 }
 
@@ -1063,7 +1053,7 @@ fun ProfileScreen(
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(profile.nickname ?: profile.name ?: "", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
-                                Text(profile.email ?: "", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(profile.username, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 if (!profile.username.isNullOrBlank()) Text("@${profile.username}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }
@@ -1087,7 +1077,7 @@ fun ProfileScreen(
                                 Text("계정 정보", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                                 if (!profile.username.isNullOrBlank()) ProfileInfoRow("아이디", profile.username)
                                 if (!profile.name.isNullOrBlank()) ProfileInfoRow("이름", profile.name)
-                                ProfileInfoRow("연령대", profile.ageGroup)
+                                if (!profile.birthDate.isNullOrBlank()) ProfileInfoRow("생년월일", profile.birthDate)
                                 if (!profile.gender.isNullOrBlank()) ProfileInfoRow("성별", profile.gender)
                                 if (!profile.job.isNullOrBlank()) ProfileInfoRow("직업", profile.job)
                                 if (!profile.region.isNullOrBlank()) ProfileInfoRow("지역", profile.region)
