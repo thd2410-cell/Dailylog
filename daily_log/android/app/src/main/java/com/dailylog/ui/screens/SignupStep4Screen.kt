@@ -18,9 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,13 +30,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
@@ -68,20 +64,16 @@ fun SignupStep4Screen(
     onPrev: () -> Unit,
     onNext: () -> Unit,
 ) {
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-
     MaterialTheme {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFFE0B183))
-                .verticalScroll(rememberScrollState()),
+                .background(Color(0xFFE0B183)),
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 SignupStep4Stage(
                     stageWidth = maxWidth,
-                    viewportHeight = screenHeight,
                     selectedInterests = selectedInterests,
                     onToggleInterest = onToggleInterest,
                     isLoading = isLoading,
@@ -98,7 +90,6 @@ fun SignupStep4Screen(
 @Composable
 private fun SignupStep4Stage(
     stageWidth: Dp,
-    viewportHeight: Dp,
     selectedInterests: List<String>,
     onToggleInterest: (String) -> Unit,
     isLoading: Boolean,
@@ -107,13 +98,14 @@ private fun SignupStep4Stage(
     onNext: () -> Unit,
 ) {
     val baseStageHeight = stageWidth * (SignupStep4HeightPx / SignupStep4WidthPx)
-    val stageHeight = max(baseStageHeight, viewportHeight + 32.dp)
+    val stageHeight = baseStageHeight
     val chipTextSize = fontScale(17f, stageWidth)
     val navTextSize = fontScale(22f, stageWidth)
     val statusTextSize = fontScale(14f, stageWidth)
 
     fun sx(value: Float): Dp = stageWidth * (value / SignupStep4WidthPx)
     fun sy(value: Float): Dp = baseStageHeight * (value / SignupStep4HeightPx)
+    val paperContentOffsetY = sy(23f)
 
     Box(
         modifier = Modifier
@@ -147,12 +139,28 @@ private fun SignupStep4Stage(
             modifier = Modifier
                 .offset(x = 0.dp, y = sy(92f))
                 .width(stageWidth)
-                .height(sy(600f)),
+                .height(sy(600f))
+                .zIndex(0f),
+        )
+
+        Image(
+            painter = painterResource(id = R.drawable.signup1_pencil),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = sx(2f), y = sy(394f))
+                .width(sx(149.5f))
+                .height(sx(224.25f))
+                .zIndex(0.1f)
+                .graphicsLayer {
+                    rotationZ = -13f
+                },
         )
 
         FlowRow(
             modifier = Modifier
-                .offset(x = sx(42f), y = sy(190f))
+                .offset(x = sx(42f), y = sy(190f) - paperContentOffsetY)
+                .zIndex(1f)
                 .width(sx(296f)),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -175,7 +183,8 @@ private fun SignupStep4Stage(
                 fontFamily = AppBodyFamily,
                 fontSize = statusTextSize,
                 modifier = Modifier
-                    .offset(x = sx(48f), y = sy(696f))
+                    .offset(x = sx(48f), y = sy(696f) - paperContentOffsetY)
+                    .zIndex(1f)
                     .width(sx(255f)),
             )
         }
@@ -185,24 +194,11 @@ private fun SignupStep4Stage(
                 color = Color(0xFF6E4F2A),
                 strokeWidth = 3.dp,
                 modifier = Modifier
-                    .offset(x = sx(174f), y = sy(714f))
+                    .offset(x = sx(174f), y = sy(714f) - paperContentOffsetY)
+                    .zIndex(1f)
                     .size(24.dp),
             )
         }
-
-        Image(
-            painter = painterResource(id = R.drawable.signup1_pencil),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier
-                .offset(x = sx(2f), y = sy(394f))
-                .width(sx(149.5f))
-                .height(sx(224.25f))
-                .zIndex(2f)
-                .graphicsLayer {
-                    rotationZ = -13f
-                },
-        )
 
         SignupStepNavButton(
             text = "이전",
@@ -210,6 +206,7 @@ private fun SignupStep4Stage(
             isLoading = isLoading,
             modifier = Modifier
                 .offset(x = sx(30f), y = sy(714f))
+                .zIndex(1f)
                 .width(sx(118f))
                 .height(56.dp),
             onClick = onPrev,
@@ -221,6 +218,7 @@ private fun SignupStep4Stage(
             isLoading = isLoading,
             modifier = Modifier
                 .offset(x = sx(230f), y = sy(714f))
+                .zIndex(1f)
                 .width(sx(118f))
                 .height(56.dp),
             onClick = onNext,

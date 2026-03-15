@@ -1,21 +1,23 @@
 package com.dailylog.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.tooling.preview.Preview
 import com.dailylog.data.remote.dto.RegisterReq
 import com.dailylog.ui.screens.ForgotPasswordScreen as CustomForgotPasswordLayout
 import com.dailylog.ui.screens.LoginScreen as CustomLoginLayout
+import com.dailylog.ui.screens.SignupCompleteScreen
 import com.dailylog.ui.screens.SignupStep1Screen
 import com.dailylog.ui.screens.SignupStep2Screen
 import com.dailylog.ui.screens.SignupStep3Screen
 import com.dailylog.ui.screens.SignupStep4Screen
 import com.dailylog.ui.screens.SignupStep5Screen
+import com.dailylog.ui.screens.SignupStep6Screen
 
 @Composable
 fun CustomLoginScreen(
@@ -85,15 +87,16 @@ fun CustomRegisterScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var birthDate by rememberSaveable { mutableStateOf("") }
-    var gender by rememberSaveable { mutableStateOf("남") }
+    var gender by rememberSaveable { mutableStateOf("") }
     var job by rememberSaveable { mutableStateOf("") }
     var region by rememberSaveable { mutableStateOf("") }
-    var purpose by rememberSaveable { mutableStateOf("steady") }
+    var purpose by rememberSaveable { mutableStateOf("") }
     var interests by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var notificationsEnabled by rememberSaveable { mutableStateOf(true) }
+    var notificationsEnabled by rememberSaveable { mutableStateOf(false) }
     var notificationMeridiem by rememberSaveable { mutableStateOf("오전") }
     var notificationHour by rememberSaveable { mutableStateOf(9) }
     var notificationMinute by rememberSaveable { mutableStateOf(30) }
+    var consentChecked by rememberSaveable { mutableStateOf(false) }
     var localError by rememberSaveable { mutableStateOf("") }
 
     val remoteError = (state as? AuthUiState.Error)?.msg.orEmpty()
@@ -145,6 +148,8 @@ fun CustomRegisterScreen(
             onNext = {
                 localError = when {
                     email.isBlank() -> "이메일을 입력해주세요."
+                    birthDate.isBlank() -> "생년월일을 입력해주세요."
+                    gender.isBlank() -> "성별을 선택해주세요."
                     else -> ""
                 }
                 if (localError.isBlank()) step = 2
@@ -165,29 +170,58 @@ fun CustomRegisterScreen(
         3 -> SignupStep4Screen(
             selectedInterests = interests,
             onToggleInterest = { interest ->
-                interests = if (interest in interests) interests - interest else interests + interest
+                interests = when {
+                    interest in interests -> interests - interest
+                    interests.size >= 5 -> interests
+                    else -> interests + interest
+                }
                 clearError()
             },
             isLoading = state is AuthUiState.Loading,
             statusMessage = statusMessage,
             onPrev = { step = 2 },
             onNext = {
-                localError = if (interests.isEmpty()) "관심사를 1개 이상 선택해주세요." else ""
+                localError = when {
+                    interests.size < 3 -> "관심사는 최소 3개 선택해주세요."
+                    interests.size > 5 -> "관심사는 최대 5개까지 선택할 수 있습니다."
+                    else -> ""
+                }
                 if (localError.isBlank()) step = 4
             },
         )
 
-        else -> SignupStep5Screen(
+        4 -> SignupStep5Screen(
             notificationsEnabled = notificationsEnabled,
             meridiem = notificationMeridiem,
             hour = notificationHour,
             minute = notificationMinute,
             onNotificationToggle = { notificationsEnabled = !notificationsEnabled },
-            onMeridiemChange = { notificationMeridiem = it },
-            onHourChange = { notificationHour = it },
-            onMinuteChange = { notificationMinute = it },
+            onMeridiemChange = { notificationMeridiem = it; clearError() },
+            onHourChange = { notificationHour = it; clearError() },
+            onMinuteChange = { notificationMinute = it; clearError() },
             onPrev = { step = 3 },
+            onNext = { if (localError.isBlank()) step = 5 },
+        )
+
+        5 -> SignupStep6Screen(
+            consentChecked = consentChecked,
+            isLoading = state is AuthUiState.Loading,
+            statusMessage = statusMessage,
+            onConsentToggle = {
+                consentChecked = !consentChecked
+                clearError()
+            },
+            onPrev = { step = 4 },
             onNext = {
+                localError = if (!consentChecked) "개인정보 수집 동의가 필요합니다." else ""
+                if (localError.isBlank()) step = 6
+            },
+        )
+
+        else -> SignupCompleteScreen(
+            isLoading = state is AuthUiState.Loading,
+            onPrev = { step = 5 },
+            onComplete = {
                 if (localError.isBlank()) {
                     onRegister(
                         RegisterReq(
@@ -239,8 +273,8 @@ private fun CustomLoginScreenPreview() {
 private fun CustomForgotPasswordScreenPreview() {
     MaterialTheme {
         CustomForgotPasswordScreen(
-            state = AuthUiState.Idle,
-            onSubmit = { _, done -> done("비밀번호 찾기 기능은 준비 중입니다.", null) },
+            state = AuthUiState.Error("등록된 이메일을 확인할 수 없습니다."),
+            onSubmit = { _, callback -> callback("비밀번호 재설정 링크를 보냈습니다.", null) },
             onBack = {},
         )
     }
@@ -253,10 +287,9 @@ private fun CustomForgotPasswordScreenPreview() {
 private fun CustomRegisterScreenPreview() {
     MaterialTheme {
         CustomRegisterScreen(
-            state = AuthUiState.Error("모든 항목을 입력해 주세요."),
+            state = AuthUiState.Error("회원가입 정보를 다시 확인해주세요."),
             onRegister = { _, _ -> },
             onBack = {},
         )
     }
 }
-

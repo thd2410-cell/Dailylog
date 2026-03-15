@@ -129,6 +129,7 @@ private fun SignupStep2Stage(
 
     fun sx(value: Float): Dp = stageWidth * (value / SignupStep2WidthPx)
     fun sy(value: Float): Dp = stageHeight * (value / SignupStep2HeightPx)
+    val paperContentOffsetY = sy(30f)
 
     Box(
         modifier = Modifier
@@ -162,7 +163,22 @@ private fun SignupStep2Stage(
             modifier = Modifier
                 .offset(x = 0.dp, y = sy(92f))
                 .width(stageWidth)
-                .height(sy(600f)),
+                .height(sy(600f))
+                .zIndex(0f),
+        )
+
+        Image(
+            painter = painterResource(id = R.drawable.signup1_pencil),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = sx(6f), y = sy(404f) - paperContentOffsetY)
+                .width(sx(149.5f))
+                .height(sx(224.25f))
+                .zIndex(0.1f)
+                .graphicsLayer {
+                    rotationZ = -12f
+                },
         )
 
         UnderlineField(
@@ -172,7 +188,9 @@ private fun SignupStep2Stage(
             placeholder = "이메일을 입력해주세요",
             keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Next,
-            modifier = Modifier.offset(x = sx(48f), y = sy(219f)),
+            modifier = Modifier
+                .offset(x = sx(48f), y = sy(219f) - paperContentOffsetY)
+                .zIndex(1f),
             lineWidth = sx(255f),
             labelFontSize = labelSize,
             valueFontSize = valueSize,
@@ -183,7 +201,9 @@ private fun SignupStep2Stage(
             gender = gender,
             onBirthDateChange = onBirthDateChange,
             onGenderChange = onGenderChange,
-            modifier = Modifier.offset(x = sx(48f), y = sy(329f)),
+            modifier = Modifier
+                .offset(x = sx(48f), y = sy(329f) - paperContentOffsetY)
+                .zIndex(1f),
             birthLineWidth = sx(165f),
             labelFontSize = labelSize,
             valueFontSize = valueSize,
@@ -196,7 +216,9 @@ private fun SignupStep2Stage(
             placeholder = "직업을 입력해주세요",
             keyboardType = KeyboardType.Text,
             imeAction = ImeAction.Next,
-            modifier = Modifier.offset(x = sx(48f), y = sy(439f)),
+            modifier = Modifier
+                .offset(x = sx(48f), y = sy(439f) - paperContentOffsetY)
+                .zIndex(1f),
             lineWidth = sx(255f),
             labelFontSize = labelSize,
             valueFontSize = valueSize,
@@ -209,7 +231,9 @@ private fun SignupStep2Stage(
             placeholder = "지역을 입력해주세요",
             keyboardType = KeyboardType.Text,
             imeAction = ImeAction.Done,
-            modifier = Modifier.offset(x = sx(48f), y = sy(549f)),
+            modifier = Modifier
+                .offset(x = sx(48f), y = sy(549f) - paperContentOffsetY)
+                .zIndex(1f),
             lineWidth = sx(255f),
             labelFontSize = labelSize,
             valueFontSize = valueSize,
@@ -222,7 +246,8 @@ private fun SignupStep2Stage(
                 fontFamily = AppBodyFamily,
                 fontSize = statusSize,
                 modifier = Modifier
-                    .offset(x = sx(48f), y = sy(657f))
+                    .offset(x = sx(48f), y = sy(657f) - paperContentOffsetY)
+                    .zIndex(1f)
                     .width(sx(255f)),
             )
         }
@@ -232,24 +257,11 @@ private fun SignupStep2Stage(
                 color = SignupStatusColor,
                 strokeWidth = 3.dp,
                 modifier = Modifier
-                    .offset(x = sx(174f), y = sy(703f))
+                    .offset(x = sx(174f), y = sy(703f) - paperContentOffsetY)
+                    .zIndex(1f)
                     .size(sx(24f)),
             )
         }
-
-        Image(
-            painter = painterResource(id = R.drawable.signup1_pencil),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier
-                .offset(x = sx(6f), y = sy(404f))
-                .width(sx(149.5f))
-                .height(sx(224.25f))
-                .zIndex(2f)
-                .graphicsLayer {
-                    rotationZ = -12f
-                },
-        )
 
         SignupStepNavButton(
             text = "이전",
@@ -257,6 +269,7 @@ private fun SignupStep2Stage(
             isLoading = isLoading,
             modifier = Modifier
                 .offset(x = sx(30f), y = sy(714f))
+                .zIndex(1f)
                 .width(sx(118f))
                 .height(sy(52f)),
             onClick = onPrev,
@@ -268,6 +281,7 @@ private fun SignupStep2Stage(
             isLoading = isLoading,
             modifier = Modifier
                 .offset(x = sx(230f), y = sy(714f))
+                .zIndex(1f)
                 .width(sx(118f))
                 .height(sy(52f)),
             onClick = onNext,
@@ -536,4 +550,3 @@ private fun SignupStep2ScreenPreview() {
         onNext = {},
     )
 }
-

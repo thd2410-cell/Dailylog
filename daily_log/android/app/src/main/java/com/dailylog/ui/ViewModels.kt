@@ -3,6 +3,7 @@ package com.dailylog.ui
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dailylog.data.device.CalendarProviderStore
 import com.dailylog.data.remote.SessionStore
 import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.api.RetrofitProvider
@@ -531,12 +532,18 @@ sealed class CalendarDayState {
     data class Error(val msg: String)         : CalendarDayState()
 }
 
-class CalendarViewModel(private val api: ApiService) : ViewModel() {
+class CalendarViewModel(
+    private val api: ApiService,
+    context: Context,
+) : ViewModel() {
+
+    private val calendarProviderStore = CalendarProviderStore(context.applicationContext)
 
     private val _month    = MutableStateFlow(YearMonth.now())
     private val _entries  = MutableStateFlow<List<CalendarItem>>(emptyList())
     private val _dayState = MutableStateFlow<CalendarDayState>(CalendarDayState.Idle)
     private val _events   = MutableStateFlow<List<CalendarEventRes>>(emptyList())
+    private var selectedDate: String? = null
 
     val month    : StateFlow<YearMonth>           = _month.asStateFlow()
     val entries  : StateFlow<List<CalendarItem>>  = _entries.asStateFlow()
@@ -575,13 +582,21 @@ class CalendarViewModel(private val api: ApiService) : ViewModel() {
 
     fun createEvent(req: CalendarEventReq, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            try {
+            var success = false
+
+            runCatching {
                 val ev = api.createCalendarEvent(req)
                 _events.value = _events.value + ev
-                onDone(true)
-            } catch (e: Exception) {
-                onDone(false)
+                success = true
             }
+
+            if (calendarProviderStore.insertEvent(req) != null) {
+                success = true
+            }
+
+            selectedDate = req.dateLocal
+            refreshSelectedDay()
+            onDone(success)
         }
     }
 
@@ -590,6 +605,7 @@ class CalendarViewModel(private val api: ApiService) : ViewModel() {
             try {
                 val ev = api.updateCalendarEvent(eventId, req)
                 _events.value = _events.value.map { if (it.eventId == eventId) ev else it }
+                refreshSelectedDay()
                 onDone(true)
             } catch (e: Exception) {
                 onDone(false)
@@ -599,13 +615,30 @@ class CalendarViewModel(private val api: ApiService) : ViewModel() {
 
     fun deleteEvent(eventId: String, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            try {
-                api.deleteCalendarEvent(eventId)
-                _events.value = _events.value.filter { it.eventId != eventId }
-                onDone(true)
-            } catch (e: Exception) {
-                onDone(false)
+            val deleted = if (eventId.startsWith("device:")) {
+                calendarProviderStore.deleteEvent(eventId)
+            } else {
+                runCatching { api.deleteCalendarEvent(eventId) }.isSuccess
             }
+
+            if (deleted) {
+                _events.value = _events.value.filter { it.eventId != eventId }
+                refreshSelectedDay()
+            }
+            onDone(deleted)
         }
+    }
+
+    private fun refreshSelectedDay() {
+        selectedDate?.let { selectDay(it) }
+    }
+
+    private fun mergeEvents(
+        remoteEvents: List<CalendarEventRes>,
+        deviceEvents: List<CalendarEventRes>,
+    ): List<CalendarEventRes> {
+        return (remoteEvents + deviceEvents)
+            .distinctBy { it.eventId }
+            .sortedWith(compareBy<CalendarEventRes> { it.startTime.ifBlank { "99:99" } }.thenBy { it.title })
     }
 }

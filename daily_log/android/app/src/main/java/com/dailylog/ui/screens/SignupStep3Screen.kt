@@ -18,9 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,13 +32,11 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
@@ -58,20 +54,16 @@ fun SignupStep3Screen(
     onPrev: () -> Unit,
     onNext: () -> Unit,
 ) {
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-
     MaterialTheme {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFFE0B183))
-                .verticalScroll(rememberScrollState()),
+                .background(Color(0xFFE0B183)),
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 SignupStep3Stage(
                     stageWidth = maxWidth,
-                    viewportHeight = screenHeight,
                     selectedOption = selectedOption,
                     onOptionChange = onOptionChange,
                     isLoading = isLoading,
@@ -86,7 +78,6 @@ fun SignupStep3Screen(
 @Composable
 private fun SignupStep3Stage(
     stageWidth: Dp,
-    viewportHeight: Dp,
     selectedOption: String,
     onOptionChange: (String) -> Unit,
     isLoading: Boolean,
@@ -94,8 +85,8 @@ private fun SignupStep3Stage(
     onNext: () -> Unit,
 ) {
     val baseStageHeight = stageWidth * (SignupStep3HeightPx / SignupStep3WidthPx)
-    val stageHeight = max(baseStageHeight, viewportHeight + 32.dp)
-    val verticalScale = (viewportHeight.value / baseStageHeight.value).coerceIn(1f, 1.1f)
+    val stageHeight = baseStageHeight
+    val verticalScale = 1f
     val cardTextSize = fontScale(18f, stageWidth)
     val navTextSize = fontScale(22f, stageWidth)
     val optionCardHeight = (72.dp * verticalScale).coerceAtLeast(72.dp)
@@ -137,12 +128,28 @@ private fun SignupStep3Stage(
             modifier = Modifier
                 .offset(x = 0.dp, y = sy(92f))
                 .width(stageWidth)
-                .height(sy(600f)),
+                .height(sy(600f))
+                .zIndex(0f),
+        )
+
+        Image(
+            painter = painterResource(id = R.drawable.signup1_pencil),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = sx(6f), y = sy(404f))
+                .width(sx(149.5f))
+                .height(sx(224.25f))
+                .zIndex(0.1f)
+                .graphicsLayer {
+                    rotationZ = -12f
+                },
         )
 
         Column(
             modifier = Modifier
                 .offset(x = sx(44f), y = sy(244f))
+                .zIndex(1f)
                 .width(sx(290f)),
             verticalArrangement = Arrangement.spacedBy(optionSpacing),
         ) {
@@ -175,26 +182,13 @@ private fun SignupStep3Stage(
             )
         }
 
-        Image(
-            painter = painterResource(id = R.drawable.signup1_pencil),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier
-                .offset(x = sx(6f), y = sy(404f))
-                .width(sx(149.5f))
-                .height(sx(224.25f))
-                .zIndex(2f)
-                .graphicsLayer {
-                    rotationZ = -12f
-                },
-        )
-
         SignupStepNavButton(
             text = "이전",
             textSize = navTextSize,
             isLoading = isLoading,
             modifier = Modifier
                 .offset(x = sx(30f), y = sy(714f))
+                .zIndex(1f)
                 .width(sx(118f))
                 .height(56.dp),
             onClick = onPrev,
@@ -206,6 +200,7 @@ private fun SignupStep3Stage(
             isLoading = isLoading,
             modifier = Modifier
                 .offset(x = sx(230f), y = sy(714f))
+                .zIndex(1f)
                 .width(sx(118f))
                 .height(56.dp),
             onClick = onNext,
@@ -322,4 +317,3 @@ private fun SignupStep3ScreenPreview() {
         onNext = {},
     )
 }
-

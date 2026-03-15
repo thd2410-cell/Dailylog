@@ -120,6 +120,7 @@ private fun SignupStep1Stage(
 
     fun sx(value: Float): Dp = stageWidth * (value / StageWidthPx)
     fun sy(value: Float): Dp = stageHeight * (value / StageHeightPx)
+    val paperContentOffsetY = sy(30f)
 
     Box(
         modifier = Modifier
@@ -153,7 +154,22 @@ private fun SignupStep1Stage(
             modifier = Modifier
                 .offset(x = 0.dp, y = sy(90f))
                 .width(stageWidth)
-                .height(sy(590f)),
+                .height(sy(590f))
+                .zIndex(0f),
+        )
+
+        Image(
+            painter = painterResource(id = R.drawable.signup1_pencil),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = sx(8f), y = sy(388f) - paperContentOffsetY)
+                .width(sx(149.5f))
+                .height(sx(224.25f))
+                .zIndex(0.1f)
+                .graphicsLayer {
+                    rotationZ = -12f
+                },
         )
 
         FieldBlock(
@@ -163,7 +179,9 @@ private fun SignupStep1Stage(
             placeholder = "ID를 입력해주세요",
             keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Next,
-            modifier = Modifier.offset(x = sx(48f), y = sy(217f)),
+            modifier = Modifier
+                .offset(x = sx(48f), y = sy(217f) - paperContentOffsetY)
+                .zIndex(1f),
             lineWidth = sx(255f),
             labelFontSize = fieldLabelSize,
             valueFontSize = fieldValueSize,
@@ -176,7 +194,9 @@ private fun SignupStep1Stage(
             placeholder = "비밀번호를 입력해주세요",
             keyboardType = KeyboardType.Password,
             imeAction = ImeAction.Next,
-            modifier = Modifier.offset(x = sx(48f), y = sy(326f)),
+            modifier = Modifier
+                .offset(x = sx(48f), y = sy(326f) - paperContentOffsetY)
+                .zIndex(1f),
             lineWidth = sx(255f),
             labelFontSize = fieldLabelSize,
             valueFontSize = fieldValueSize,
@@ -190,7 +210,9 @@ private fun SignupStep1Stage(
             placeholder = "비밀번호를 다시 입력해주세요",
             keyboardType = KeyboardType.Password,
             imeAction = ImeAction.Next,
-            modifier = Modifier.offset(x = sx(48f), y = sy(436f)),
+            modifier = Modifier
+                .offset(x = sx(48f), y = sy(436f) - paperContentOffsetY)
+                .zIndex(1f),
             lineWidth = sx(255f),
             labelFontSize = fieldLabelSize,
             valueFontSize = fieldValueSize,
@@ -204,7 +226,9 @@ private fun SignupStep1Stage(
             placeholder = "이름을 입력해주세요",
             keyboardType = KeyboardType.Text,
             imeAction = ImeAction.Done,
-            modifier = Modifier.offset(x = sx(48f), y = sy(545f)),
+            modifier = Modifier
+                .offset(x = sx(48f), y = sy(545f) - paperContentOffsetY)
+                .zIndex(1f),
             lineWidth = sx(255f),
             labelFontSize = fieldLabelSize,
             valueFontSize = fieldValueSize,
@@ -218,7 +242,8 @@ private fun SignupStep1Stage(
                 fontSize = statusFontSize,
                 lineHeight = statusLineHeight,
                 modifier = Modifier
-                    .offset(x = sx(48f), y = sy(618f))
+                    .offset(x = sx(48f), y = sy(618f) - paperContentOffsetY)
+                    .zIndex(1f)
                     .width(sx(255f)),
             )
         }
@@ -228,24 +253,11 @@ private fun SignupStep1Stage(
                 color = SignupStatusColor,
                 strokeWidth = 3.dp,
                 modifier = Modifier
-                    .offset(x = sx(174f), y = sy(672f))
+                    .offset(x = sx(174f), y = sy(672f) - paperContentOffsetY)
+                    .zIndex(1f)
                     .size(sx(24f)),
             )
         }
-
-        Image(
-            painter = painterResource(id = R.drawable.signup1_pencil),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier
-                .offset(x = sx(8f), y = sy(388f))
-                .width(sx(149.5f))
-                .height(sx(224.25f))
-                .zIndex(2f)
-                .graphicsLayer {
-                    rotationZ = -12f
-                },
-        )
 
         SignupStepNavButton(
             text = "이전",
@@ -253,6 +265,7 @@ private fun SignupStep1Stage(
             isLoading = isLoading,
             modifier = Modifier
                 .offset(x = sx(30f), y = sy(714f))
+                .zIndex(1f)
                 .width(sx(118f))
                 .height(sy(52f)),
             onClick = onPrev,
@@ -264,6 +277,7 @@ private fun SignupStep1Stage(
             isLoading = isLoading,
             modifier = Modifier
                 .offset(x = sx(230f), y = sy(714f))
+                .zIndex(1f)
                 .width(sx(118f))
                 .height(sy(52f)),
             onClick = onNext,
@@ -410,4 +424,3 @@ private fun SignupStep1ScreenPreview() {
         onNext = {},
     )
 }
-

@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.NumberPicker
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,29 +22,29 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
+import androidx.core.content.res.ResourcesCompat
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
 import com.dailylog.ui.components.SignupStepNavButton
@@ -66,20 +66,16 @@ fun SignupStep5Screen(
     onPrev: () -> Unit,
     onNext: () -> Unit,
 ) {
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-
     MaterialTheme {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFFE0B183))
-                .verticalScroll(rememberScrollState()),
+                .background(Color(0xFFE0B183)),
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 SignupStep5Stage(
                     stageWidth = maxWidth,
-                    viewportHeight = screenHeight,
                     notificationsEnabled = notificationsEnabled,
                     meridiem = meridiem,
                     hour = hour,
@@ -99,7 +95,6 @@ fun SignupStep5Screen(
 @Composable
 private fun SignupStep5Stage(
     stageWidth: Dp,
-    viewportHeight: Dp,
     notificationsEnabled: Boolean,
     meridiem: String,
     hour: Int,
@@ -112,13 +107,16 @@ private fun SignupStep5Stage(
     onNext: () -> Unit,
 ) {
     val baseStageHeight = stageWidth * (SignupStep5HeightPx / SignupStep5WidthPx)
-    val stageHeight = max(baseStageHeight, viewportHeight + 32.dp)
+    val stageHeight = baseStageHeight
     val titleSize = fontScale(20f, stageWidth)
     val bodySize = fontScale(16f, stageWidth)
     val navTextSize = fontScale(22f, stageWidth)
 
     fun sx(value: Float): Dp = stageWidth * (value / SignupStep5WidthPx)
     fun sy(value: Float): Dp = baseStageHeight * (value / SignupStep5HeightPx)
+
+    val paperContentOffsetX = sx(19f)
+    val paperContentOffsetY = sy(38f)
 
     Box(
         modifier = Modifier
@@ -152,7 +150,22 @@ private fun SignupStep5Stage(
             modifier = Modifier
                 .offset(x = 0.dp, y = sy(92f))
                 .width(stageWidth)
-                .height(sy(600f)),
+                .height(sy(600f))
+                .zIndex(0f),
+        )
+
+        Image(
+            painter = painterResource(id = R.drawable.signup1_pencil),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = sx(-10f), y = sy(430f))
+                .width(sx(149.5f))
+                .height(sx(224.25f))
+                .zIndex(0.1f)
+                .graphicsLayer {
+                    rotationZ = -12f
+                },
         )
 
         Text(
@@ -161,31 +174,61 @@ private fun SignupStep5Stage(
             fontFamily = AppBodyFamily,
             fontSize = titleSize,
             fontWeight = FontWeight.Normal,
-            modifier = Modifier.offset(x = sx(34f), y = sy(150f)),
-        )
-
-        Image(
-            painter = painterResource(
-                id = if (notificationsEnabled) R.drawable.checkedbrownbox else R.drawable.lightbrownbox,
-            ),
-            contentDescription = null,
             modifier = Modifier
-                .offset(x = sx(290f), y = sy(145f))
-                .size(sx(30f))
-                .clickable(onClick = onNotificationToggle),
+                .offset(x = sx(34f) + paperContentOffsetX, y = sy(150f) + paperContentOffsetY)
+                .zIndex(1f)
+                .width(sx(190f)),
         )
 
         Box(
             modifier = Modifier
-                .offset(x = sx(34f), y = sy(192f))
-                .width(sx(286f))
+                .offset(x = sx(244f) + paperContentOffsetX, y = sy(145f) + paperContentOffsetY)
+                .zIndex(1f)
+                .size(sx(30f))
+                .background(
+                    color = if (notificationsEnabled) Color(0xFFD1B39A) else Color(0xFFE8D9CA),
+                    shape = CircleShape,
+                )
+                .clickable(onClick = onNotificationToggle),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (notificationsEnabled) {
+                Canvas(
+                    modifier = Modifier
+                        .size(sx(20f))
+                        .offset(x = 1.dp, y = (-2).dp),
+                ) {
+                    val stroke = size.minDimension * 0.16f
+                    drawLine(
+                        color = Color.Black,
+                        start = androidx.compose.ui.geometry.Offset(size.width * 0.16f, size.height * 0.54f),
+                        end = androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height * 0.82f),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = Color.Black,
+                        start = androidx.compose.ui.geometry.Offset(size.width * 0.40f, size.height * 0.82f),
+                        end = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.20f),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .offset(x = sx(48f) + paperContentOffsetX, y = sy(192f) + paperContentOffsetY)
+                .zIndex(1f)
+                .width(sx(236f))
                 .height(sy(140f))
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color(0xFFD9D9D9))
                 .padding(horizontal = 18.dp, vertical = 20.dp),
         ) {
             Text(
-                text = "tar s가 하루를 애니메이션으로 정리했어요.\n지금 확인해보세요.",
+                text = "tar s가 하루를 애니메이션으로 정리해줘요.\n지금 확인해보세요.",
                 color = Color(0xFF2B2B2B),
                 fontFamily = AppBodyFamily,
                 fontSize = bodySize,
@@ -195,15 +238,18 @@ private fun SignupStep5Stage(
 
         Box(
             modifier = Modifier
-                .offset(x = sx(52f), y = sy(406f))
-                .width(sx(246f))
+                .offset(x = sx(58f) + paperContentOffsetX, y = sy(406f) + paperContentOffsetY)
+                .zIndex(1f)
+                .width(sx(220f))
                 .height(sy(132f))
                 .clip(RoundedCornerShape(4.dp))
-                .background(Color(0xFFF8F8F8))
+                .alpha(if (notificationsEnabled) 1f else 0.45f)
+                .background(Color.Transparent)
                 .border(1.dp, Color(0xFFE0E0E0), RoundedCornerShape(4.dp)),
             contentAlignment = Alignment.Center,
         ) {
             NotificationWheelPicker(
+                enabled = notificationsEnabled,
                 meridiem = meridiem,
                 hour = hour,
                 minute = minute,
@@ -213,26 +259,13 @@ private fun SignupStep5Stage(
             )
         }
 
-        Image(
-            painter = painterResource(id = R.drawable.signup1_pencil),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier
-                .offset(x = sx(0f), y = sy(354f))
-                .width(sx(149.5f))
-                .height(sx(224.25f))
-                .zIndex(2f)
-                .graphicsLayer {
-                    rotationZ = -12f
-                },
-        )
-
         SignupStepNavButton(
             text = "이전",
             textSize = navTextSize,
             isLoading = false,
             modifier = Modifier
-                .offset(x = sx(30f), y = sy(714f))
+                .offset(x = sx(30f) + paperContentOffsetX, y = sy(714f) + paperContentOffsetY)
+                .zIndex(1f)
                 .width(sx(118f))
                 .height(56.dp),
             onClick = onPrev,
@@ -243,7 +276,8 @@ private fun SignupStep5Stage(
             textSize = navTextSize,
             isLoading = false,
             modifier = Modifier
-                .offset(x = sx(230f), y = sy(714f))
+                .offset(x = sx(230f) + paperContentOffsetX, y = sy(714f) + paperContentOffsetY)
+                .zIndex(1f)
                 .width(sx(118f))
                 .height(56.dp),
             onClick = onNext,
@@ -283,6 +317,7 @@ private fun SignupStep5ProgressHeader(modifier: Modifier = Modifier) {
 
 @Composable
 private fun NotificationWheelPicker(
+    enabled: Boolean,
     meridiem: String,
     hour: Int,
     minute: Int,
@@ -297,10 +332,13 @@ private fun NotificationWheelPicker(
             LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER
+                setBackgroundColor(AndroidColor.TRANSPARENT)
+                isEnabled = enabled
 
                 addView(
                     buildNumberPicker(
                         context = context,
+                        enabled = enabled,
                         displayedValues = arrayOf("오전", "오후"),
                         initialValue = if (meridiem == "오전") 0 else 1,
                         onValueChanged = { onMeridiemChange(if (it == 0) "오전" else "오후") },
@@ -310,6 +348,7 @@ private fun NotificationWheelPicker(
                 addView(
                     buildNumberPicker(
                         context = context,
+                        enabled = enabled,
                         displayedValues = (1..12).map { it.toString() }.toTypedArray(),
                         initialValue = hour - 1,
                         onValueChanged = { onHourChange(it + 1) },
@@ -319,6 +358,7 @@ private fun NotificationWheelPicker(
                 addView(
                     buildNumberPicker(
                         context = context,
+                        enabled = enabled,
                         displayedValues = (0..59).map { it.toString().padStart(2, '0') }.toTypedArray(),
                         initialValue = minute,
                         onValueChanged = onMinuteChange,
@@ -327,6 +367,10 @@ private fun NotificationWheelPicker(
             }
         },
         update = { container ->
+            container.isEnabled = enabled
+            repeat(container.childCount) { index ->
+                (container.getChildAt(index) as? NumberPicker)?.isEnabled = enabled
+            }
             (container.getChildAt(0) as? NumberPicker)?.value = if (meridiem == "오전") 0 else 1
             (container.getChildAt(1) as? NumberPicker)?.value = hour - 1
             (container.getChildAt(2) as? NumberPicker)?.value = minute
@@ -336,10 +380,13 @@ private fun NotificationWheelPicker(
 
 private fun buildNumberPicker(
     context: android.content.Context,
+    enabled: Boolean,
     displayedValues: Array<String>,
     initialValue: Int,
     onValueChanged: (Int) -> Unit,
 ): NumberPicker {
+    val pickerTypeface = ResourcesCompat.getFont(context, R.font.memoment_kkukkukk) ?: Typeface.DEFAULT
+
     return NumberPicker(context).apply {
         minValue = 0
         maxValue = displayedValues.lastIndex
@@ -348,6 +395,8 @@ private fun buildNumberPicker(
         descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
         setDisplayedValues(displayedValues)
         setOnValueChangedListener { _, _, newVal -> onValueChanged(newVal) }
+        setBackgroundColor(AndroidColor.TRANSPARENT)
+        isEnabled = enabled
 
         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginStart = 8
@@ -364,9 +413,11 @@ private fun buildNumberPicker(
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             if (child is EditText) {
-                child.setTextColor(AndroidColor.parseColor("#3B3128"))
+                child.setBackgroundColor(AndroidColor.TRANSPARENT)
+                child.setTextColor(AndroidColor.parseColor("#120C08"))
                 child.textSize = 20f
-                child.typeface = Typeface.DEFAULT_BOLD
+                child.typeface = pickerTypeface
+                child.isEnabled = enabled
             }
         }
     }
@@ -378,7 +429,7 @@ private fun buildNumberPicker(
 @Composable
 private fun SignupStep5ScreenPreview() {
     SignupStep5Screen(
-        notificationsEnabled = true,
+        notificationsEnabled = false,
         meridiem = "오전",
         hour = 9,
         minute = 30,

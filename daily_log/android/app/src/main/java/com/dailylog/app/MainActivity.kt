@@ -24,6 +24,10 @@ import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.api.RetrofitProvider
 import com.dailylog.data.remote.dto.DiaryEntryRes
 import com.dailylog.ui.*
+import com.dailylog.ui.screens.CustomCalendarScreen
+import com.dailylog.ui.screens.DevHubDestination
+import com.dailylog.ui.screens.DevHubScreen
+import com.dailylog.ui.screens.MainRoomHomeScreen
 import com.dailylog.util.SttManager
 import com.dailylog.util.TtsManager
 import kotlinx.coroutines.launch
@@ -33,6 +37,7 @@ class MainActivity : ComponentActivity() {
 
     private var micPermissionGranted by mutableStateOf(false)
     private var notifPermissionGranted by mutableStateOf(false)
+    private var calendarPermissionGranted by mutableStateOf(false)
 
     private val requestMicPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -46,6 +51,17 @@ class MainActivity : ComponentActivity() {
             if (!granted) Toast.makeText(this, "알림 권한이 없으면 푸시 알림을 받을 수 없습니다.", Toast.LENGTH_SHORT).show()
         }
 
+    private val requestCalendarPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            calendarPermissionGranted =
+                result[Manifest.permission.READ_CALENDAR] == true &&
+                result[Manifest.permission.WRITE_CALENDAR] == true
+            if (!calendarPermissionGranted) {
+                Toast.makeText(this, "??? ??? ??? ?? ???? ???? ? ????.", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -53,6 +69,18 @@ class MainActivity : ComponentActivity() {
             this, Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
         if (!micPermissionGranted) requestMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+
+        calendarPermissionGranted =
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+        if (!calendarPermissionGranted) {
+            requestCalendarPermissions.launch(
+                arrayOf(
+                    Manifest.permission.READ_CALENDAR,
+                    Manifest.permission.WRITE_CALENDAR,
+                )
+            )
+        }
 
         // us-f-004: Android 13+ 푸시 알림 권한
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -75,7 +103,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppScreen {
-    SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING,
+    DEV_HUB, SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING,
     HOME, CHECKIN, DIARY, FEEDBACK, CALENDAR, PROFILE, INSIGHT_GRAPH,
 }
 
@@ -88,7 +116,7 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     val sttManager   = remember { SttManager(context) }
     val ttsManager   = remember { TtsManager(context) }
 
-    var screen      by remember { mutableStateOf(AppScreen.SPLASH) }
+    var screen      by remember { mutableStateOf(AppScreen.DEV_HUB) }
     var userId      by remember { mutableStateOf<String?>(null) }
     var todayEntry  by remember { mutableStateOf<DiaryEntryRes?>(null) }
     var activeDiary by remember { mutableStateOf<DiaryEntryRes?>(null) }
@@ -99,18 +127,6 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     }
 
     // Splash: 자동 로그인 또는 로그인 화면
-    LaunchedEffect(Unit) {
-        val token = sessionStore.token()
-        val uid   = sessionStore.userId()
-        if (!token.isNullOrBlank() && !uid.isNullOrBlank()) {
-            userId     = uid
-            todayEntry = runCatching { api.diaryToday() }.getOrNull()
-            screen = if (!sessionStore.onboardingDone()) AppScreen.ONBOARDING else AppScreen.HOME
-        } else {
-            screen = AppScreen.LOGIN
-        }
-    }
-
     if (screen == AppScreen.SPLASH) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
@@ -131,7 +147,51 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
         }
     }
 
+    val sampleDiaryEntry = remember {
+        DiaryEntryRes(
+            entryId = "sample-entry",
+            title = "샘플 일기",
+            content = "임시 페이지 확인용 일기입니다.",
+            tags = listOf("샘플", "테스트"),
+            dominantEmotion = "happiness",
+            ekmanEmotions = mapOf("happiness" to 0.8, "neutral" to 0.2),
+            wellnessMetrics = mapOf(
+                "stability" to 0.72,
+                "achievement" to 0.61,
+                "energy" to 0.55,
+                "connection" to 0.58,
+                "joy" to 0.76,
+                "ease" to 0.69,
+            ),
+            highlights = listOf("메인 화면 확인", "레이아웃 점검"),
+            challenges = listOf("임시 허브 구성"),
+            tomorrowAction = mapOf("text" to "원래 시작 흐름으로 복구하기"),
+            createdAt = "2026-03-15T09:00:00",
+            updatedAt = "2026-03-15T09:00:00",
+        )
+    }
+
     when (screen) {
+        AppScreen.DEV_HUB -> DevHubScreen(
+            destinations = listOf(
+                DevHubDestination("로그인") { screen = AppScreen.LOGIN },
+                DevHubDestination("회원가입") { screen = AppScreen.REGISTER },
+                DevHubDestination("비밀번호 찾기") { screen = AppScreen.FORGOT_PASSWORD },
+                DevHubDestination("온보딩") { screen = AppScreen.ONBOARDING },
+                DevHubDestination("홈") { screen = AppScreen.HOME },
+                DevHubDestination("체크인") { screen = AppScreen.CHECKIN },
+                DevHubDestination("일기 보기") {
+                    todayEntry = sampleDiaryEntry
+                    activeDiary = sampleDiaryEntry
+                    screen = AppScreen.DIARY
+                },
+                DevHubDestination("피드백") { screen = AppScreen.FEEDBACK },
+                DevHubDestination("캘린더") { screen = AppScreen.CALENDAR },
+                DevHubDestination("프로필") { screen = AppScreen.PROFILE },
+                DevHubDestination("인사이트 그래프") { screen = AppScreen.INSIGHT_GRAPH },
+            ),
+        )
+
         AppScreen.LOGIN -> CustomLoginScreen(
             state            = authState,
             onLogin          = { username, pw -> authVm.login(username, pw) },
@@ -209,7 +269,7 @@ private fun MainContent(
 
     val checkinVm: CheckinViewModel         = viewModel(factory = CheckinViewModelFactory(api, userId, context))
     val feedbackVm: FeedbackViewModel       = viewModel(factory = FeedbackViewModelFactory(api, userId, context))
-    val calendarVm: CalendarViewModel       = viewModel(factory = CalendarViewModelFactory(api))
+    val calendarVm: CalendarViewModel       = viewModel(factory = CalendarViewModelFactory(api, context))
     val profileVm: ProfileViewModel         = viewModel(factory = ProfileViewModelFactory(api, sessionStore))
     val prevDayVm: PrevDayCheckViewModel    = viewModel(factory = PrevDayCheckViewModelFactory(api))
     val diaryVm: DiaryViewModel             = viewModel(factory = DiaryViewModelFactory(api, context))
@@ -257,15 +317,19 @@ private fun MainContent(
     )
 
     when (screen) {
-        AppScreen.HOME -> HomeScreen(
+        AppScreen.HOME -> MainRoomHomeScreen(
             todayEntry         = todayEntry,
             nickname           = sessionStore.nickname(),
-            onStartCheckin     = { scope.launch { checkinVm.start() }; onScreen(AppScreen.CHECKIN) },
-            onViewDiary        = { onActiveDiary(todayEntry); onScreen(AppScreen.DIARY) },
-            onViewFeedback     = { onScreen(AppScreen.FEEDBACK) },
-            onViewCalendar     = { onScreen(AppScreen.CALENDAR) },
             onViewProfile      = { onScreen(AppScreen.PROFILE) },
-            onViewInsightGraph = { onScreen(AppScreen.INSIGHT_GRAPH) },
+            onViewTutorial     = { onScreen(AppScreen.ONBOARDING) },
+            onStartCheckin     = { scope.launch { checkinVm.start() }; onScreen(AppScreen.CHECKIN) },
+            onViewDiary        = {
+                if (todayEntry != null) {
+                    onActiveDiary(todayEntry)
+                    onScreen(AppScreen.DIARY)
+                }
+            },
+            onViewCalendar     = { onScreen(AppScreen.CALENDAR) },
         )
 
         AppScreen.CHECKIN -> CheckinScreen(
@@ -311,7 +375,7 @@ private fun MainContent(
             onSchedule   = { onScreen(AppScreen.CALENDAR) },
         )
 
-        AppScreen.CALENDAR -> CalendarScreen(
+        AppScreen.CALENDAR -> CustomCalendarScreen(
             month          = calMonth,
             entries        = calEntries,
             dayState       = calDayState,
@@ -325,8 +389,6 @@ private fun MainContent(
                     if (entry != null) onScreen(AppScreen.DIARY)
                 }
             },
-            onViewFeedback = { onScreen(AppScreen.FEEDBACK) },
-            onAddEvent     = { /* dialog handled inside CalendarScreen */ },
             onCreateEvent  = { req -> calendarVm.createEvent(req) },
             onDeleteEvent  = { id -> calendarVm.deleteEvent(id) },
             onBack         = { onScreen(AppScreen.HOME) },
@@ -379,4 +441,3 @@ private fun MainContent(
         else -> {}
     }
 }
-
