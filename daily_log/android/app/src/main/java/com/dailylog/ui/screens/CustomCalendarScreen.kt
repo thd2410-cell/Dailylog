@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
@@ -72,9 +74,12 @@ fun CustomCalendarScreen(
     val today = LocalDate.now().toString()
     val entryByDate = remember(entries) { entries.groupBy { it.date } }
     val context = LocalContext.current
+    val firstDayOffset = month.atDay(1).dayOfWeek.value % 7
+    val weekCount = maxOf(5, ((firstDayOffset + month.lengthOfMonth()) + 6) / 7)
 
     val calendarBackButton = remember { resolveDrawableId(context, "calendar_back_button", R.drawable.back_icon1) }
     val calendarBoard = remember { resolveDrawableId(context, "calendar_grid_board", R.drawable.signup1_progress_bg) }
+    val calendarBoardFiveRows = remember { resolveDrawableId(context, "calendar_grid_board_five_rows", calendarBoard) }
     val calendarNavArrow = remember { resolveDrawableId(context, "calendar_nav_arrow", R.drawable.arrow_down_button) }
     val pawStamp = remember { resolveDrawableId(context, "paw_stamp", R.drawable.active_footprint) }
     val diaryComposeButton = remember { resolveDrawableId(context, "diary_compose_button", R.drawable.diary_write_menu_icon) }
@@ -124,13 +129,13 @@ fun CustomCalendarScreen(
         )
 
         Image(
-            painter = painterResource(id = calendarBoard),
+            painter = painterResource(id = if (weekCount == 5) calendarBoardFiveRows else calendarBoard),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
                 .offset(x = sx(3f), y = sy(76f))
                 .width(sx(384f))
-                .height(sy(276f)),
+                .height(if (weekCount == 5) sy(276f) else sy(312f)),
         )
 
         MonthHeader(
@@ -151,10 +156,11 @@ fun CustomCalendarScreen(
             today = today,
             entryByDate = entryByDate,
             pawStampDrawableId = pawStamp,
+            weekCount = weekCount,
             modifier = Modifier
-                .offset(x = sx(26f), y = sy(145f))
+                .offset(x = sx(26f), y = if (weekCount == 5) sy(144f) else sy(153f))
                 .width(sx(341f))
-                .height(sy(188f)),
+                .height(if (weekCount == 5) sy(183f) else sy(210f)),
             onSelectDate = { date ->
                 selectedDate = date
                 onDay(date)
@@ -332,71 +338,82 @@ private fun CalendarGrid(
     today: String,
     entryByDate: Map<String, List<CalendarItem>>,
     pawStampDrawableId: Int,
+    weekCount: Int,
     modifier: Modifier,
     onSelectDate: (String) -> Unit,
 ) {
     val firstDay = month.atDay(1).dayOfWeek.value % 7
-    val daysInMonth = month.lengthOfMonth()
-    val cells = buildList(42) {
-        repeat(firstDay) { add(0) }
-        for (day in 1..daysInMonth) add(day)
-        while (size < 42) add(0)
+    val firstVisibleDate = month.atDay(1).minusDays(firstDay.toLong())
+    val cells = buildList(weekCount * 7) {
+        repeat(weekCount * 7) { index ->
+            add(firstVisibleDate.plusDays(index.toLong()))
+        }
     }
 
-    Column(modifier = modifier) {
-        Column {
+    BoxWithConstraints(modifier = modifier) {
+        val cellWidth = maxWidth / 7
+        val cellHeight = maxHeight / weekCount
+        val density = LocalDensity.current
+        val numberOffsetX = cellWidth * 0.1f
+        val numberOffsetY = cellHeight * 0.06f
+        val pawOffsetX = cellWidth * 0.43f
+        val pawOffsetY = cellHeight * 0.16f
+        val pawWidth = cellWidth * 0.52f
+        val pawHeight = cellHeight * 0.74f
+        val fontSize = with(density) { (cellHeight * 0.42f).toSp() }
+
+        Column(modifier = Modifier.fillMaxSize()) {
             cells.chunked(7).forEach { week ->
-                Row {
-                    week.forEach { day ->
-                        val dateStr = if (day == 0) "" else "${month.year}-${month.monthValue.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    week.forEach { cellDate ->
+                        val dateStr = cellDate.toString()
+                        val inCurrentMonth = cellDate.month == month.month && cellDate.year == month.year
                         val isSelected = dateStr == selectedDate
                         val isToday = dateStr == today
                         val hasEntry = entryByDate[dateStr]?.isNotEmpty() == true
 
                         Box(
                             modifier = Modifier
-                                .width(48.7.dp)
-                                .height(31.dp)
+                                .width(cellWidth)
+                                .height(cellHeight)
                                 .clickable(
-                                    enabled = day != 0,
+                                    enabled = inCurrentMonth,
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                 ) {
-                                    if (day != 0) onSelectDate(dateStr)
+                                    if (inCurrentMonth) onSelectDate(dateStr)
                                 },
                         ) {
-                            if (day != 0) {
-                                if (isSelected || isToday) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(48.7.dp)
-                                            .height(31.dp)
-                                            .background(
-                                                color = if (isSelected) Color(0xFFA9D8D4) else Color(0xFFF7E5C3)
-                                            )
-                                    )
-                                }
-                                Text(
-                                    text = day.toString().padStart(2, '0'),
-                                    color = Color(0xFF5C4834),
-                                    modifier = Modifier.offset(x = 5.dp, y = 2.dp),
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = AppBodyFamily,
-                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 14.4.sp,
-                                    ),
+                            if (isSelected || isToday) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(cellWidth)
+                                        .height(cellHeight)
+                                        .background(
+                                            color = if (isSelected) Color(0xFFA9D8D4) else Color(0xFFF7E5C3)
+                                        )
                                 )
-                                if (hasEntry) {
-                                    Image(
-                                        painter = painterResource(id = pawStampDrawableId),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .offset(x = 21.dp, y = 5.dp)
-                                            .width(25.dp)
-                                            .height(24.dp),
-                                    )
-                                }
+                            }
+                            Text(
+                                text = cellDate.dayOfMonth.toString().padStart(2, '0'),
+                                color = if (inCurrentMonth) Color(0xFF5C4834) else Color(0xFFBFAF9B),
+                                modifier = Modifier.offset(x = numberOffsetX, y = numberOffsetY),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = AppBodyFamily,
+                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                    fontSize = fontSize,
+                                ),
+                            )
+                            if (hasEntry) {
+                                Image(
+                                    painter = painterResource(id = pawStampDrawableId),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .offset(x = pawOffsetX, y = pawOffsetY)
+                                        .width(pawWidth)
+                                        .height(pawHeight),
+                                )
                             }
                         }
                     }
