@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS "diary_photo" (
 CREATE TABLE IF NOT EXISTS "todo_items" (
     "todo_id"           SERIAL          NOT NULL,
     "user_id"           UUID            NOT NULL,
-    "session_id"        INT             NOT NULL,
+    "session_id"        INT             NULL,
     "content"           VARCHAR(255)    NOT NULL,
     "due_date"          TIMESTAMPTZ     NULL,
     "google_event_id"   VARCHAR(255)    NULL,
