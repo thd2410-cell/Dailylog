@@ -2,5 +2,22 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.dailylog.api.domains.checkin.adapter.out.persistence.ConversationMessageMapper">
-    <!-- TODO: Define SQL statements -->
+
+    <select id="findBySessionIdOrderByCreatedAt" resultType="com.dailylog.api.domains.checkin.domain.model.ConversationMessage">
+        SELECT message_id, session_id, role, content, created_at
+        FROM conversation_messages
+        WHERE session_id = #{sessionId}
+        ORDER BY created_at
+    </select>
+
+    <select id="countBySessionId" resultType="int">
+        SELECT COUNT(*) FROM conversation_messages WHERE session_id = #{sessionId}
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.checkin.domain.model.ConversationMessage"
+            useGeneratedKeys="true" keyProperty="messageId" keyColumn="message_id">
+        INSERT INTO conversation_messages (session_id, role, content)
+        VALUES (#{sessionId}, #{role}, #{content})
+    </insert>
+
 </mapper>

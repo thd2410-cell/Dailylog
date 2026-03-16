@@ -2,5 +2,32 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.DailyInsightMapper">
-    <!-- TODO: Define SQL statements -->
+
+    <select id="findBySessionId" resultType="com.dailylog.api.domains.recommendation.domain.model.DailyInsight">
+        SELECT insight_id, session_id, user_id,
+               ekman_emotions::text AS ekman_emotions_json,
+               wellness_scores::text AS wellness_scores_json,
+               selected_axis
+        FROM daily_insights
+        WHERE session_id = #{sessionId}
+    </select>
+
+    <select id="findLatestByUserId" resultType="com.dailylog.api.domains.recommendation.domain.model.DailyInsight">
+        SELECT di.insight_id, di.session_id, di.user_id,
+               di.ekman_emotions::text AS ekman_emotions_json,
+               di.wellness_scores::text AS wellness_scores_json,
+               di.selected_axis
+        FROM daily_insights di
+        JOIN conversation_sessions cs ON di.session_id = cs.session_id
+        WHERE di.user_id = #{userId}
+        ORDER BY cs.session_date DESC
+        LIMIT 1
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.DailyInsight"
+            useGeneratedKeys="true" keyProperty="insightId" keyColumn="insight_id">
+        INSERT INTO daily_insights (session_id, user_id, ekman_emotions, wellness_scores, selected_axis)
+        VALUES (#{sessionId}, #{userId}, #{ekmanEmotionsJson}::jsonb, #{wellnessScoresJson}::jsonb, #{selectedAxis})
+    </insert>
+
 </mapper>
