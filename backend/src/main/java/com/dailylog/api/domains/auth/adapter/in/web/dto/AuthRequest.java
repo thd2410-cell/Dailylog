@@ -1,0 +1,41 @@
+package com.dailylog.api.domains.auth.adapter.in.web.dto;
+
+import lombok.Getter;
+import lombok.Setter;
+
+public class AuthRequest {
+
+    @Getter @Setter
+    public static class Register {
+        private String username;
+        private String password;
+        private String nickname;
+    }
+
+    @Getter @Setter
+    public static class Login {
+        private String username;
+        private String password;
+    }
+
+    @Getter @Setter
+    public static class ProfileUpdate {
+        private String nickname;
+        private String name;
+        private String gender;
+        private String job;
+        private String region;
+    }
+
+    @Getter @Setter
+    public static class ChangePassword {
+        private String currentPassword;
+        private String newPassword;
+    }
+
+    @Getter @Setter
+    public static class Onboarding {
+        private java.util.List<Long> purposeCodeIds;
+        private java.util.List<Long> interestCodeIds;
+    }
+}
