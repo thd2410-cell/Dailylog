@@ -1,4 +1,4 @@
-package com.dailylog.api.domains.auth.adapter.in.web.dto;
+package com.dailylog.api.domains.auth.adapter.in.web.response;
 
 import lombok.Builder;
 import lombok.Getter;
@@ -15,13 +15,15 @@ public class AuthResponse {
 
     @Getter @Builder
     public static class Login {
-        private String token;
+        private String accessToken;
+        private String refreshToken;
         private UUID userId;
     }
 
     @Getter @Builder
     public static class Profile {
         private UUID userId;
+        private String email;
         private String username;
         private String nickname;
         private String name;

@@ -2,5 +2,48 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.dailylog.api.domains.auth.adapter.out.persistence.UserMapper">
-    <!-- TODO: Define SQL statements -->
+
+    <select id="findByEmail" resultType="com.dailylog.api.domains.auth.domain.model.User">
+        SELECT user_id, email, username, password_hash, nickname, name,
+               birth_date, gender, job, region, role, is_active,
+               created_at, updated_at
+        FROM users
+        WHERE email = #{email}
+    </select>
+
+    <select id="findByUsername" resultType="com.dailylog.api.domains.auth.domain.model.User">
+        SELECT user_id, email, username, password_hash, nickname, name,
+               birth_date, gender, job, region, role, is_active,
+               created_at, updated_at
+        FROM users
+        WHERE username = #{username}
+    </select>
+
+    <select id="findById" resultType="com.dailylog.api.domains.auth.domain.model.User">
+        SELECT user_id, email, username, password_hash, nickname, name,
+               birth_date, gender, job, region, role, is_active,
+               created_at, updated_at
+        FROM users
+        WHERE user_id = #{userId}
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.auth.domain.model.User">
+        INSERT INTO users (user_id, email, username, password_hash, nickname, name,
+                          birth_date, gender, job, region, role, is_active)
+        VALUES (#{userId}, #{email}, #{username}, #{passwordHash}, #{nickname}, #{name},
+                #{birthDate}, #{gender}, #{job}, #{region}, #{role}, #{isActive})
+    </insert>
+
+    <update id="update" parameterType="com.dailylog.api.domains.auth.domain.model.User">
+        UPDATE users
+        SET email = #{email}, username = #{username}, nickname = #{nickname},
+            name = #{name}, birth_date = #{birthDate}, gender = #{gender},
+            job = #{job}, region = #{region}, role = #{role}, is_active = #{isActive}
+        WHERE user_id = #{userId}
+    </update>
+
+    <update id="deactivate">
+        UPDATE users SET is_active = false WHERE user_id = #{userId}
+    </update>
+
 </mapper>

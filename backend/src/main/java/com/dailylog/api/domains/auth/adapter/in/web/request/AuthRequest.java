@@ -1,4 +1,4 @@
-package com.dailylog.api.domains.auth.adapter.in.web.dto;
+package com.dailylog.api.domains.auth.adapter.in.web.request;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -7,6 +7,7 @@ public class AuthRequest {
 
     @Getter @Setter
     public static class Register {
+        private String email;
         private String username;
         private String password;
         private String nickname;
@@ -14,7 +15,7 @@ public class AuthRequest {
 
     @Getter @Setter
     public static class Login {
-        private String username;
+        private String email;
         private String password;
     }
 

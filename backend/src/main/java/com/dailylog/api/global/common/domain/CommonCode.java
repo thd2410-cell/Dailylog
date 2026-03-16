@@ -1,4 +1,4 @@
-package com.dailylog.api.domains.auth.domain.model;
+package com.dailylog.api.global.common.domain;
 
 import lombok.Getter;
 import lombok.Setter;
