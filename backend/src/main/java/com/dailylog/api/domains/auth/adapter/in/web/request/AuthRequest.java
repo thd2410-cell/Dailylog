@@ -11,6 +11,11 @@ public class AuthRequest {
         private String username;
         private String password;
         private String nickname;
+        private String name;
+        private String birthDate;
+        private String gender;
+        private String job;
+        private String region;
     }
 
     @Getter @Setter
@@ -36,7 +41,7 @@ public class AuthRequest {
 
     @Getter @Setter
     public static class Onboarding {
-        private java.util.List<Long> purposeCodeIds;
-        private java.util.List<Long> interestCodeIds;
+        private java.util.List<String> purposeCodeIds;
+        private java.util.List<String> interestCodeIds;
     }
 }

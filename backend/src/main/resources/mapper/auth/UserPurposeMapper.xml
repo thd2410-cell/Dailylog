@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.auth.adapter.out.persistence.UserPurposeMapper">
+
+    <select id="findByUserId" resultType="com.dailylog.api.domains.auth.domain.model.UserPurpose">
+        SELECT user_purpose_id, user_id, code_id
+        FROM user_purposes
+        WHERE user_id = #{userId}
+    </select>
+
+    <insert id="insert" parameterType="com.dailylog.api.domains.auth.domain.model.UserPurpose">
+        INSERT INTO user_purposes (user_id, code_id)
+        VALUES (#{userId}, #{codeId})
+    </insert>
+
+    <delete id="deleteByUserId">
+        DELETE FROM user_purposes WHERE user_id = #{userId}
+    </delete>
+
+</mapper>

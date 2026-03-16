@@ -43,7 +43,20 @@
     </update>
 
     <update id="deactivate">
-        UPDATE users SET is_active = false WHERE user_id = #{userId}
+        UPDATE users SET is_active = false, updated_at = CURRENT_TIMESTAMP WHERE user_id = #{userId}
+    </update>
+
+    <update id="updateProfile">
+        UPDATE users
+        SET nickname = #{nickname}, name = #{name}, gender = #{gender},
+            job = #{job}, region = #{region}, updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = #{userId}
+    </update>
+
+    <update id="updatePassword">
+        UPDATE users
+        SET password_hash = #{passwordHash}, updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = #{userId}
     </update>
 
 </mapper>

@@ -1,8 +1,10 @@
 package com.dailylog.api.domains.auth.adapter.in.web.response;
 
+import com.dailylog.api.global.common.domain.CommonCode;
 import lombok.Builder;
 import lombok.Getter;
 
+import java.util.List;
 import java.util.UUID;
 
 public class AuthResponse {
@@ -18,6 +20,7 @@ public class AuthResponse {
         private String accessToken;
         private String refreshToken;
         private UUID userId;
+        private boolean onboardingDone;
     }
 
     @Getter @Builder
@@ -30,5 +33,7 @@ public class AuthResponse {
         private String gender;
         private String job;
         private String region;
+        private List<CommonCode> purposes;
+        private List<CommonCode> interests;
     }
 }
