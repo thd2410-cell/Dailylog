@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +37,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,8 +50,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import android.widget.NumberPicker
+import com.dailylog.R
 import com.dailylog.data.remote.dto.*
+import com.dailylog.ui.components.AppBodyFamily
 import com.dailylog.util.SttManager
 import com.dailylog.util.TtsManager
 import java.time.LocalDate
@@ -991,29 +999,327 @@ fun CalendarScreen(
 @Composable
 fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Unit, onDismiss: () -> Unit) {
     var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
+    var place by remember { mutableStateOf("") }
+    var hasSpecificTime by remember { mutableStateOf(false) }
+    var hasAlarm by remember { mutableStateOf(false) }
     var startTime by remember { mutableStateOf("") }
-    var endTime by remember { mutableStateOf("") }
+    var showTimePicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val popupPaper = remember {
+        context.resources.getIdentifier("calendar_event_popup_paper", "drawable", context.packageName)
+            .takeIf { it != 0 } ?: R.drawable.diary_graph_popup_paper
+    }
+
+    if (showTimePicker) {
+        WheelTimePickerDialog(
+            initialTime = startTime.ifBlank { "09:00" },
+            onDismiss = { showTimePicker = false },
+            onConfirm = {
+                startTime = it
+                showTimePicker = false
+            },
+        )
+    }
+
     Dialog(onDismissRequest = onDismiss) {
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("일정 추가", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
-                Text(initialDate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("제목 *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("설명") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = startTime, onValueChange = { startTime = it }, label = { Text("시작 시간") }, placeholder = { Text("HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = endTime, onValueChange = { endTime = it }, label = { Text("종료 시간") }, placeholder = { Text("HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
+            Image(
+                painter = painterResource(id = popupPaper),
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(520.dp),
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp, vertical = 24.dp)
+                    .height(520.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    "일정 추가",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = AppBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = Color(0xFF5C4335),
+                )
+                Text(
+                    initialDate,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppBodyFamily),
+                    color = Color(0xFF9F7F6D),
+                )
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("제목", fontFamily = AppBodyFamily) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = LocalTextStyle.current.copy(fontFamily = AppBodyFamily),
+                    shape = RoundedCornerShape(12.dp),
+                )
+
+                CalendarToggleRow(
+                    label = "특정시간 일정",
+                    checked = hasSpecificTime,
+                    onCheckedChange = {
+                        hasSpecificTime = it
+                        if (!it) startTime = ""
+                    },
+                )
+
+                CalendarFieldBox(
+                    label = "시작 시간",
+                    value = if (hasSpecificTime) startTime.ifBlank { "시간 선택" } else "종일 일정",
+                    enabled = hasSpecificTime,
+                    onClick = { if (hasSpecificTime) showTimePicker = true },
+                )
+
+                OutlinedTextField(
+                    value = place,
+                    onValueChange = { place = it },
+                    label = { Text("장소 입력", fontFamily = AppBodyFamily) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = LocalTextStyle.current.copy(fontFamily = AppBodyFamily),
+                    shape = RoundedCornerShape(12.dp),
+                )
+
+                CalendarToggleRow(
+                    label = "알람 설정",
+                    checked = hasAlarm,
+                    onCheckedChange = { hasAlarm = it },
+                )
+
+                if (error.isNotBlank()) {
+                    Text(
+                        text = error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppBodyFamily),
+                    )
                 }
-                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("취소") }; Spacer(Modifier.width(8.dp))
-                    Button(onClick = { if (title.isBlank()) { error = "제목을 입력해주세요."; return@Button }; onSave(CalendarEventReq(dateLocal = initialDate, title = title, description = description.ifBlank { null }, startTime = startTime.ifBlank { null }, endTime = endTime.ifBlank { null })) }) { Text("저장") }
+
+                Spacer(Modifier.weight(1f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("취소", fontFamily = AppBodyFamily, color = Color(0xFF8F6D5A))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (title.isBlank()) {
+                                error = "제목을 입력해주세요."
+                                return@Button
+                            }
+                            if (hasSpecificTime && startTime.isBlank()) {
+                                error = "시작 시간을 선택해주세요."
+                                return@Button
+                            }
+                            val metaDescription = buildString {
+                                if (place.isNotBlank()) append("장소: $place")
+                                if (hasAlarm) {
+                                    if (isNotBlank()) append("\n")
+                                    append("알람: 사용")
+                                }
+                            }
+                            onSave(
+                                CalendarEventReq(
+                                    dateLocal = initialDate,
+                                    title = title,
+                                    description = metaDescription.ifBlank { null },
+                                    startTime = startTime.takeIf { hasSpecificTime && it.isNotBlank() },
+                                    endTime = null,
+                                )
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFD6A46B),
+                            contentColor = Color.White,
+                        ),
+                    ) {
+                        Text("저장", fontFamily = AppBodyFamily, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CalendarToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = Color(0xFF5C4335),
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFFD6A46B),
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFE8D9CC),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun CalendarFieldBox(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = if (enabled) Color(0xFF5C4335) else Color(0xFFB49A89),
+        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled, onClick = onClick),
+            color = if (enabled) Color(0xFFFFFCF8) else Color(0xFFF2ECE6),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, Color(0xFFE0CDBF)),
+        ) {
+            Text(
+                text = value,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                color = if (enabled) Color(0xFF6A5041) else Color(0xFFB49A89),
+                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = AppBodyFamily),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WheelTimePickerDialog(
+    initialTime: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val parts = initialTime.split(":")
+    var selectedHour by remember { mutableIntStateOf(parts.getOrNull(0)?.toIntOrNull() ?: 9) }
+    var selectedMinute by remember { mutableIntStateOf(parts.getOrNull(1)?.toIntOrNull() ?: 0) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = "시작 시간 설정",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = AppBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = Color(0xFF5C4335),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CalendarNumberPicker(
+                        value = selectedHour,
+                        range = 0..23,
+                        format = { "%02d".format(it) },
+                        onValueChange = { selectedHour = it },
+                    )
+                    Text(
+                        text = ":",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = AppBodyFamily,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = Color(0xFF8B6754),
+                    )
+                    CalendarNumberPicker(
+                        value = selectedMinute,
+                        range = 0..59,
+                        format = { "%02d".format(it) },
+                        onValueChange = { selectedMinute = it },
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("취소", fontFamily = AppBodyFamily)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = { onConfirm("%02d:%02d".format(selectedHour, selectedMinute)) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD6A46B)),
+                    ) {
+                        Text("확인", fontFamily = AppBodyFamily, color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarNumberPicker(
+    value: Int,
+    range: IntRange,
+    format: (Int) -> String,
+    onValueChange: (Int) -> Unit,
+) {
+    AndroidView(
+        factory = { context ->
+            NumberPicker(context).apply {
+                minValue = range.first
+                maxValue = range.last
+                wrapSelectorWheel = true
+                descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
+                setOnValueChangedListener { _, _, newVal -> onValueChange(newVal) }
+            }
+        },
+        update = { picker ->
+            picker.minValue = range.first
+            picker.maxValue = range.last
+            picker.displayedValues = Array(range.last - range.first + 1) { index ->
+                format(range.first + index)
+            }
+            if (picker.value != value) picker.value = value
+        },
+        modifier = Modifier.size(width = 92.dp, height = 140.dp),
+    )
 }
 
 // ── ProfileScreen ─────────────────────────────────────────────────────────────

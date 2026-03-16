@@ -543,12 +543,16 @@ class CalendarViewModel(
     private val _entries  = MutableStateFlow<List<CalendarItem>>(emptyList())
     private val _dayState = MutableStateFlow<CalendarDayState>(CalendarDayState.Idle)
     private val _events   = MutableStateFlow<List<CalendarEventRes>>(emptyList())
+    private val _holidayDates = MutableStateFlow<Set<String>>(emptySet())
+    private val _holidayNames = MutableStateFlow<Map<String, String>>(emptyMap())
     private var selectedDate: String? = null
 
     val month    : StateFlow<YearMonth>           = _month.asStateFlow()
     val entries  : StateFlow<List<CalendarItem>>  = _entries.asStateFlow()
     val dayState : StateFlow<CalendarDayState>    = _dayState.asStateFlow()
     val events   : StateFlow<List<CalendarEventRes>> = _events.asStateFlow()
+    val holidayDates: StateFlow<Set<String>> = _holidayDates.asStateFlow()
+    val holidayNames: StateFlow<Map<String, String>> = _holidayNames.asStateFlow()
 
     val selected : StateFlow<DiaryEntryRes?> = _dayState.map {
         (it as? CalendarDayState.Ready)?.day?.diaries?.firstOrNull()
@@ -559,9 +563,21 @@ class CalendarViewModel(
     fun prevMonth() { _month.value = _month.value.minusMonths(1); loadMonth() }
     fun nextMonth() { _month.value = _month.value.plusMonths(1);  loadMonth() }
 
+    fun openDate(date: String) {
+        val parsed = runCatching { LocalDate.parse(date) }.getOrNull() ?: return
+        _month.value = YearMonth.from(parsed)
+        selectedDate = date
+        loadMonth()
+        selectDay(date)
+    }
+
     private fun loadMonth() {
         viewModelScope.launch {
             try { _entries.value = api.calendarMonth(_month.value.toString()) } catch (_: Exception) {}
+            val baseHolidayInfo = buildBaseHolidayInfo(_month.value)
+            val providerHolidayInfo = calendarProviderStore.getHolidayInfoForMonth(_month.value)
+            _holidayNames.value = baseHolidayInfo + providerHolidayInfo
+            _holidayDates.value = _holidayNames.value.keys
         }
     }
 
@@ -640,5 +656,69 @@ class CalendarViewModel(
         return (remoteEvents + deviceEvents)
             .distinctBy { it.eventId }
             .sortedWith(compareBy<CalendarEventRes> { it.startTime.ifBlank { "99:99" } }.thenBy { it.title })
+    }
+
+    private fun buildBaseHolidayInfo(month: YearMonth): Map<String, String> {
+        val fixedMonthDays = mapOf(
+            "01-01" to "신정",
+            "03-01" to "삼일절",
+            "05-05" to "어린이날",
+            "06-06" to "현충일",
+            "08-15" to "광복절",
+            "10-03" to "개천절",
+            "10-09" to "한글날",
+            "12-25" to "성탄절",
+        )
+        val movable = mapOf(
+            2025 to mapOf(
+                "2025-01-27" to "설날 연휴",
+                "2025-01-28" to "설날 연휴",
+                "2025-01-29" to "설날",
+                "2025-01-30" to "설날 대체공휴일",
+                "2025-05-06" to "어린이날 대체공휴일",
+                "2025-06-03" to "대통령 선거일",
+                "2025-10-05" to "추석 연휴",
+                "2025-10-06" to "추석",
+                "2025-10-07" to "추석 연휴",
+                "2025-10-08" to "추석 대체공휴일",
+            ),
+            2026 to mapOf(
+                "2026-02-16" to "설날 연휴",
+                "2026-02-17" to "설날",
+                "2026-02-18" to "설날 연휴",
+                "2026-03-02" to "삼일절 대체공휴일",
+                "2026-05-24" to "부처님오신날",
+                "2026-05-25" to "부처님오신날 대체공휴일",
+                "2026-06-03" to "전국동시지방선거",
+                "2026-08-17" to "광복절 대체공휴일",
+                "2026-09-24" to "추석 연휴",
+                "2026-09-25" to "추석",
+                "2026-09-26" to "추석 연휴",
+                "2026-10-05" to "개천절 대체공휴일",
+            ),
+            2027 to mapOf(
+                "2027-02-06" to "설날",
+                "2027-02-08" to "설날 대체공휴일",
+                "2027-05-13" to "부처님오신날",
+                "2027-09-14" to "추석 연휴",
+                "2027-09-15" to "추석",
+                "2027-09-16" to "추석 연휴",
+                "2027-10-11" to "한글날 대체공휴일",
+            ),
+        )
+
+        val fixed = (1..month.lengthOfMonth())
+            .map { month.atDay(it) }
+            .mapNotNull { date ->
+                val key = "%02d-%02d".format(date.monthValue, date.dayOfMonth)
+                fixedMonthDays[key]?.let { holidayName -> date.toString() to holidayName }
+            }
+            .toMap()
+
+        val movableForMonth = movable[month.year]
+            .orEmpty()
+            .filterKeys { it.startsWith("${month.year}-${"%02d".format(month.monthValue)}") }
+
+        return fixed + movableForMonth
     }
 }

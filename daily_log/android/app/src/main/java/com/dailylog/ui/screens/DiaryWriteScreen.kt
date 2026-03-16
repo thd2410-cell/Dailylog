@@ -1,0 +1,271 @@
+package com.dailylog.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.dailylog.R
+import com.dailylog.ui.components.AppBodyFamily
+import android.content.Context
+
+private const val diaryWriteWidth = 390f
+private const val diaryWriteHeight = 845f
+
+private fun resolveDiaryWriteDrawableId(context: Context, name: String, fallback: Int): Int {
+    val resolved = context.resources.getIdentifier(name, "drawable", context.packageName)
+    return if (resolved != 0) resolved else fallback
+}
+
+@Composable
+fun DiaryWriteScreen(
+    questionTexts: List<String> = listOf(
+        "오늘 하루에서 가장 먼저 떠오르는 장면은 무엇인가요?",
+        "오늘 하루에서 가장 기억에 남는 순간은 무엇인가요?",
+        "그 순간에 어떤 감정을 느꼈나요?",
+        "그 감정이 생긴 이유는 무엇이라고 생각하나요?",
+        "오늘 나를 가장 웃게 만든 일은 무엇이었나요?",
+        "오늘 조금 아쉬웠던 순간은 있었나요?",
+        "내일의 나에게 남기고 싶은 한마디는 무엇인가요?",
+    ),
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val context = LocalContext.current
+    val maxSkips = 2
+    val totalQuestions = questionTexts.size
+    val requiredProgressCount = 5
+    var progressCount by remember { mutableIntStateOf(0) }
+    var skipRemaining by remember { mutableIntStateOf(maxSkips) }
+    val catFace = androidx.compose.runtime.remember {
+        resolveDiaryWriteDrawableId(context, "diary_cat_face", R.drawable.cat)
+    }
+    val questionBox = androidx.compose.runtime.remember {
+        resolveDiaryWriteDrawableId(context, "diary_question_box", R.drawable.lightbrownbox)
+    }
+    val background = androidx.compose.runtime.remember {
+        resolveDiaryWriteDrawableId(context, "diary_write_background", R.drawable.room_background)
+    }
+    val progressFraction = if (totalQuestions == 0) 0f else progressCount.toFloat() / totalQuestions.toFloat()
+    val currentQuestionText = if (progressCount < totalQuestions) {
+        questionTexts[progressCount]
+    } else {
+        "질문을 모두 확인했어요. 완료 버튼으로 결과 페이지를 볼 수 있어요."
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFFFFBF7)),
+    ) {
+        fun sx(px: Float): Dp = (maxWidth.value * (px / diaryWriteWidth)).dp
+        fun sy(px: Float): Dp = (maxHeight.value * (px / diaryWriteHeight)).dp
+
+        Image(
+            painter = painterResource(id = background),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        IconImageButton(
+            drawableId = R.drawable.back_icon1,
+            contentDescription = "뒤로가기",
+            x = sx(17f),
+            y = sy(14f),
+            width = sx(38f),
+            height = sy(38f),
+            onClick = onBack,
+        )
+
+        Image(
+            painter = painterResource(id = catFace),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .offset(x = sx(43f), y = sy(109f))
+                .width(sx(306f))
+                .height(sy(204f)),
+        )
+
+        Box(
+            modifier = Modifier
+                .offset(x = sx(32f), y = sy(382f))
+                .width(sx(325f))
+                .height(sy(173f)),
+        ) {
+            Image(
+                painter = painterResource(id = questionBox),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            Text(
+                text = currentQuestionText,
+                color = Color(0xFF5B4737),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                modifier = Modifier
+                    .offset(x = sx(16f), y = sy(66f))
+                    .width(sx(286f))
+                    .clickable(
+                        enabled = progressCount < totalQuestions,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        if (progressCount < totalQuestions) {
+                            progressCount += 1
+                        }
+                    },
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .offset(x = sx(65f), y = sy(649f))
+                .width(sx(260f))
+                .height(sy(6f))
+                .clip(RoundedCornerShape(99.dp))
+                .background(Color(0xFFD9C6B3)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(sx(260f) * progressFraction)
+                    .height(sy(6f))
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(Color(0xFFB79A76)),
+            )
+        }
+
+        LabelButton(
+            label = "스킵 ${skipRemaining}/${maxSkips}",
+            x = sx(47f),
+            y = sy(705f),
+            width = sx(61f),
+            height = sy(37f),
+            enabled = skipRemaining > 0 && progressCount < totalQuestions,
+            onClick = {
+                if (skipRemaining > 0 && progressCount < totalQuestions) {
+                    skipRemaining -= 1
+                    progressCount = (progressCount + 1).coerceAtMost(totalQuestions)
+                }
+            },
+        )
+
+        LabelButton(
+            label = "완료",
+            x = sx(285f),
+            y = sy(705f),
+            width = sx(61f),
+            height = sy(37f),
+            enabled = progressCount >= requiredProgressCount,
+            onClick = {
+                if (progressCount >= requiredProgressCount) {
+                    onDone()
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun IconImageButton(
+    drawableId: Int,
+    contentDescription: String?,
+    x: Dp,
+    y: Dp,
+    width: Dp,
+    height: Dp,
+    onClick: () -> Unit,
+) {
+    Image(
+        painter = painterResource(id = drawableId),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.FillBounds,
+        modifier = Modifier
+            .offset(x = x, y = y)
+            .width(width)
+            .height(height)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.Transparent)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+    )
+}
+
+@Composable
+private fun LabelButton(
+    label: String,
+    x: Dp,
+    y: Dp,
+    width: Dp,
+    height: Dp,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .offset(x = x, y = y)
+            .width(width)
+            .height(height)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (enabled) Color(0xFFF1D0A9) else Color(0xFFE3D5C6))
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (enabled) Color(0xFF4F3C2C) else Color(0xFF9F8A76),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
+    }
+}
+
+@Preview(name = "Diary Write (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Diary Write (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Diary Write (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun DiaryWriteScreenPreview() {
+    DiaryWriteScreen(
+        onBack = {},
+        onDone = {},
+    )
+}

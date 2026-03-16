@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +42,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import com.dailylog.R
 import com.dailylog.data.remote.dto.CalendarDayRes
 import com.dailylog.data.remote.dto.CalendarEventReq
@@ -51,6 +54,7 @@ import com.dailylog.ui.AddCalendarEventDialog
 import com.dailylog.ui.CalendarDayState
 import com.dailylog.ui.components.AppBodyFamily
 import java.time.LocalDate
+import java.time.DayOfWeek
 import java.time.YearMonth
 
 private const val figmaCalendarWidth = 390f
@@ -60,17 +64,21 @@ private const val figmaCalendarHeight = 844f
 fun CustomCalendarScreen(
     month: YearMonth,
     entries: List<CalendarItem>,
+    holidayDates: Set<String>,
+    holidayNames: Map<String, String>,
     dayState: CalendarDayState,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onDay: (String) -> Unit,
     onViewEntry: (String) -> Unit,
+    onWriteDiary: () -> Unit,
     onCreateEvent: (CalendarEventReq) -> Unit,
     onDeleteEvent: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var manualMessage by remember { mutableStateOf<String?>(null) }
     val today = LocalDate.now().toString()
     val entryByDate = remember(entries) { entries.groupBy { it.date } }
     val context = LocalContext.current
@@ -78,8 +86,9 @@ fun CustomCalendarScreen(
     val weekCount = maxOf(5, ((firstDayOffset + month.lengthOfMonth()) + 6) / 7)
 
     val calendarBackButton = remember { resolveDrawableId(context, "calendar_back_button", R.drawable.back_icon1) }
-    val calendarBoard = remember { resolveDrawableId(context, "calendar_grid_board", R.drawable.signup1_progress_bg) }
-    val calendarBoardFiveRows = remember { resolveDrawableId(context, "calendar_grid_board_five_rows", calendarBoard) }
+    val wallCalendar = remember { resolveDrawableId(context, "calendar_background", R.drawable.calendar_background) }
+    val calendarBoard = remember { resolveDrawableId(context, "calendar_grid_six_rows", R.drawable.calendar_grid_six_rows) }
+    val calendarBoardFiveRows = remember { resolveDrawableId(context, "calendar_grid_five_rows", R.drawable.calendar_grid_five_rows) }
     val calendarNavArrow = remember { resolveDrawableId(context, "calendar_nav_arrow", R.drawable.arrow_down_button) }
     val pawStamp = remember { resolveDrawableId(context, "paw_stamp", R.drawable.active_footprint) }
     val diaryComposeButton = remember { resolveDrawableId(context, "diary_compose_button", R.drawable.diary_write_menu_icon) }
@@ -109,6 +118,13 @@ fun CustomCalendarScreen(
     ) {
         fun sx(px: Float): Dp = (maxWidth.value * (px / figmaCalendarWidth)).dp
         fun sy(px: Float): Dp = (maxHeight.value * (px / figmaCalendarHeight)).dp
+        val calendarGridX = sx(25.5f)
+        val calendarGridY = if (weekCount == 5) sy(140f) else sy(153f)
+        val calendarGridWidth = sx(341f)
+        val calendarGridHeight = if (weekCount == 5) sy(184f) else sy(210f)
+        val calendarBoardY = sy(117f)
+        val calendarBoardHeight = if (weekCount == 5) sy(210f) else sy(236f)
+        val monthHeaderFontSize = sy(14f).value.sp
 
         Image(
             painter = painterResource(id = R.drawable.room_background),
@@ -128,15 +144,20 @@ fun CustomCalendarScreen(
             zIndex = 2f,
         )
 
-        Image(
-            painter = painterResource(id = if (weekCount == 5) calendarBoardFiveRows else calendarBoard),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
+        Box(
             modifier = Modifier
-                .offset(x = sx(3f), y = sy(76f))
+                .offset(x = sx(3f), y = sy(74f))
                 .width(sx(384f))
-                .height(if (weekCount == 5) sy(276f) else sy(312f)),
-        )
+                .height(if (weekCount == 5) sy(277f) else sy(312f))
+                .zIndex(0f),
+        ) {
+            Image(
+                painter = painterResource(id = wallCalendar),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         MonthHeader(
             month = month,
@@ -148,6 +169,8 @@ fun CustomCalendarScreen(
             arrowWidth = sx(22f),
             arrowHeight = sy(26f),
             arrowDrawableId = calendarNavArrow,
+            fontSize = monthHeaderFontSize,
+            zIndex = 2f,
         )
 
         CalendarGrid(
@@ -155,20 +178,59 @@ fun CustomCalendarScreen(
             selectedDate = selectedDate,
             today = today,
             entryByDate = entryByDate,
+            holidayDates = holidayDates,
             pawStampDrawableId = pawStamp,
             weekCount = weekCount,
+            drawHighlight = true,
+            drawContent = false,
             modifier = Modifier
-                .offset(x = sx(26f), y = if (weekCount == 5) sy(144f) else sy(153f))
-                .width(sx(341f))
-                .height(if (weekCount == 5) sy(183f) else sy(210f)),
+                .offset(x = calendarGridX, y = calendarGridY)
+                .width(calendarGridWidth)
+                .height(calendarGridHeight)
+                .zIndex(0.5f),
             onSelectDate = { date ->
                 selectedDate = date
+                manualMessage = null
+                onDay(date)
+            },
+        )
+
+        Image(
+            painter = painterResource(id = if (weekCount == 5) calendarBoardFiveRows else calendarBoard),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = calendarGridX, y = calendarBoardY)
+                .width(calendarGridWidth)
+                .height(calendarBoardHeight)
+                .zIndex(1f),
+        )
+
+        CalendarGrid(
+            month = month,
+            selectedDate = selectedDate,
+            today = today,
+            entryByDate = entryByDate,
+            holidayDates = holidayDates,
+            pawStampDrawableId = pawStamp,
+            weekCount = weekCount,
+            drawHighlight = false,
+            drawContent = true,
+            modifier = Modifier
+                .offset(x = calendarGridX, y = calendarGridY)
+                .width(calendarGridWidth)
+                .height(calendarGridHeight)
+                .zIndex(2f),
+            onSelectDate = { date ->
+                selectedDate = date
+                manualMessage = null
                 onDay(date)
             },
         )
 
         val selectedEvents = (dayState as? CalendarDayState.Ready)?.day?.events.orEmpty()
         val selectedDiaries = (dayState as? CalendarDayState.Ready)?.day?.diaries.orEmpty()
+        val selectedHolidayName = holidayNames[selectedDate]
 
         Column(
             modifier = Modifier
@@ -191,13 +253,10 @@ fun CustomCalendarScreen(
                 }
 
                 selectedEvents.isEmpty() -> {
-                    EmptyScheduleBubble(
-                        message = if (selectedDiaries.isNotEmpty()) "이 날짜에는 일기만 있어요" else "선택한 날짜의 일정이 없어요",
-                        x = 0.dp,
-                        y = 0.dp,
-                        width = sx(200f),
-                        height = sy(74f),
-                        backgroundDrawableId = calendarSpeechBubble,
+                    Box(
+                        modifier = Modifier
+                            .width(sx(378f))
+                            .height(sy(1f)),
                     )
                 }
 
@@ -239,6 +298,23 @@ fun CustomCalendarScreen(
             onClick = {},
         )
 
+        if (dayState !is CalendarDayState.Loading && selectedEvents.isEmpty()) {
+            EmptyScheduleBubble(
+                message = when {
+                    !manualMessage.isNullOrBlank() -> manualMessage.orEmpty()
+                    !selectedHolidayName.isNullOrBlank() -> "$selectedHolidayName 공휴일이에요"
+                    selectedDiaries.isNotEmpty() -> "이 날짜에는 일기만 있어요"
+                    else -> "선택한 날짜의 일정이 없어요"
+                },
+                x = sx(97f),
+                y = sy(610f),
+                width = sx(182f),
+                height = sy(76f),
+                backgroundDrawableId = calendarSpeechBubble,
+                zIndex = 1.2f,
+            )
+        }
+
         SceneButton(
             drawableId = diaryComposeButton,
             contentDescription = "일기 보기",
@@ -247,7 +323,21 @@ fun CustomCalendarScreen(
             width = sx(71f),
             height = sy(73f),
             onClick = {
-                selectedDiaries.firstOrNull()?.let { onViewEntry(it.entryId) }
+                when {
+                    selectedDiaries.isNotEmpty() -> {
+                        selectedDiaries.firstOrNull()?.let { onViewEntry(it.entryId) }
+                    }
+                    selectedDate == today -> {
+                        manualMessage = null
+                        onWriteDiary()
+                    }
+                    runCatching { LocalDate.parse(selectedDate) }.getOrNull()?.isAfter(LocalDate.parse(today)) == true -> {
+                        manualMessage = "아직 오지 않은 날의 일기는 작성할 수 없습니다"
+                    }
+                    else -> {
+                        manualMessage = "지난 날의 일기는 작성하지 못합니다"
+                    }
+                }
             },
         )
 
@@ -274,11 +364,14 @@ private fun MonthHeader(
     arrowWidth: Dp,
     arrowHeight: Dp,
     arrowDrawableId: Int,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    zIndex: Float = 0f,
 ) {
     Row(
         modifier = Modifier
             .offset(x = x, y = y)
-            .width(width),
+            .width(width)
+            .zIndex(zIndex),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -295,6 +388,7 @@ private fun MonthHeader(
             style = MaterialTheme.typography.titleSmall.copy(
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.Bold,
+                fontSize = fontSize*1.25,
             ),
         )
         CalendarArrowButton(
@@ -337,8 +431,11 @@ private fun CalendarGrid(
     selectedDate: String,
     today: String,
     entryByDate: Map<String, List<CalendarItem>>,
+    holidayDates: Set<String>,
     pawStampDrawableId: Int,
     weekCount: Int,
+    drawHighlight: Boolean,
+    drawContent: Boolean,
     modifier: Modifier,
     onSelectDate: (String) -> Unit,
 ) {
@@ -371,6 +468,13 @@ private fun CalendarGrid(
                         val isSelected = dateStr == selectedDate
                         val isToday = dateStr == today
                         val hasEntry = entryByDate[dateStr]?.isNotEmpty() == true
+                        val isHoliday = dateStr in holidayDates
+                        val numberColor = when {
+                            !inCurrentMonth -> Color(0xFFBFAF9B)
+                            isHoliday || cellDate.dayOfWeek == DayOfWeek.SUNDAY -> Color(0xFFD06A62)
+                            cellDate.dayOfWeek == DayOfWeek.SATURDAY -> Color(0xFF6E9FD8)
+                            else -> Color(0xFF5C4834)
+                        }
 
                         Box(
                             modifier = Modifier
@@ -384,36 +488,41 @@ private fun CalendarGrid(
                                     if (inCurrentMonth) onSelectDate(dateStr)
                                 },
                         ) {
-                            if (isSelected || isToday) {
+                            if (drawHighlight && (isSelected || isToday)) {
                                 Box(
                                     modifier = Modifier
-                                        .width(cellWidth)
-                                        .height(cellHeight)
-                                        .background(
-                                            color = if (isSelected) Color(0xFFA9D8D4) else Color(0xFFF7E5C3)
-                                        )
+                                        .fillMaxSize()
+                                        .drawBehind {
+                                            drawRect(
+                                                color = if (isSelected) Color(0xFFA9D8D4) else Color(0xFFF7E5C3),
+                                                topLeft = Offset.Zero,
+                                                size = Size(size.width, size.height),
+                                            )
+                                        }
                                 )
                             }
-                            Text(
-                                text = cellDate.dayOfMonth.toString().padStart(2, '0'),
-                                color = if (inCurrentMonth) Color(0xFF5C4834) else Color(0xFFBFAF9B),
-                                modifier = Modifier.offset(x = numberOffsetX, y = numberOffsetY),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = AppBodyFamily,
-                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                                    fontSize = fontSize,
-                                ),
-                            )
-                            if (hasEntry) {
-                                Image(
-                                    painter = painterResource(id = pawStampDrawableId),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .offset(x = pawOffsetX, y = pawOffsetY)
-                                        .width(pawWidth)
-                                        .height(pawHeight),
+                            if (drawContent) {
+                                Text(
+                                    text = cellDate.dayOfMonth.toString().padStart(2, '0'),
+                                    color = numberColor,
+                                    modifier = Modifier.offset(x = numberOffsetX, y = numberOffsetY),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = AppBodyFamily,
+                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                        fontSize = fontSize,
+                                    ),
                                 )
+                                if (hasEntry) {
+                                    Image(
+                                        painter = painterResource(id = pawStampDrawableId),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .offset(x = pawOffsetX, y = pawOffsetY)
+                                            .width(pawWidth)
+                                            .height(pawHeight),
+                                    )
+                                }
                             }
                         }
                     }
@@ -489,9 +598,12 @@ private fun EmptyScheduleBubble(
     width: Dp,
     height: Dp,
     backgroundDrawableId: Int,
+    zIndex: Float = 0f,
 ) {
+    val textOffsetY = (-12).dp
     Box(
         modifier = Modifier
+            .zIndex(zIndex)
             .offset(x = x, y = y)
             .width(width)
             .height(height),
@@ -506,7 +618,8 @@ private fun EmptyScheduleBubble(
             text = message,
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = 16.dp),
+                .offset(y = textOffsetY)
+                .padding(horizontal = 8.dp),
             textAlign = TextAlign.Center,
             color = Color(0xFF6C5A49),
             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppBodyFamily),
@@ -562,6 +675,8 @@ private fun CustomCalendarScreenPreview() {
                 dominantEmotion = "happiness",
             )
         ),
+        holidayDates = setOf("2026-03-01"),
+        holidayNames = mapOf("2026-03-01" to "삼일절"),
         dayState = CalendarDayState.Ready(
             CalendarDayRes(
                 date = "2026-03-15",
@@ -574,26 +689,14 @@ private fun CustomCalendarScreenPreview() {
                         createdAt = "2026-03-15T09:00:00",
                     )
                 ),
-                events = listOf(
-                    CalendarEventRes(
-                        eventId = "event-1",
-                        dateLocal = "2026-03-15",
-                        title = "일정 제목",
-                        startTime = "00:00",
-                    ),
-                    CalendarEventRes(
-                        eventId = "event-2",
-                        dateLocal = "2026-03-15",
-                        title = "다음 일정",
-                        startTime = "13:30",
-                    ),
-                ),
+                events = emptyList(),
             )
         ),
         onPrev = {},
         onNext = {},
         onDay = {},
         onViewEntry = {},
+        onWriteDiary = {},
         onCreateEvent = {},
         onDeleteEvent = {},
         onBack = {},

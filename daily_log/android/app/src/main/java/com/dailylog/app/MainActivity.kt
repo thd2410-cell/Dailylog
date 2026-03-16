@@ -25,12 +25,17 @@ import com.dailylog.data.remote.api.RetrofitProvider
 import com.dailylog.data.remote.dto.DiaryEntryRes
 import com.dailylog.ui.*
 import com.dailylog.ui.screens.CustomCalendarScreen
+import com.dailylog.ui.screens.CustomDiaryScreen
 import com.dailylog.ui.screens.DevHubDestination
 import com.dailylog.ui.screens.DevHubScreen
+import com.dailylog.ui.screens.DiaryResultScreen
+import com.dailylog.ui.screens.DiaryWriteScreen
 import com.dailylog.ui.screens.MainRoomHomeScreen
 import com.dailylog.util.SttManager
 import com.dailylog.util.TtsManager
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
@@ -104,7 +109,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class AppScreen {
     DEV_HUB, SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING,
-    HOME, CHECKIN, DIARY, FEEDBACK, CALENDAR, PROFILE, INSIGHT_GRAPH,
+    HOME, CHECKIN, DIARY, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR, PROFILE, INSIGHT_GRAPH,
 }
 
 @Composable
@@ -185,6 +190,8 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
                     activeDiary = sampleDiaryEntry
                     screen = AppScreen.DIARY
                 },
+                DevHubDestination("일기 작성") { screen = AppScreen.DIARY_WRITE },
+                DevHubDestination("일기 결과") { screen = AppScreen.DIARY_RESULT },
                 DevHubDestination("피드백") { screen = AppScreen.FEEDBACK },
                 DevHubDestination("캘린더") { screen = AppScreen.CALENDAR },
                 DevHubDestination("프로필") { screen = AppScreen.PROFILE },
@@ -282,6 +289,8 @@ private fun MainContent(
     val calMonth         by calendarVm.month.collectAsStateWithLifecycle()
     val calEntries       by calendarVm.entries.collectAsStateWithLifecycle()
     val calDayState      by calendarVm.dayState.collectAsStateWithLifecycle()
+    val calHolidayDates  by calendarVm.holidayDates.collectAsStateWithLifecycle()
+    val calHolidayNames  by calendarVm.holidayNames.collectAsStateWithLifecycle()
     val profileState     by profileVm.state.collectAsStateWithLifecycle()
     val updating         by profileVm.updating.collectAsStateWithLifecycle()
     val prevDayState     by prevDayVm.state.collectAsStateWithLifecycle()
@@ -322,11 +331,14 @@ private fun MainContent(
             nickname           = sessionStore.nickname(),
             onViewProfile      = { onScreen(AppScreen.PROFILE) },
             onViewTutorial     = { onScreen(AppScreen.ONBOARDING) },
-            onStartCheckin     = { scope.launch { checkinVm.start() }; onScreen(AppScreen.CHECKIN) },
+            onStartCheckin     = { onScreen(AppScreen.DIARY_WRITE) },
             onViewDiary        = {
-                if (todayEntry != null) {
-                    onActiveDiary(todayEntry)
-                    onScreen(AppScreen.DIARY)
+                scope.launch {
+                    val latestEntry = findLatestDiaryEntry(api)
+                    if (latestEntry != null) {
+                        onActiveDiary(latestEntry)
+                        onScreen(AppScreen.DIARY)
+                    }
                 }
             },
             onViewCalendar     = { onScreen(AppScreen.CALENDAR) },
@@ -347,11 +359,10 @@ private fun MainContent(
         AppScreen.DIARY -> {
             val entry = activeDiary ?: todayEntry
             if (entry != null) {
-                DiaryScreen(
+                CustomDiaryScreen(
                     entry          = entry,
-                    ttsManager     = ttsManager,
-                    onFeedback     = { onScreen(AppScreen.FEEDBACK) },
                     onBack         = { onScreen(AppScreen.HOME) },
+                    onAddSchedule  = { onScreen(AppScreen.CALENDAR) },
                     onEdit         = { req -> diaryVm.editDiary(entry.entryId, req) },
                     onArchive      = { diaryVm.archiveDiary(entry.entryId) { ok ->
                         if (ok) { onTodayEntry(null); onScreen(AppScreen.HOME) }
@@ -364,6 +375,32 @@ private fun MainContent(
                 }
             }
         }
+
+        AppScreen.DIARY_WRITE -> DiaryWriteScreen(
+            onBack = { onScreen(AppScreen.DEV_HUB) },
+            onDone = { onScreen(AppScreen.DIARY_RESULT) },
+        )
+
+        AppScreen.DIARY_RESULT -> DiaryResultScreen(
+            onHome = { onScreen(AppScreen.HOME) },
+            onCalendar = {
+                val baseDate = (activeDiary ?: todayEntry)?.createdAt?.take(10)
+                val nextDate = runCatching {
+                    LocalDate.parse(baseDate).plusDays(1).toString()
+                }.getOrElse {
+                    LocalDate.now().plusDays(1).toString()
+                }
+                calendarVm.openDate(nextDate)
+                onScreen(AppScreen.CALENDAR)
+            },
+            onGraph = { onScreen(AppScreen.INSIGHT_GRAPH) },
+            onAttachPhoto = { file ->
+                val entry = activeDiary ?: todayEntry
+                if (entry != null) {
+                    diaryVm.uploadPhoto(entry.entryId, file)
+                }
+            },
+        )
 
         AppScreen.FEEDBACK -> FeedbackScreen(
             state        = feedbackState,
@@ -378,6 +415,8 @@ private fun MainContent(
         AppScreen.CALENDAR -> CustomCalendarScreen(
             month          = calMonth,
             entries        = calEntries,
+            holidayDates   = calHolidayDates,
+            holidayNames   = calHolidayNames,
             dayState       = calDayState,
             onPrev         = { calendarVm.prevMonth() },
             onNext         = { calendarVm.nextMonth() },
@@ -389,6 +428,7 @@ private fun MainContent(
                     if (entry != null) onScreen(AppScreen.DIARY)
                 }
             },
+            onWriteDiary   = { onScreen(AppScreen.DIARY_WRITE) },
             onCreateEvent  = { req -> calendarVm.createEvent(req) },
             onDeleteEvent  = { id -> calendarVm.deleteEvent(id) },
             onBack         = { onScreen(AppScreen.HOME) },
@@ -440,4 +480,23 @@ private fun MainContent(
 
         else -> {}
     }
+}
+
+private suspend fun findLatestDiaryEntry(api: ApiService): DiaryEntryRes? {
+    val currentMonth = YearMonth.now()
+    var recentCalendarItem: com.dailylog.data.remote.dto.CalendarItem? = null
+
+    for (offset in 0..12) {
+        val month = currentMonth.minusMonths(offset.toLong())
+        val monthItems = runCatching { api.calendarMonth(month.toString()) }.getOrNull().orEmpty()
+        val latestInMonth = monthItems.maxByOrNull { it.date }
+        if (latestInMonth != null) {
+            recentCalendarItem = latestInMonth
+            break
+        }
+    }
+
+    return recentCalendarItem?.entryId?.let { entryId ->
+        runCatching { api.diaryById(entryId) }.getOrNull()
+    } ?: runCatching { api.diaryToday() }.getOrNull()
 }

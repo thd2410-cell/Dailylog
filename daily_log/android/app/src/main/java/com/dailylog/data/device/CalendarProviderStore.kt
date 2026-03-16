@@ -12,10 +12,66 @@ import com.dailylog.data.remote.dto.CalendarEventRes
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 class CalendarProviderStore(private val context: Context) {
+
+    fun getHolidayDatesForMonth(month: YearMonth): Set<String> {
+        return getHolidayInfoForMonth(month).keys
+    }
+
+    fun getHolidayInfoForMonth(month: YearMonth): Map<String, String> {
+        if (!hasPermissions()) return emptyMap()
+
+        val zone = ZoneId.systemDefault()
+        val startMillis = month.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val endMillis = month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().apply {
+            ContentUris.appendId(this, startMillis)
+            ContentUris.appendId(this, endMillis)
+        }.build()
+
+        val projection = arrayOf(
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
+        )
+
+        val holidayMap = linkedMapOf<String, String>()
+        context.contentResolver.query(
+            uri,
+            projection,
+            "${CalendarContract.Instances.VISIBLE} = 1",
+            null,
+            "${CalendarContract.Instances.BEGIN} ASC",
+        )?.use { cursor ->
+            val beginIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
+            val titleIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.TITLE)
+            val allDayIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
+            val calendarNameIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_DISPLAY_NAME)
+
+            while (cursor.moveToNext()) {
+                val begin = cursor.getLong(beginIndex)
+                val title = cursor.getString(titleIndex).orEmpty()
+                val allDay = cursor.getInt(allDayIndex) == 1
+                val calendarName = cursor.getString(calendarNameIndex).orEmpty()
+
+                if (!looksLikeHoliday(title = title, calendarName = calendarName, allDay = allDay)) continue
+
+                val date = java.time.Instant.ofEpochMilli(begin)
+                    .atZone(zone)
+                    .toLocalDate()
+                    .toString()
+                holidayMap.putIfAbsent(date, title.ifBlank { "공휴일" })
+            }
+        }
+
+        return holidayMap
+    }
 
     fun hasPermissions(): Boolean {
         val readGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -159,5 +215,27 @@ class CalendarProviderStore(private val context: Context) {
             .atZone(ZoneId.systemDefault())
             .toLocalTime()
             .format(DateTimeFormatter.ofPattern("HH:mm"))
+    }
+
+    private fun looksLikeHoliday(title: String, calendarName: String, allDay: Boolean): Boolean {
+        if (!allDay) return false
+        val normalizedTitle = title.lowercase()
+        val normalizedCalendar = calendarName.lowercase()
+
+        return normalizedCalendar.contains("holiday") ||
+            normalizedCalendar.contains("공휴일") ||
+            normalizedCalendar.contains("holidays in south korea") ||
+            normalizedTitle.contains("설날") ||
+            normalizedTitle.contains("추석") ||
+            normalizedTitle.contains("삼일절") ||
+            normalizedTitle.contains("광복절") ||
+            normalizedTitle.contains("개천절") ||
+            normalizedTitle.contains("한글날") ||
+            normalizedTitle.contains("어린이날") ||
+            normalizedTitle.contains("부처님오신날") ||
+            normalizedTitle.contains("현충일") ||
+            normalizedTitle.contains("기독탄신일") ||
+            normalizedTitle.contains("신정") ||
+            normalizedTitle.contains("대체공휴일")
     }
 }
