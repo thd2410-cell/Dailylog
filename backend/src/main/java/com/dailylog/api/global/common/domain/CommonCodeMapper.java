@@ -8,4 +8,7 @@ import java.util.List;
 public interface CommonCodeMapper extends CommonCodePort {
     @Override
     List<CommonCode> findByGroupCode(String groupCode);
+
+    @Override
+    CommonCode findByCodeId(String codeId);
 }

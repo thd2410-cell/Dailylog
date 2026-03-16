@@ -20,7 +20,16 @@ public class AiRequest {
     }
 
     @Getter @Builder
+    public static class Insight {
+        private String userId;
+        private String selectedAxis;
+        private Map<String, Double> wellnessScores;
+    }
+
+    @Getter @Builder
     public static class Embed {
+        private String userId;
+        private Integer diaryId;
         private String text;
     }
 }

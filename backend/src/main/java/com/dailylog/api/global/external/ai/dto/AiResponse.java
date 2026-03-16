@@ -24,6 +24,18 @@ public class AiResponse {
         private Map<String, Double> ekmanEmotions;
         private Map<String, Double> wellnessScores;
         private String selectedAxis;
+        private TomorrowAction tomorrowAction;
+    }
+
+    @Getter @Setter
+    public static class TomorrowAction {
+        private String content;
+        private boolean hasSchedule;
+    }
+
+    @Getter @Setter
+    public static class Insight {
+        private String text;
     }
 
     @Getter @Setter

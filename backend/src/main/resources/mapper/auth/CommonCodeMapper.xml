@@ -2,5 +2,19 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.dailylog.api.global.common.domain.CommonCodeMapper">
-    <!-- TODO: Define SQL statements -->
+
+    <select id="findByGroupCode" resultType="com.dailylog.api.global.common.domain.CommonCode">
+        SELECT code_id, group_code, code_name, sort_order, is_use
+        FROM common_codes
+        WHERE group_code = #{groupCode}
+          AND is_use = true
+        ORDER BY sort_order
+    </select>
+
+    <select id="findByCodeId" resultType="com.dailylog.api.global.common.domain.CommonCode">
+        SELECT code_id, group_code, code_name, sort_order, is_use
+        FROM common_codes
+        WHERE code_id = #{codeId}
+    </select>
+
 </mapper>
