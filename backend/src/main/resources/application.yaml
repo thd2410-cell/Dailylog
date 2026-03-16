@@ -26,5 +26,15 @@ ai:
   server:
     url: ${AI_SERVER_URL:http://localhost:8001}
 
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+    display-request-duration: true
+  default-produces-media-type: application/json
+
 jwt:
   secret: ${JWT_SECRET:change_me_in_prod_32chars_minimum!!}
