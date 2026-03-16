@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.BanditStatMapper">
+
+    <select id="findBySelectedAxis" resultType="com.dailylog.api.domains.recommendation.domain.model.BanditStat">
+        SELECT stat_id, selected_axis, activity_id, success_count, failure_count
+        FROM bandit_stats
+        WHERE selected_axis = #{selectedAxis}
+    </select>
+
+    <select id="findBySelectedAxisAndActivityId" resultType="com.dailylog.api.domains.recommendation.domain.model.BanditStat">
+        SELECT stat_id, selected_axis, activity_id, success_count, failure_count
+        FROM bandit_stats
+        WHERE selected_axis = #{selectedAxis} AND activity_id = #{activityId}
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.BanditStat"
+            useGeneratedKeys="true" keyProperty="statId" keyColumn="stat_id">
+        INSERT INTO bandit_stats (selected_axis, activity_id, success_count, failure_count)
+        VALUES (#{selectedAxis}, #{activityId}, #{successCount}, #{failureCount})
+    </insert>
+
+    <update id="update" parameterType="com.dailylog.api.domains.recommendation.domain.model.BanditStat">
+        UPDATE bandit_stats
+        SET success_count = #{successCount}, failure_count = #{failureCount}
+        WHERE stat_id = #{statId}
+    </update>
+
+</mapper>

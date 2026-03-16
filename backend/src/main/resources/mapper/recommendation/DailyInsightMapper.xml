@@ -24,6 +24,19 @@
         LIMIT 1
     </select>
 
+    <select id="findByUserIdWithDateRange" resultType="com.dailylog.api.domains.recommendation.domain.model.DailyInsight">
+        SELECT di.insight_id, di.session_id, di.user_id,
+               di.ekman_emotions::text AS ekman_emotions_json,
+               di.wellness_scores::text AS wellness_scores_json,
+               di.selected_axis,
+               cs.session_date
+        FROM daily_insights di
+        JOIN conversation_sessions cs ON di.session_id = cs.session_id
+        WHERE di.user_id = #{userId}
+          AND cs.session_date BETWEEN #{from} AND #{to}
+        ORDER BY cs.session_date
+    </select>
+
     <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.DailyInsight"
             useGeneratedKeys="true" keyProperty="insightId" keyColumn="insight_id">
         INSERT INTO daily_insights (session_id, user_id, ekman_emotions, wellness_scores, selected_axis)

@@ -2,5 +2,29 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.RecommendationMapper">
-    <!-- TODO: Define SQL statements -->
+
+    <select id="findByUserIdAndSessionId" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT rec_id, user_id, session_id, activity_id, feedback_score, is_success
+        FROM recommendations
+        WHERE user_id = #{userId} AND session_id = #{sessionId}
+    </select>
+
+    <select id="findById" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT rec_id, user_id, session_id, activity_id, feedback_score, is_success
+        FROM recommendations
+        WHERE rec_id = #{recId}
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.Recommendation"
+            useGeneratedKeys="true" keyProperty="recId" keyColumn="rec_id">
+        INSERT INTO recommendations (user_id, session_id, activity_id, feedback_score, is_success)
+        VALUES (#{userId}, #{sessionId}, #{activityId}, #{feedbackScore}, #{isSuccess})
+    </insert>
+
+    <update id="update" parameterType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        UPDATE recommendations
+        SET feedback_score = #{feedbackScore}, is_success = #{isSuccess}
+        WHERE rec_id = #{recId}
+    </update>
+
 </mapper>

@@ -7,12 +7,12 @@ public class FeedbackRequest {
 
     @Getter @Setter
     public static class Rate {
-        private Long recId;
-        private Integer score;
+        private Integer recId;
+        private Integer score; // 1~5
     }
 
     @Getter @Setter
     public static class Complete {
-        private Long recId;
+        private Integer recId;
     }
 }
