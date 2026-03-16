@@ -5,8 +5,11 @@ services:
       POSTGRES_DB: dailylog
       POSTGRES_USER: dailylog
       POSTGRES_PASSWORD: dailylog
+    ports:
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./backend/docs/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U dailylog"]
       interval: 5s

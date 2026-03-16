@@ -10,7 +10,7 @@ import java.util.UUID;
 @Getter
 @Setter
 public class ConversationSession {
-    private UUID sessionId;
+    private Integer sessionId;
     private UUID userId;
     private LocalDate sessionDate;
     private String slotStatusJson;

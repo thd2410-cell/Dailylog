@@ -34,13 +34,13 @@ public class AuthController {
                 .nickname(request.getNickname())
                 .build();
         AuthResponse.Register result = registerUserUseCase.register(command);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(result));
     }
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse.Login>> login(
             @RequestBody AuthRequest.Login request) {
         AuthResponse.Login result = loginUseCase.login(request.getEmail(), request.getPassword());
-        return ResponseEntity.ok(ApiResponse.success(result));
+        return ResponseEntity.ok(ApiResponse.ok(result));
     }
 }

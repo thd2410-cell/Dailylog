@@ -8,7 +8,7 @@ import java.util.UUID;
 @Getter
 @Setter
 public class UserInterest {
-    private Long userInterestId;
+    private Integer userInterestId;
     private UUID userId;
-    private Long codeId;
+    private String codeId;
 }

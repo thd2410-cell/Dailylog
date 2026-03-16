@@ -19,6 +19,7 @@ server:
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
   type-aliases-package: com.dailylog.api
+  type-handlers-package: com.dailylog.api.global.config
   configuration:
     map-underscore-to-camel-case: true
 

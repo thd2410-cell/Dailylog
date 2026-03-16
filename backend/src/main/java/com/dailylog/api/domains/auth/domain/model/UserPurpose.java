@@ -8,7 +8,7 @@ import java.util.UUID;
 @Getter
 @Setter
 public class UserPurpose {
-    private Long userPurposeId;
+    private Integer userPurposeId;
     private UUID userId;
-    private Long codeId;
+    private String codeId;
 }

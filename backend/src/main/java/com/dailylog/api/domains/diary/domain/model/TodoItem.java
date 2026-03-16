@@ -3,16 +3,16 @@ package com.dailylog.api.domains.diary.domain.model;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Getter
 @Setter
 public class TodoItem {
-    private Long todoId;
+    private Integer todoId;
     private UUID userId;
-    private UUID sessionId;
+    private Integer sessionId;
     private String content;
-    private LocalDate dueDate;
+    private LocalDateTime dueDate;
     private String googleEventId;
 }

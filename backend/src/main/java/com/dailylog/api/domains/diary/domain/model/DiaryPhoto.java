@@ -8,8 +8,8 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 public class DiaryPhoto {
-    private Long photoId;
-    private Long diaryId;
+    private Integer photoId;
+    private Integer diaryId;
     private String imageUrl;
     private Integer displayOrder;
     private LocalDateTime uploadedAt;

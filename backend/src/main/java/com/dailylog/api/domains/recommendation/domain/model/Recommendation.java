@@ -8,10 +8,10 @@ import java.util.UUID;
 @Getter
 @Setter
 public class Recommendation {
-    private Long recId;
+    private Integer recId;
     private UUID userId;
-    private UUID sessionId;
-    private Long activityId;
+    private Integer sessionId;
+    private Integer activityId;
     private Integer feedbackScore;
     private Boolean isSuccess;
 }

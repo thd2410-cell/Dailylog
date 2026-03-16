@@ -6,7 +6,7 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ActivityCatalog {
-    private Long activityId;
+    private Integer activityId;
     private String targetAxis;
     private String title;
     private String description;

@@ -8,8 +8,8 @@ import java.util.UUID;
 @Getter
 @Setter
 public class DailyInsight {
-    private Long insightId;
-    private UUID sessionId;
+    private Integer insightId;
+    private Integer sessionId;
     private UUID userId;
     private String ekmanEmotionsJson;
     private String wellnessScoresJson;

@@ -11,7 +11,7 @@ import com.dailylog.api.domains.auth.domain.model.UserRole;
 import com.dailylog.api.global.common.exception.BusinessException;
 import com.dailylog.api.global.common.exception.ErrorCode;
 import com.dailylog.api.global.security.JwtTokenProvider;
-import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -23,13 +23,22 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class AuthService implements LoginUseCase, RegisterUserUseCase, LoadUserQuery {
 
     private final LoadUserPort loadUserPort;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
+
+    public AuthService(LoadUserPort loadUserPort,
+                       PasswordEncoder passwordEncoder,
+                       @Lazy AuthenticationManager authenticationManager,
+                       JwtTokenProvider jwtTokenProvider) {
+        this.loadUserPort = loadUserPort;
+        this.passwordEncoder = passwordEncoder;
+        this.authenticationManager = authenticationManager;
+        this.jwtTokenProvider = jwtTokenProvider;
+    }
 
     @Override
     @Transactional
