@@ -23,15 +23,26 @@ _client: anthropic.Anthropic | None = None
 
 def init_claude_client() -> anthropic.Anthropic:
     global _client
-    api_key = os.getenv("ANTHROPIC_API_KEY", "")
-    if not api_key:
-        raise RuntimeError("ANTHROPIC_API_KEY 환경변수가 설정되지 않았습니다.")
-    _client = anthropic.Anthropic(
-        api_key=api_key,
-        max_retries=1,         # SDK 내장 재시도 (네트워크 오류만, 429/5xx 제외)
-        timeout=60.0,          # 전체 타임아웃 (라우터별로 더 짧게 설정)
-    )
-    log.info("claude client initialized (max_retries=1, timeout=60s)")
+    # GMS proxy 우선, 없으면 직접 Anthropic API
+    gms_key  = os.getenv("GMS_KEY", "")
+    anth_key = os.getenv("ANTHROPIC_API_KEY", "")
+    if gms_key:
+        _client = anthropic.Anthropic(
+            api_key=gms_key,
+            base_url="https://gms.ssafy.io/gmsapi/api.anthropic.com",
+            max_retries=1,
+            timeout=60.0,
+        )
+        log.info("claude client initialized via GMS proxy (max_retries=1, timeout=60s)")
+    elif anth_key:
+        _client = anthropic.Anthropic(
+            api_key=anth_key,
+            max_retries=1,
+            timeout=60.0,
+        )
+        log.info("claude client initialized via Anthropic direct (max_retries=1, timeout=60s)")
+    else:
+        raise RuntimeError("GMS_KEY 또는 ANTHROPIC_API_KEY 환경변수가 설정되지 않았습니다.")
     return _client
 
 

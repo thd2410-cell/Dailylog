@@ -1,8 +1,9 @@
 """
 POST /ai/embed/entry — 임베딩 생성 → 앱 로컬 RAG 동기화용
 
-Fix 3: Anthropic voyage-3 임베딩 우선 사용. API 없으면 해시 폴백으로 graceful 강등.
-       해시 폴백은 개발/테스트 환경 전용임을 명시.
+[DEAD CODE] main.py에서 라우터 등록 제거됨.
+현재 메모리는 LocalRagStore(wellness 6축 벡터)가 담당.
+semantic embed 재도입 시: main.py에 include_router 재추가 + AiServerClient.embedEntry() 복구.
 """
 import os, logging, re, hashlib, math
 from fastapi import APIRouter

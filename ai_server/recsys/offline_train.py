@@ -34,14 +34,24 @@ INPUT_CSV     = Path(os.getenv("RECSYS_INTERACTIONS_CSV", Path(__file__).parent 
 TRAIN_CRON_H  = float(os.getenv("TRAIN_CRON_HOURS", "24"))   # Fix 6: 기본 24시간
 
 EVENT_WEIGHT = {
-    "impression": 0.1,
-    "click":      1.0,
-    "save":       1.5,
-    "complete":   3.0,
-    "rating_5":   3.0,
-    "rating_4":   2.0,
-    "rating_3":   1.0,
-    "skip":      -0.5,
+    "impression":      0.1,
+    "click":           1.0,
+    "save":            1.5,
+    "complete":        3.0,
+    "completion":      3.0,   # bigdata.py 정규화 후 alias
+    "interaction":     1.0,   # rec_interaction 정규화 후 alias
+    "rating_5":        3.0,
+    "rating_4":        2.0,
+    "rating_3":        1.0,
+    "skip":           -0.5,
+}
+
+# Android 앱 이벤트 타입 정규화 (rec_ 접두사 제거)
+_ETYPE_NORM: dict[str, str] = {
+    "rec_impression":  "impression",
+    "rec_interaction": "interaction",
+    "rec_rating":      "rating",
+    "rec_completion":  "completion",
 }
 
 
@@ -96,7 +106,7 @@ def _load_from_redis() -> tuple[dict, dict]:
     for _mid, fields in entries:
         u  = fields.get("user_key",  "")
         i  = fields.get("item_id",   "")
-        et = fields.get("event_type","impression")
+        et = _ETYPE_NORM.get(fields.get("event_type", "impression"), fields.get("event_type", "impression"))
         if not u or not i:
             continue
         try:

@@ -32,12 +32,45 @@ MODEL_DIR   = DATA_DIR / "models"
 for p in (EVENT_DIR, FEATURE_DIR, MODEL_DIR):
     p.mkdir(parents=True, exist_ok=True)
 
-REDIS_STREAM_KEY = "dailylog:events"
-REDIS_MAXLEN     = 500_000   # 약 500K 이벤트 capped stream
+REDIS_STREAM_KEY    = "dailylog:events"
+REDIS_MAXLEN        = 500_000           # 약 500K 이벤트 capped stream
+REDIS_ACK_SET_KEY   = "dailylog:ack_keys"
+REDIS_ACK_TTL_S     = 7 * 24 * 3600    # 7일 — 앱 재전송 안전 윈도우
+
+# ndjson 폴백 환경 전용 — Redis 없이도 재시작 간 중복 방지
+NDJSON_ACK_FILE     = EVENT_DIR / "_ack_keys.json"
+NDJSON_ACK_MAX      = 50_000           # 최대 보관 키 수 (FIFO 롤링)
+
+# Android 앱은 rec_ 접두사 포함 이름으로 전송 — 집계 시 정규화
+ETYPE_NORM: dict[str, str] = {
+    "rec_impression":  "impression",
+    "rec_interaction": "interaction",
+    "rec_rating":      "rating",
+    "rec_completion":  "completion",
+}
 
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _load_ndjson_acks() -> list[str]:
+    """ndjson 폴백 ack 키 목록 로드 (재시작 간 중복 방지)."""
+    if not NDJSON_ACK_FILE.exists():
+        return []
+    try:
+        return json.loads(NDJSON_ACK_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def _save_ndjson_acks(acks: list[str]) -> None:
+    """ndjson ack 키 저장. NDJSON_ACK_MAX 초과 시 오래된 것부터 제거 (FIFO)."""
+    try:
+        trimmed = acks[-NDJSON_ACK_MAX:] if len(acks) > NDJSON_ACK_MAX else acks
+        NDJSON_ACK_FILE.write_text(json.dumps(trimmed, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
 
 
 def _parse_iso(ts: str | None) -> datetime:
@@ -56,42 +89,89 @@ def _parse_iso(ts: str | None) -> datetime:
 # ── Fix 1: 이벤트 저장 ─────────────────────────────────────────────────────────
 
 def append_events(events: list[dict[str, Any]]) -> dict[str, Any]:
-    written = 0
-    daily   = Counter()
+    """
+    이벤트 저장. 응답: {inserted, skipped, failed, acked_keys}
+    - inserted:   실제 새로 저장된 이벤트 수
+    - skipped:    idempotency_key로 중복 판별되어 건너뛴 수
+    - failed:     저장 실패 수
+    - acked_keys: 처리 완료(insert or skip) idempotency_key 목록
+    """
+    inserted: int = 0
+    skipped:  int = 0
+    failed:   int = 0
+    acked_keys: list[str] = []
+    # ndjson 폴백 시 재시작 간 persistent dedupe + 배치 내 중복 방지
+    _ndjson_acks_list: list[str] = []   # 파일 로드 (Redis 없을 때만 사용)
+    _ndjson_acks_set:  set[str]  = set()
 
     for e in events:
-        event_type = str(e.get("event_type", "unknown"))
+        ikey       = (e.get("idempotency_key") or e.get("idempotencyKey") or "").strip()
+        event_type = ETYPE_NORM.get(str(e.get("event_type", "unknown")),
+                                    str(e.get("event_type", "unknown")))
         item_id    = e.get("item_id")
         ts         = _parse_iso(e.get("timestamp"))
         day        = ts.date().isoformat()
 
         row = {
-            "timestamp":     ts.isoformat(),
-            "event_type":    event_type,
-            "item_id":       item_id or "",
-            "user_key":      e.get("user_key") or "",
-            "payload":       json.dumps(e.get("payload") or {}, ensure_ascii=False),
-            "model_version": e.get("model_version") or "",
+            "idempotency_key": ikey,
+            "timestamp":       ts.isoformat(),
+            "event_type":      event_type,
+            "item_id":         item_id or "",
+            "user_key":        e.get("user_key") or "",
+            "payload":         json.dumps(e.get("payload") or {}, ensure_ascii=False),
+            "model_version":   e.get("model_version") or "",
         }
 
-        # Fix 1: Redis Stream에 우선 저장
+        # ── Redis 경로 ────────────────────────────────────────────────────────
         if _redis_client:
             try:
+                # 중복 검사
+                if ikey and _redis_client.sismember(REDIS_ACK_SET_KEY, ikey):
+                    skipped += 1
+                    acked_keys.append(ikey)
+                    continue
+
                 _redis_client.xadd(REDIS_STREAM_KEY, row, maxlen=REDIS_MAXLEN, approximate=True)
-                written += 1
-                daily[day] += 1
+
+                if ikey:
+                    _redis_client.sadd(REDIS_ACK_SET_KEY, ikey)
+                    _redis_client.expire(REDIS_ACK_SET_KEY, REDIS_ACK_TTL_S)
+                    acked_keys.append(ikey)
+
+                inserted += 1
                 continue
             except Exception:
-                pass  # Redis 실패 시 파일 폴백
+                failed += 1
+                continue  # Redis 실패 — 재시도를 위해 ack 안 함
 
-        # Fix 1: 개발 환경 폴백 — 로컬 ndjson
-        path = EVENT_DIR / f"{day}.ndjson"
-        with path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-        written += 1
-        daily[day] += 1
+        # ── 로컬 ndjson 폴백 ─────────────────────────────────────────────────
+        # 첫 번째 ndjson 이벤트 처리 시 persistent ack 목록 로드 (lazy, 1회만)
+        if not _ndjson_acks_set:
+            _ndjson_acks_list = _load_ndjson_acks()
+            _ndjson_acks_set.update(_ndjson_acks_list)
 
-    return {"written": written, "days": dict(daily), "backend": "redis" if _redis_client else "local_ndjson"}
+        if ikey and ikey in _ndjson_acks_set:
+            skipped += 1
+            acked_keys.append(ikey)
+            continue
+
+        try:
+            path = EVENT_DIR / f"{day}.ndjson"
+            with path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            if ikey:
+                _ndjson_acks_list.append(ikey)
+                _ndjson_acks_set.add(ikey)
+                acked_keys.append(ikey)
+            inserted += 1
+        except Exception:
+            failed += 1
+
+    # ndjson 경로를 사용한 경우 ack 파일 갱신
+    if _ndjson_acks_list and not _redis_client:
+        _save_ndjson_acks(_ndjson_acks_list)
+
+    return {"inserted": inserted, "skipped": skipped, "failed": failed, "acked_keys": acked_keys}
 
 
 # ── Fix 1: 이벤트 읽기 ──────────────────────────────────────────────────────────
@@ -157,7 +237,7 @@ def build_feature_snapshot(days: int = 30) -> dict[str, Any]:
     global_counts = Counter()
 
     for e in _iter_recent_events(days=days):
-        et      = str(e.get("event_type", "unknown"))
+        et      = ETYPE_NORM.get(str(e.get("event_type", "unknown")), str(e.get("event_type", "unknown")))
         iid     = e.get("item_id")
         payload = e.get("payload") or {}
         global_counts[et] += 1

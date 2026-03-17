@@ -1,9 +1,9 @@
-"""추천 파이프라인 v3
+"""추천 파이프라인 v4
 A/B 분기(정책 결정) → Recall(후보 생성) → Rank(점수 계산) → Thompson Sampling(탐색)
 
-Fix 2: rank()가 train_rank_weights() 결과(ranker_weights.json)를 실제로 로드해서 사용.
-       cold-start면 기본값, 데이터 쌓이면 자동으로 학습 가중치로 전환됨.
-v3: A/B를 0번으로 이동해 recall 전략 자체를 분기, ε-greedy → Thompson Sampling 교체.
+v4: 6축 wellness(stability/achievement/energy/connection/joy/ease) 구조로 전면 재작성.
+    pipeline이 기대하는 Item 타입 = Activity (catalog.py의 Item 별칭).
+    CATALOG_MAP_STR(문자열 키) 사용으로 item_id 타입 불일치 해소.
 """
 from __future__ import annotations
 
@@ -12,10 +12,13 @@ import random
 from typing import Dict, List, Any, Optional
 from collections import defaultdict
 
-from .catalog import CATALOG, CATALOG_MAP, Item
+from .catalog import CATALOG, CATALOG_MAP_STR, Item
 from .artifacts import load_user_topk
 from .ab import assign_variant, Variant
-from .bigdata import load_rank_weights  # Fix 2
+from .bigdata import load_rank_weights
+
+# ── 6축 웰니스 ─────────────────────────────────────────────────────────────────
+WELLNESS_AXES = ["stability", "achievement", "energy", "connection", "joy", "ease"]
 
 # ── 기본 가중치 (cold-start 또는 ranker_weights.json 없을 때) ─────────────────
 DEFAULT_WEIGHTS = {"personal": 0.35, "segment": 0.25, "context": 0.25, "diversity": 0.15}
@@ -24,11 +27,11 @@ DEFAULT_WEIGHTS = {"personal": 0.35, "segment": 0.25, "context": 0.25, "diversit
 # Helpers
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _primary_secondary(mood_vector: dict) -> tuple[str, str]:
-    scores    = {k: float(mood_vector.get(k, 0.0)) for k in ["stability", "vitality", "satisfaction"]}
-    primary   = min(scores, key=scores.get)
-    secondary = sorted(scores, key=scores.get)[1]
-    return primary, secondary
+def _primary_secondary(wellness_scores: dict) -> tuple[str, str]:
+    """6축 wellness_scores에서 가장 낮은 두 축을 반환 (primary=최저, secondary=2번째)"""
+    scores = {k: float(wellness_scores.get(k, 0.5)) for k in WELLNESS_AXES}
+    sorted_axes = sorted(scores, key=scores.get)
+    return sorted_axes[0], sorted_axes[1]
 
 
 def _ok(item: Item, constraints: dict) -> bool:
@@ -59,7 +62,7 @@ def _dedupe_keep_order(items: List[dict]) -> List[dict]:
 # ──────────────────────────────────────────────────────────────────────────────
 
 def recall(
-    mood_vector: dict,
+    wellness_scores: dict,
     constraints: dict,
     recent_recs: List[dict],
     segment_stats: dict,
@@ -73,7 +76,7 @@ def recall(
     Variant B: segment → content → personal(offline) 순서 (인기도 우선)
     """
     recent_set = {r.get("item_id") for r in (recent_recs or []) if r.get("item_id")}
-    primary, secondary = _primary_secondary(mood_vector)
+    primary, secondary = _primary_secondary(wellness_scores)
 
     personal: List[dict] = []
     content:  List[dict] = []
@@ -85,10 +88,10 @@ def recall(
         for iid in user_topk.get(user_key, [])[:target_n]:
             if iid in recent_set:
                 continue
-            item = CATALOG_MAP.get(iid)
+            item = CATALOG_MAP_STR.get(str(iid))
             if not item or not item.is_active or not _ok(item, constraints):
                 continue
-            personal.append({"item_id": iid, "source": "offline_recall"})
+            personal.append({"item_id": str(iid), "source": "offline_recall"})
 
     # Content-based 후보
     for item in CATALOG:
@@ -108,48 +111,48 @@ def recall(
     for iid, _stats in seg_sorted[:max(0, target_n // 2)]:
         if iid in recent_set:
             continue
-        item = CATALOG_MAP.get(iid)
+        item = CATALOG_MAP_STR.get(str(iid))
         if not item or not item.is_active or not _ok(item, constraints):
             continue
-        segment.append({"item_id": iid, "source": "segment_popular"})
+        segment.append({"item_id": str(iid), "source": "segment_popular"})
 
-    # Variant에 따라 후보 순서 결정
     if variant == "B":
-        out = segment + content + personal   # 인기도 우선
+        out = segment + content + personal
     else:
-        out = personal + content + segment   # 개인화 우선
+        out = personal + content + segment
 
     return _dedupe_keep_order(out)[:target_n]
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 2) ONLINE RANK — Fix 2: 학습된 가중치 실제 적용
+# 2) ONLINE RANK
 # ──────────────────────────────────────────────────────────────────────────────
 
 def rank(
     candidates: List[dict],
-    mood_vector: dict,
+    wellness_scores: dict,
     constraints: dict,
     segment_stats: dict,
     variant: Variant = "A",
     top_n: int = 10,
+    selected_axis: Optional[str] = None,
 ) -> List[dict]:
-    primary, secondary = _primary_secondary(mood_vector)
+    primary, secondary = _primary_secondary(wellness_scores)
+    # 사용자가 명시적으로 선택한 축이 있으면 primary로 덮어씀
+    if selected_axis and selected_axis in WELLNESS_AXES:
+        primary = selected_axis
 
-    # Fix 2: 학습된 가중치 로드. 없으면 기본값 사용.
     loaded_weights, model_ver = load_rank_weights(DEFAULT_WEIGHTS)
 
-    # A/B: variant B는 segment 가중치를 높이는 정책
     if variant == "B":
-        # B 정책: segment 비중 올리고 personal 낮추기
-        total = sum(loaded_weights.values()) or 1.0
+        s = sum(loaded_weights.values()) or 1.0
         w = {
             "personal":  max(0.15, loaded_weights["personal"]  * 0.7),
             "segment":   min(0.50, loaded_weights["segment"]   * 1.4),
             "context":   loaded_weights["context"],
             "diversity": loaded_weights["diversity"],
         }
-        s = sum(w.values())
-        w = {k: round(v / s, 4) for k, v in w.items()}
+        total = sum(w.values())
+        w = {k: round(v / total, 4) for k, v in w.items()}
     else:
         w = loaded_weights
 
@@ -173,11 +176,11 @@ def rank(
 
     for c in candidates:
         iid  = c["item_id"]
-        item = CATALOG_MAP.get(iid)
+        item = CATALOG_MAP_STR.get(str(iid))
         if not item:
             continue
 
-        seg       = (segment_stats or {}).get(iid, {})
+        seg       = (segment_stats or {}).get(str(iid), {})
         seg_score = 0.5 * min(float(seg.get("avg_rating", 0.0)) / 5.0, 1.0) \
                   + 0.5 * float(seg.get("completion_rate", 0.0))
 
@@ -191,10 +194,10 @@ def rank(
                + w["diversity"] * div_pen)
 
         ranked.append({
-            "item_id":      iid,
-            "score":        round(score, 6),
-            "source":       c.get("source", ""),
-            "model_version": model_ver,  # Fix 2: 어떤 가중치가 쓰였는지 추적
+            "item_id":       str(iid),
+            "score":         round(score, 6),
+            "source":        c.get("source", ""),
+            "model_version": model_ver,
             "features": {
                 "personal":  round(p, 4),
                 "segment":   round(seg_score, 4),
@@ -218,15 +221,6 @@ def apply_thompson_sampling(
     blend: float = 0.3,
     seed: Optional[int] = None,
 ) -> tuple[List[dict], dict]:
-    """
-    각 아이템의 완료율/평점 이력에서 Beta 사후분포를 추정하고
-    샘플링한 값을 랭커 점수와 blend하여 최종 순위를 결정한다.
-
-    alpha = 성공 횟수 + 1  (Laplace smoothing)
-    beta  = 실패 횟수 + 1
-    ts_score ~ Beta(alpha, beta)
-    final = (1 - blend) * ranker_score + blend * ts_score
-    """
     if seed is not None:
         random.seed(seed)
 
@@ -239,13 +233,12 @@ def apply_thompson_sampling(
 
     for item in ranked:
         iid = item["item_id"]
-        seg = (segment_stats or {}).get(iid, {})
+        seg = (segment_stats or {}).get(str(iid), {})
 
         n               = max(int(seg.get("n", 0)), 0)
         completion_rate = float(seg.get("completion_rate", 0.5))
         avg_rating      = float(seg.get("avg_rating", 2.5))
 
-        # 완료율과 평점을 합산해 성공/실패 추정
         reward_rate = 0.6 * completion_rate + 0.4 * (avg_rating / 5.0)
         successes   = reward_rate * n
         failures    = (1.0 - reward_rate) * n
@@ -276,7 +269,7 @@ def apply_thompson_sampling(
 
 def recommend(
     user_key: str,
-    mood_vector: dict,
+    wellness_scores: dict,
     constraints: dict,
     recent_recs: List[dict],
     segment_stats: dict,
@@ -284,23 +277,32 @@ def recommend(
     ratio_b: float = 0.5,
     target_candidates: int = 60,
     top_n: int = 10,
+    selected_axis: Optional[str] = None,
 ) -> dict:
-    # 0) A/B 분기 먼저 — recall 전략 자체를 결정
+    # 0) A/B 분기
     variant = ab_variant or assign_variant(user_key, ratio_b=ratio_b)
 
-    # 1) Recall — variant에 따라 후보 소스 순서 다름
+    # 1) Recall
     candidates = recall(
-        mood_vector=mood_vector, constraints=constraints or {},
-        recent_recs=recent_recs or [], segment_stats=segment_stats or {},
-        target_n=target_candidates, user_key=user_key,
-        use_offline_artifacts=True, variant=variant,
+        wellness_scores=wellness_scores,
+        constraints=constraints or {},
+        recent_recs=recent_recs or [],
+        segment_stats=segment_stats or {},
+        target_n=target_candidates,
+        user_key=user_key,
+        use_offline_artifacts=True,
+        variant=variant,
     )
 
     # 2) Rank
     ranked = rank(
-        candidates=candidates, mood_vector=mood_vector,
-        constraints=constraints or {}, segment_stats=segment_stats or {},
-        variant=variant, top_n=max(top_n, 20),
+        candidates=candidates,
+        wellness_scores=wellness_scores,
+        constraints=constraints or {},
+        segment_stats=segment_stats or {},
+        variant=variant,
+        top_n=max(top_n, 20),
+        selected_axis=selected_axis,
     )
 
     # 3) Thompson Sampling

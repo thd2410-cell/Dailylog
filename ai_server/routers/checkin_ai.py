@@ -4,24 +4,21 @@ POST /ai/checkin/next — 질문 생성
 Fix 5: JSON 추출을 정규식 기반으로 강건하게
 Fix 7: Claude tool_use(Structured Output)로 JSON 실패율 최소화
 """
-import anthropic, os, json, logging, re
+import json, logging, re
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from services.claude_client import get_claude_client
 
 router = APIRouter()
 log    = logging.getLogger(__name__)
-client = anthropic.Anthropic(
-    api_key=os.getenv("GMS_KEY"),
-    base_url="https://gms.ssafy.io/gmsapi/api.anthropic.com",
-)
 
 SLOTS_KO = {
     "event": "오늘의 사건", "emotion": "감정", "cause": "원인",
     "highlight": "하이라이트", "challenge": "어려움",
     "tomorrow": "내일 계획", "reflection": "돌아보기",
 }
-PRIORITY = ["event", "tomorrow", "cause", "highlight", "challenge", "reflection"]
+PRIORITY = ["event", "emotion", "cause", "highlight", "challenge", "tomorrow", "reflection"]
 
 # ── Structured Output 도구 정의 (Fix 7) ──────────────────────────────────────
 TOOLS = [
@@ -97,7 +94,7 @@ class NextReq(BaseModel):
     session_id: str
     date_local: str
     state: dict
-    rag_snippets: list[str] = []
+    conversation_history: list[dict] = []  # [{"role": "assistant"|"user", "content": "..."}]
 
 
 def _extract_tool_input(msg) -> dict | None:
@@ -143,16 +140,27 @@ def ai_checkin_next(req: NextReq):
     if not next_slot:
         return {"type": "finish", "reason": "all_filled", "model_version": "server-rule"}
 
+    # 최근 4턴 대화 이력 포함 (같은 질문 반복 방지)
+    history_text = ""
+    if req.conversation_history:
+        recent = req.conversation_history[-8:]  # 최대 4턴(질문+답변 각 1쌍)
+        lines = []
+        for m in recent:
+            role = "진행자" if m.get("role") == "assistant" else "사용자"
+            lines.append(f"[{role}] {m.get('content', '')}")
+        history_text = "\n\n[최근 대화]\n" + "\n".join(lines) if lines else ""
+
     user_msg = (
         f"날짜: {req.date_local}\n"
         f"채워진 슬롯: {json.dumps(filled, ensure_ascii=False)}\n"
         f"다음 슬롯: {next_slot} ({SLOTS_KO.get(next_slot,'')})\n"
-        f"턴: {turn_count}/{turn_limit}\n"
-        f"슬롯 '{next_slot}' 질문을 emit_question 도구로 생성하세요."
+        f"턴: {turn_count}/{turn_limit}"
+        f"{history_text}\n\n"
+        f"금지: 이미 대화에서 언급된 내용 재질문 금지. 슬롯 '{next_slot}' 질문 1개를 emit_question 도구로 생성하세요."
     )
 
     try:
-        msg = client.messages.create(
+        msg = get_claude_client().messages.create(
             model="claude-sonnet-4-5-20250929",
             max_tokens=400,
             system=SYSTEM,

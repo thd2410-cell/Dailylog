@@ -1,18 +1,14 @@
 """POST /ai/feedback/today  — 하위 호환 유지
 POST /ai/insight/text    — 새 스키마용 인사이트 텍스트 생성
 """
-import anthropic, os, logging
+import logging
 from fastapi import APIRouter
 from pydantic import BaseModel
 from typing import Optional
+from services.claude_client import get_claude_client
 
 router = APIRouter()
 log    = logging.getLogger(__name__)
-
-client = anthropic.Anthropic(
-    api_key=os.getenv("GMS_KEY"),
-    base_url="https://gms.ssafy.io/gmsapi/api.anthropic.com",
-)
 
 WELLNESS_AXES = [
     ("stability",   "안정감"),
@@ -50,7 +46,7 @@ def insight_text(req: InsightTextReq):
     )
 
     try:
-        msg = client.messages.create(
+        msg = get_claude_client().messages.create(
             model="claude-haiku-4-5-20251001",
             max_tokens=150,
             messages=[{"role": "user", "content": prompt}],
@@ -102,7 +98,7 @@ def feedback_today(req: FeedbackReq):
     # 인사이트 텍스트
     axis_ko = AXIS_KO.get(axis, axis)
     try:
-        msg = client.messages.create(
+        msg = get_claude_client().messages.create(
             model="claude-haiku-4-5-20251001",
             max_tokens=150,
             messages=[{"role": "user", "content":

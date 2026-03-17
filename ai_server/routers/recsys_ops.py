@@ -46,12 +46,13 @@ def _require_internal_token(x_internal_token: str | None):
 # ── 모델 ──────────────────────────────────────────────────────────────────────
 
 class EventIn(BaseModel):
-    timestamp:     str | None = None
-    event_type:    str
-    item_id:       str | None = None
-    user_key:      str | None = None
-    model_version: str | None = None
-    payload:       dict[str, Any] = Field(default_factory=dict)
+    idempotency_key: str | None = None   # 재전송 중복 방지 키
+    timestamp:       str | None = None
+    event_type:      str
+    item_id:         str | None = None
+    user_key:        str | None = None
+    model_version:   str | None = None
+    payload:         dict[str, Any] = Field(default_factory=dict)
 
 
 class IngestReq(BaseModel):

@@ -3,16 +3,13 @@ POST /ai/diary/generate — 일기 생성
 
 7 Ekman 감정 + 6축 웰니스 + tomorrow has_schedule 지원
 """
-import anthropic, os, json, logging, re
+import json, logging, re
 from fastapi import APIRouter
 from pydantic import BaseModel
+from services.claude_client import get_claude_client
 
 router = APIRouter()
 log    = logging.getLogger(__name__)
-client = anthropic.Anthropic(
-    api_key=os.getenv("GMS_KEY"),
-    base_url="https://gms.ssafy.io/gmsapi/api.anthropic.com",
-)
 
 SLOT_KO = {
     "event": "오늘의 사건", "emotion": "감정(선택+강도)",
@@ -51,12 +48,22 @@ TOOLS = [
                 "tomorrow_action": {
                     "type": "object",
                     "properties": {
-                        "text":         {"type": "string", "description": "내일 할 일 텍스트"},
-                        "time_budget":  {"type": "integer", "description": "분 단위"},
+                        "text":         {"type": "string",  "description": "내일 할 일 텍스트"},
+                        "time_budget":  {"type": "integer", "description": "예상 소요 시간(분). 명시된 경우 그 값, 없으면 활동 특성으로 추론. 기본 15."},
                         "has_schedule": {"type": "boolean", "description": "구체적 일정(날짜/시간/장소 언급)이 있으면 true"},
+                        "place": {
+                            "type": "string",
+                            "enum": ["indoor", "outdoor", "any"],
+                            "description": "활동 장소. 집/실내면 indoor, 공원/야외면 outdoor, 알 수 없으면 any",
+                        },
+                        "social": {
+                            "type": "string",
+                            "enum": ["solo", "group", "any"],
+                            "description": "활동 유형. 혼자면 solo, 친구/가족과 함께면 group, 알 수 없으면 any",
+                        },
                     },
-                    "required": ["text", "time_budget", "has_schedule"],
-                    "description": "내일 할 일과 소요 시간. 구체적 약속/일정이 언급되면 has_schedule=true",
+                    "required": ["text", "time_budget", "has_schedule", "place", "social"],
+                    "description": "내일 할 일. 소요 시간·장소·혼자/같이 여부를 텍스트에서 추론하세요.",
                 },
                 "tags": {
                     "type": "array",
@@ -108,7 +115,11 @@ SYSTEM = """당신은 감수성이 풍부한 일기 작가입니다.
 없는 내용은 절대 추측하지 마세요.
 dominant_emotion과 ekman_emotions는 슬롯 텍스트 전체에서 7 Ekman 감정 모델로 분석하세요.
 wellness_metrics(안정감/성취감/활력/유대감/즐거움/여유)는 슬롯 텍스트에서 추론하세요.
-tomorrow_action.has_schedule은 내일 슬롯에 구체적인 날짜/시간/장소/약속이 언급된 경우만 true로 설정하세요.
+tomorrow_action 필드 추론 기준:
+- has_schedule: 구체적인 날짜/시간/장소/약속이 언급된 경우만 true
+- time_budget: 텍스트에 명시된 시간(예: "30분", "한 시간")을 분으로 변환. 없으면 활동 성격으로 추론(짧은 활동=10~15, 운동=30, 약속=60)
+- place: 집/방/실내 언급 → indoor, 공원/야외/밖 언급 → outdoor, 모호하면 any
+- social: 혼자/나 혼자 언급 → solo, 친구/가족/사람과 언급 → group, 모호하면 any
 반드시 emit_diary 도구만 사용해 응답하세요."""
 
 
@@ -116,7 +127,6 @@ class DiaryReq(BaseModel):
     user_key: str
     session_id: str
     slots: dict
-    rag_snippets: list[str] = []
     style_prefs: dict = {"tone": "warm", "length": "medium"}
 
 
@@ -151,24 +161,17 @@ def _default_ekman() -> dict:
 @router.post("/generate")
 def ai_diary_generate(req: DiaryReq):
     slots_text = "\n".join(f"- {SLOT_KO.get(k,k)}: {_fmt(v)}" for k,v in req.slots.items() if v)
-    rag        = ("\n\n[과거 일기 참고]\n" + "\n".join(req.rag_snippets[:3])) if req.rag_snippets else ""
     tone_ko    = {"warm": "따뜻하고 공감적인", "neutral": "담담한", "literary": "문학적인"}.get(
                      req.style_prefs.get("tone", "warm"), "따뜻한")
 
-    tomorrow_val = req.slots.get("tomorrow", {})
-    time_budget  = 15
-    if isinstance(tomorrow_val, dict) and "time_budget" in tomorrow_val:
-        try: time_budget = int(tomorrow_val["time_budget"])
-        except Exception: pass
-
     user_msg = (
         f"다음 데이터로 {tone_ko} 일기를 emit_diary 도구로 작성해주세요:\n"
-        f"{slots_text}{rag}\n"
+        f"{slots_text}\n"
         f"없는 슬롯은 본문에서 언급하지 마세요."
     )
 
     try:
-        msg = client.messages.create(
+        msg = get_claude_client().messages.create(
             model="claude-sonnet-4-5-20250929",
             max_tokens=1500,
             system=SYSTEM,
@@ -192,11 +195,13 @@ def ai_diary_generate(req: DiaryReq):
         if not result:
             raise ValueError("emit_diary 도구 응답 없음")
 
-        # time_budget 강제 반영
+        # tomorrow_action 기본값 보정 (LLM 값 우선, 누락된 필드만 채움)
         if "tomorrow_action" in result:
-            result["tomorrow_action"]["time_budget"] = time_budget
-            if "has_schedule" not in result["tomorrow_action"]:
-                result["tomorrow_action"]["has_schedule"] = False
+            ta = result["tomorrow_action"]
+            ta.setdefault("time_budget", 15)
+            ta.setdefault("has_schedule", False)
+            ta.setdefault("place", "any")
+            ta.setdefault("social", "any")
 
         # wellness_metrics 범위 clamp [0, 1]
         wm = result.get("wellness_metrics", {})
@@ -236,7 +241,7 @@ def ai_diary_generate(req: DiaryReq):
             "title": "오늘 하루의 기록",
             "content": f"오늘은 {event_text}. 여러 감정이 교차한 하루였다.",
             "highlights": [], "challenges": [],
-            "tomorrow_action": {"text": "", "time_budget": time_budget, "has_schedule": False},
+            "tomorrow_action": {"text": "", "time_budget": 15, "has_schedule": False, "place": "any", "social": "any"},
             "tags": ["기록", "일상"],
             "dominant_emotion": "neutral",
             "ekman_emotions": _default_ekman(),
