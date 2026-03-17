@@ -11,6 +11,7 @@ import com.dailylog.api.domains.diary.application.port.out.DiaryPort;
 import com.dailylog.api.domains.diary.application.port.out.TodoItemPort;
 import com.dailylog.api.domains.diary.domain.model.Diary;
 import com.dailylog.api.domains.diary.domain.model.TodoItem;
+import com.dailylog.api.domains.recommendation.application.port.in.FeedbackUseCase;
 import com.dailylog.api.domains.recommendation.application.port.out.DailyInsightPort;
 import com.dailylog.api.domains.recommendation.domain.model.DailyInsight;
 import com.dailylog.api.global.common.exception.BusinessException;
@@ -31,7 +32,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -43,6 +49,7 @@ public class CheckinService implements CheckinUseCase {
     private final DiaryPort diaryPort;
     private final TodoItemPort todoItemPort;
     private final DailyInsightPort dailyInsightPort;
+    private final FeedbackUseCase feedbackUseCase;
     private final AiServerClient aiServerClient;
     private final RateLimitService rateLimitService;
     private final ApiMetrics apiMetrics;
@@ -54,13 +61,13 @@ public class CheckinService implements CheckinUseCase {
             "event", "emotion", "cause", "highlight", "challenge", "tomorrow", "reflection"
     );
     private static final Map<String, String> FALLBACK_QUESTIONS = Map.of(
-            "event", "오늘 하루 중 가장 기억에 남는 일은 무엇이었나요?",
-            "emotion", "그때 어떤 감정을 느꼈나요?",
-            "cause", "그런 감정을 느끼게 된 이유가 있을까요?",
-            "highlight", "오늘 하루 중 가장 좋았던 순간은 언제였나요?",
-            "challenge", "오늘 어려웠거나 힘들었던 부분이 있었나요?",
-            "tomorrow", "내일은 어떤 하루를 보내고 싶으세요?",
-            "reflection", "오늘 하루를 돌아보며 한마디 해주세요."
+            "event", "What stood out most in your day?",
+            "emotion", "What emotion did you feel most strongly?",
+            "cause", "What do you think caused that feeling?",
+            "highlight", "What was the best part of your day?",
+            "challenge", "What felt difficult or draining today?",
+            "tomorrow", "How would you like tomorrow to feel?",
+            "reflection", "If you reflect on today in one sentence, what would you say?"
     );
 
     @Override
@@ -141,7 +148,7 @@ public class CheckinService implements CheckinUseCase {
             question = aiResponse.getQuestion();
             slot = aiResponse.getSlot() != null ? aiResponse.getSlot() : nextSlot;
         } else {
-            question = FALLBACK_QUESTIONS.getOrDefault(nextSlot, "오늘 하루는 어땠나요?");
+            question = FALLBACK_QUESTIONS.getOrDefault(nextSlot, "How was your day?");
             slot = nextSlot;
         }
 
@@ -161,7 +168,6 @@ public class CheckinService implements CheckinUseCase {
             throw new BusinessException(ErrorCode.CHECKIN_ALREADY_COMPLETED);
         }
 
-        // assistant 질문 메시지 저장 (slot 이름을 question으로)
         String slot = request.getSlot();
         String fallbackQuestion = FALLBACK_QUESTIONS.getOrDefault(slot, slot);
 
@@ -171,14 +177,12 @@ public class CheckinService implements CheckinUseCase {
         assistantMsg.setContent(fallbackQuestion);
         messagePort.save(assistantMsg);
 
-        // user 답변 메시지 저장
         ConversationMessage userMsg = new ConversationMessage();
         userMsg.setSessionId(request.getSessionId());
         userMsg.setRole("user");
         userMsg.setContent(request.getContent());
         messagePort.save(userMsg);
 
-        // 슬롯 상태 업데이트
         Map<String, String> slotStatus = parseSlotStatus(session.getSlotStatusJson());
         slotStatus.put(slot, "filled");
         session.setSlotStatusJson(toJson(slotStatus));
@@ -218,11 +222,9 @@ public class CheckinService implements CheckinUseCase {
             throw new BusinessException(ErrorCode.RATE_LIMIT_EXCEEDED);
         }
 
-        // 세션 완료 처리
         session.setIsCompleted(true);
         sessionPort.update(session);
 
-        // AI 일기 생성 호출
         Map<String, Object> slotsData = new HashMap<>(slotStatus);
         AiResponse.DiaryGenerate aiResult = aiServerClient.diaryGenerate(
                 AiRequest.DiaryGenerate.builder().slots(slotsData).build()
@@ -232,7 +234,6 @@ public class CheckinService implements CheckinUseCase {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR);
         }
 
-        // Diary 저장
         Diary diary = Diary.builder()
                 .sessionId(session.getSessionId())
                 .userId(userId)
@@ -244,7 +245,6 @@ public class CheckinService implements CheckinUseCase {
                 .build();
         diaryPort.save(diary);
 
-        // DailyInsight 저장
         String selectedAxis = aiResult.getSelectedAxis();
         if (selectedAxis == null && aiResult.getWellnessScores() != null) {
             selectedAxis = aiResult.getWellnessScores().entrySet().stream()
@@ -258,10 +258,12 @@ public class CheckinService implements CheckinUseCase {
         insight.setUserId(userId);
         insight.setEkmanEmotionsJson(toJson(aiResult.getEkmanEmotions()));
         insight.setWellnessScoresJson(toJson(aiResult.getWellnessScores()));
+        insight.setSixStateScoresJson(toJson(aiResult.getWellnessScores()));
         insight.setSelectedAxis(selectedAxis != null ? selectedAxis : "AXIS_EMOTIONAL");
         dailyInsightPort.save(insight);
 
-        // TodoItem 생성 (tomorrowAction에 schedule이 있는 경우)
+        feedbackUseCase.generateRecommendation(userId, session.getSessionId());
+
         if (aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().isHasSchedule()) {
             TodoItem todo = new TodoItem();
             todo.setUserId(userId);
@@ -271,7 +273,6 @@ public class CheckinService implements CheckinUseCase {
             todoItemPort.save(todo);
         }
 
-        // 비동기 임베딩
         triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
 
         return CheckinResponse.Finish.builder()
@@ -305,7 +306,7 @@ public class CheckinService implements CheckinUseCase {
                     .text(text)
                     .build());
         } catch (Exception e) {
-            log.warn("임베딩 호출 실패 (fire-and-forget): {}", e.getMessage());
+            log.warn("Embedding call failed: {}", e.getMessage());
         }
     }
 
@@ -330,7 +331,9 @@ public class CheckinService implements CheckinUseCase {
     }
 
     private String toJson(Object obj) {
-        if (obj == null) return null;
+        if (obj == null) {
+            return null;
+        }
         try {
             return objectMapper.writeValueAsString(obj);
         } catch (JsonProcessingException e) {

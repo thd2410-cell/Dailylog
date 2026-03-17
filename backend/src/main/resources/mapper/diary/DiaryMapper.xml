@@ -30,6 +30,10 @@
         ORDER BY cs.session_date
     </select>
 
+    <select id="countByUserId" resultType="int">
+        SELECT COUNT(*) FROM diary WHERE user_id = #{userId}
+    </select>
+
     <insert id="save" parameterType="com.dailylog.api.domains.diary.domain.model.Diary"
             useGeneratedKeys="true" keyProperty="diaryId" keyColumn="diary_id">
         INSERT INTO diary (session_id, user_id, title, body, tags, highlights, challenges)

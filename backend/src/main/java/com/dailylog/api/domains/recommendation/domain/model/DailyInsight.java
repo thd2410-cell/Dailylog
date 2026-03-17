@@ -14,6 +14,7 @@ public class DailyInsight {
     private UUID userId;
     private String ekmanEmotionsJson;
     private String wellnessScoresJson;
+    private String sixStateScoresJson;
     private String selectedAxis;
-    private LocalDate sessionDate; // JOIN 결과용
+    private LocalDate sessionDate;
 }
