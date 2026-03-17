@@ -656,9 +656,20 @@ private fun SceneButton(
     )
 }
 
-private fun resolveDrawableId(context: android.content.Context, name: String, fallback: Int): Int {
-    val resolved = context.resources.getIdentifier(name, "drawable", context.packageName)
-    return if (resolved != 0) resolved else fallback
+private fun resolveDrawableId(_context: android.content.Context, name: String, fallback: Int): Int {
+    return when (name) {
+        "calendar_back_button" -> R.drawable.back_icon1
+        "calendar_background" -> R.drawable.calendar_background
+        "calendar_grid_six_rows" -> R.drawable.calendar_grid_six_rows
+        "calendar_grid_five_rows" -> R.drawable.calendar_grid_five_rows
+        "calendar_nav_arrow" -> R.drawable.arrow_down_button
+        "paw_stamp" -> R.drawable.active_footprint
+        "diary_compose_button" -> R.drawable.diary_write_menu_icon
+        "calendar_add_button" -> R.drawable.profile_menu_icon
+        "calendar_schedule_card" -> R.drawable.wood_table_background
+        "calendar_speech_bubble" -> R.drawable.lightbrownbox
+        else -> fallback
+    }
 }
 
 @Preview(name = "Custom Calendar (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")

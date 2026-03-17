@@ -3,6 +3,7 @@ package com.dailylog.data.repository
 import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.dto.LoginReq
 import com.dailylog.data.remote.dto.LoginRes
+import com.dailylog.data.remote.dto.OnboardingReq
 import com.dailylog.data.remote.dto.RegisterReq
 import com.dailylog.data.remote.dto.RegisterRes
 
@@ -30,6 +31,11 @@ class AuthRepository(
             onboardingDone = false,
         )
         return res
+    }
+
+    suspend fun submitOnboarding(purposes: List<String>, interests: List<String>) {
+        api.onboarding(OnboardingReq(purposes, interests))
+        sessionRepository.setOnboardingDone(true)
     }
 
     private fun persistAuthSession(

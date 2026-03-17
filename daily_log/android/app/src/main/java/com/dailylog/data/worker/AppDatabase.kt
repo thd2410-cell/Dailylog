@@ -12,7 +12,7 @@ import com.dailylog.data.local.RagEntryEntity
 @Database(
     entities = [OfflineEventEntity::class, RagEntryEntity::class],
     version = 1,
-    exportSchema = true,
+    exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun offlineEventDao(): OfflineEventDao

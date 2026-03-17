@@ -579,12 +579,19 @@ private fun MinFilterRequiredDialog(
 }
 
 private fun resolveProfileDrawableId(
-    context: android.content.Context,
+    _context: android.content.Context,
     name: String,
     fallback: Int,
 ): Int {
-    val resolved = context.resources.getIdentifier(name, "drawable", context.packageName)
-    return if (resolved != 0) resolved else fallback
+    return when (name) {
+        "emotion_happy" -> R.drawable.emotion1
+        "emotion_surprised" -> R.drawable.emotion1
+        "emotion_angry" -> R.drawable.emotion1
+        "emotion_sad" -> R.drawable.emotion1
+        "emotion_disgust" -> R.drawable.emotion1
+        "emotion_fearful" -> R.drawable.emotion1
+        else -> fallback
+    }
 }
 
 private fun profileEmotionDrawableFor(

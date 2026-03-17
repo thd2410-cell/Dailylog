@@ -42,7 +42,6 @@ private const val figmaHomeCanvasHeight = 844f
 @Composable
 fun MainRoomHomeScreen(
     todayEntry: DiaryEntryRes?,
-    nickname: String?,
     onViewProfile: () -> Unit,
     onViewTutorial: () -> Unit,
     onOpenTempPage: () -> Unit,
@@ -92,10 +91,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.profile_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
-                    onClick = {
-                        isMenuExpanded = false
-                        onViewProfile()
-                    },
+                    onClick = onViewProfile,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
@@ -103,10 +99,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.tutorial_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
-                    onClick = {
-                        isMenuExpanded = false
-                        onViewTutorial()
-                    },
+                    onClick = onViewTutorial,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
@@ -114,10 +107,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.tutorial_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
-                    onClick = {
-                        isMenuExpanded = false
-                        onOpenTempPage()
-                    },
+                    onClick = onOpenTempPage,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
@@ -136,10 +126,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.diary_write_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
-                    onClick = {
-                        isMenuExpanded = false
-                        onStartCheckin()
-                    },
+                    onClick = onStartCheckin,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
@@ -148,7 +135,6 @@ fun MainRoomHomeScreen(
                     width = sx(178f),
                     height = sy(56f),
                     onClick = {
-                        isMenuExpanded = false
                         if (todayEntry != null) onViewDiary()
                     },
                 )
@@ -158,10 +144,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.calendar_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
-                    onClick = {
-                        isMenuExpanded = false
-                        onViewCalendar()
-                    },
+                    onClick = onViewCalendar,
                 )
             }
         }
@@ -354,7 +337,6 @@ private fun MainRoomHomeScreenPreview() {
     MaterialTheme {
         MainRoomHomeScreen(
             todayEntry = null,
-            nickname = "하루",
             onViewProfile = {},
             onViewTutorial = {},
             onOpenTempPage = {},

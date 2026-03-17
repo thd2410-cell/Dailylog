@@ -858,12 +858,30 @@ private fun CustomDiaryArrowButton(
 }
 
 private fun resolveCustomDiaryDrawableId(
-    context: android.content.Context,
+    _context: android.content.Context,
     name: String,
     fallback: Int,
 ): Int {
-    val resolved = context.resources.getIdentifier(name, "drawable", context.packageName)
-    return if (resolved != 0) resolved else fallback
+    return when (name) {
+        "diary_book_open" -> R.drawable.signup1_page_sheet
+        "diary_more_collapsed_button" -> R.drawable.checkedbrownbox
+        "diary_edit_button" -> R.drawable.checkedbrownbox
+        "diary_save_button" -> R.drawable.checkedbrownbox
+        "diary_share_button" -> R.drawable.checkedbrownbox
+        "diary_left_arrow" -> R.drawable.back_icon1
+        "diary_nav_arrow" -> R.drawable.arrow_down_button
+        "diary_graph_button" -> R.drawable.profile_menu_icon
+        "calendar_add_button" -> R.drawable.profile_menu_icon
+        "calendar_schedule_card" -> R.drawable.wood_table_background
+        "hexagon_chart_frame" -> R.drawable.profile_menu_icon
+        "emotion_happy" -> R.drawable.emotion1
+        "emotion_surprised" -> R.drawable.emotion1
+        "emotion_angry" -> R.drawable.emotion1
+        "emotion_sad" -> R.drawable.emotion1
+        "emotion_disgust" -> R.drawable.emotion1
+        "emotion_fearful" -> R.drawable.emotion1
+        else -> fallback
+    }
 }
 
 private fun emotionDrawableFor(

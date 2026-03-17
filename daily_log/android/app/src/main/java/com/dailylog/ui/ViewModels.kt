@@ -1,17 +1,16 @@
 package com.dailylog.ui
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dailylog.data.repository.AuthRepository
 import com.dailylog.data.repository.CalendarRepository
+import com.dailylog.data.repository.CheckinRepository
 import com.dailylog.data.repository.DiaryRepository
+import com.dailylog.data.repository.FeedbackRepository
+import com.dailylog.data.repository.InsightRepository
 import com.dailylog.data.repository.ProfileGraphRepository
 import com.dailylog.data.repository.ProfileRepository
-import com.dailylog.data.repository.SessionRepository
-import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.dto.*
-import com.dailylog.data.worker.OfflineQueue
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -97,8 +96,7 @@ sealed class OnboardingUiState {
 }
 
 class OnboardingViewModel(
-    private val api: ApiService,
-    private val sessionRepository: SessionRepository,
+    private val authRepository: AuthRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<OnboardingUiState>(OnboardingUiState.Idle)
@@ -108,8 +106,7 @@ class OnboardingViewModel(
         viewModelScope.launch {
             _state.value = OnboardingUiState.Loading
             try {
-                api.onboarding(OnboardingReq(purposes, interests))
-                sessionRepository.setOnboardingDone(true)
+                authRepository.submitOnboarding(purposes, interests)
                 _state.value = OnboardingUiState.Done
             } catch (e: Exception) {
                 _state.value = OnboardingUiState.Error(e.message ?: "온보딩 저장 실패")
@@ -377,9 +374,8 @@ sealed class CheckinUiState {
 }
 
 class CheckinViewModel(
-    private val api: ApiService,
+    private val checkinRepository: CheckinRepository,
     private val userId: String,
-    private val context: Context,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<CheckinUiState>(CheckinUiState.Idle)
@@ -400,25 +396,10 @@ class CheckinViewModel(
         viewModelScope.launch {
             _state.value = CheckinUiState.LoadingQuestion
             try {
-                val sess = api.checkinStart(StartCheckinReq(dateLocal = LocalDate.now().toString()))
+                val sess = checkinRepository.start(LocalDate.now().toString())
                 sessionId = sess.sessionId
                 if (sess.status == "generated") {
-                    val entry = api.diaryToday()
-                    _state.value = CheckinUiState.DiaryReady(
-                        FinishRes(entry.entryId, DiaryData(
-                            title           = entry.title,
-                            content         = entry.content,
-                            tags            = entry.tags,
-                            moodVector      = entry.moodVector,
-                            dominantEmotion = entry.dominantEmotion,
-                            ekmanEmotions   = entry.ekmanEmotions,
-                            wellnessMetrics = entry.wellnessMetrics,
-                            tomorrowAction  = entry.tomorrowAction,
-                            highlights      = entry.highlights,
-                            challenges      = entry.challenges,
-                            modelVersion    = "diary-v2",
-                        ))
-                    )
+                    _state.value = CheckinUiState.DiaryReady(checkinRepository.loadGeneratedDiary())
                     return@launch
                 }
                 fetchNextQuestion()
@@ -432,7 +413,7 @@ class CheckinViewModel(
         val sid = sessionId ?: return
         _state.value = CheckinUiState.LoadingQuestion
         try {
-            val q = api.checkinNext(sid)
+            val q = checkinRepository.nextQuestion(sid)
             if (q.type == "finish") {
                 generateDiary()
             } else {
@@ -448,10 +429,8 @@ class CheckinViewModel(
         val sid = sessionId ?: return
         val q   = currentQuestion ?: return
         viewModelScope.launch {
-            OfflineQueue.enqueue(context, userId, "interaction",
-                payload = mapOf("slot" to (q.slot ?: ""), "session_id" to sid))
             try {
-                val res = api.checkinAnswer(AnswerReq(sid, q.slot ?: "", q.question ?: "", answerPayload))
+                val res = checkinRepository.submitAnswer(userId, sid, q, answerPayload)
                 q.slot?.let { _filledSlots.value = _filledSlots.value + it }
                 if (res.status == "finished") generateDiary()
                 else fetchNextQuestion()
@@ -473,7 +452,7 @@ class CheckinViewModel(
         val sid = sessionId ?: return
         _state.value = CheckinUiState.GeneratingDiary
         try {
-            val res = api.checkinFinish(FinishReq(sid))
+            val res = checkinRepository.finish(sid)
             _state.value = CheckinUiState.DiaryReady(res)
         } catch (e: Exception) {
             _state.value = CheckinUiState.Error("일기 생성 실패: ${e.message}", canRetry = true)
@@ -491,7 +470,9 @@ sealed class PrevDayState {
     data class Error(val msg: String)                : PrevDayState()
 }
 
-class PrevDayCheckViewModel(private val api: ApiService) : ViewModel() {
+class PrevDayCheckViewModel(
+    private val checkinRepository: CheckinRepository,
+) : ViewModel() {
 
     private val _state = MutableStateFlow<PrevDayState>(PrevDayState.Loading)
     val state: StateFlow<PrevDayState> = _state.asStateFlow()
@@ -500,7 +481,7 @@ class PrevDayCheckViewModel(private val api: ApiService) : ViewModel() {
         viewModelScope.launch {
             _state.value = PrevDayState.Loading
             try {
-                val res = api.yesterdayTodos()
+                val res = checkinRepository.yesterdayTodos()
                 _state.value = if (res.todos.isEmpty()) PrevDayState.NoAction
                                else PrevDayState.HasAction(res)
             } catch (e: Exception) {
@@ -530,14 +511,55 @@ class DiaryViewModel(
     private val _editState = MutableStateFlow<DiaryEditState>(DiaryEditState.Idle)
     val editState: StateFlow<DiaryEditState> = _editState.asStateFlow()
 
+    private val _currentEntry = MutableStateFlow<DiaryEntryRes?>(null)
+    val currentEntry: StateFlow<DiaryEntryRes?> = _currentEntry.asStateFlow()
+
     private val _photos = MutableStateFlow<List<DiaryPhotoRes>>(emptyList())
     val photos: StateFlow<List<DiaryPhotoRes>> = _photos.asStateFlow()
+
+    fun setCurrentEntry(entry: DiaryEntryRes?) {
+        _currentEntry.value = entry
+    }
+
+    fun loadTodayEntry(onDone: (DiaryEntryRes?) -> Unit = {}) {
+        viewModelScope.launch {
+            val entry = runCatching { diaryRepository.getTodayEntry() }.getOrNull()
+            _currentEntry.value = entry
+            onDone(entry)
+        }
+    }
+
+    fun loadEntryById(entryId: String, onDone: (DiaryEntryRes?) -> Unit = {}) {
+        viewModelScope.launch {
+            val entry = runCatching { diaryRepository.getEntryById(entryId) }.getOrNull()
+            _currentEntry.value = entry
+            onDone(entry)
+        }
+    }
+
+    fun loadLatestEntry(onDone: (DiaryEntryRes?) -> Unit = {}) {
+        viewModelScope.launch {
+            val entry = diaryRepository.findLatestEntry()
+            _currentEntry.value = entry
+            onDone(entry)
+        }
+    }
+
+    fun resolveEntry(entryId: String, onDone: (DiaryEntryRes?) -> Unit = {}) {
+        viewModelScope.launch {
+            val entry = runCatching { diaryRepository.getEntryById(entryId) }.getOrNull()
+                ?: runCatching { diaryRepository.getTodayEntry() }.getOrNull()
+            _currentEntry.value = entry
+            onDone(entry)
+        }
+    }
 
     fun editDiary(entryId: String, req: DiaryEditReq) {
         viewModelScope.launch {
             _editState.value = DiaryEditState.Loading
             try {
                 val updated = diaryRepository.editDiary(entryId, req)
+                _currentEntry.value = updated
                 _editState.value = DiaryEditState.Success(updated)
             } catch (e: Exception) {
                 _editState.value = DiaryEditState.Error(e.message ?: "수정 실패")
@@ -547,7 +569,11 @@ class DiaryViewModel(
 
     fun archiveDiary(entryId: String, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
-            try { diaryRepository.archiveDiary(entryId); onDone(true) }
+            try {
+                diaryRepository.archiveDiary(entryId)
+                _currentEntry.value = null
+                onDone(true)
+            }
             catch (e: Exception) { onDone(false) }
         }
     }
@@ -565,6 +591,9 @@ class DiaryViewModel(
                 val part = MultipartBody.Part.createFormData("file", file.name, requestFile)
                 val photo = diaryRepository.uploadPhoto(entryId, part, sortOrder)
                 _photos.value = _photos.value + photo
+                _currentEntry.value = _currentEntry.value?.copy(
+                    photos = _currentEntry.value?.photos.orEmpty() + photo
+                )
             } catch (_: Exception) {}
         }
     }
@@ -574,6 +603,9 @@ class DiaryViewModel(
             try {
                 diaryRepository.deletePhoto(entryId, photoId)
                 _photos.value = _photos.value.filter { it.photoId != photoId }
+                _currentEntry.value = _currentEntry.value?.copy(
+                    photos = _currentEntry.value?.photos.orEmpty().filter { it.photoId != photoId }
+                )
             } catch (_: Exception) {}
         }
     }
@@ -590,9 +622,8 @@ sealed class FeedbackUiState {
 }
 
 class FeedbackViewModel(
-    private val api: ApiService,
+    private val feedbackRepository: FeedbackRepository,
     private val userId: String,
-    private val context: Context,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<FeedbackUiState>(FeedbackUiState.Loading)
@@ -604,7 +635,7 @@ class FeedbackViewModel(
         viewModelScope.launch {
             _state.value = FeedbackUiState.Loading
             try {
-                val res = api.feedbackToday()
+                val res = feedbackRepository.loadToday()
                 currentRecId = res.recId
                 _state.value = FeedbackUiState.Ready(res)
             } catch (e: Exception) {
@@ -616,31 +647,20 @@ class FeedbackViewModel(
     fun onItemChosen(itemId: String) {
         val recId = currentRecId ?: return
         viewModelScope.launch {
-            OfflineQueue.enqueue(context, userId, "interaction", itemId,
-                payload = mapOf("rec_id" to recId, "action" to "chosen"))
+            feedbackRepository.trackItemChosen(userId, recId, itemId)
         }
     }
 
     fun submitRating(itemId: String, rating: Int) {
         val recId = currentRecId ?: return
         viewModelScope.launch {
-            try {
-                api.feedbackRate(RateReq(recId, itemId, rating))
-            } catch (e: Exception) {
-                OfflineQueue.enqueue(context, userId, "rating", itemId,
-                    payload = mapOf("rating" to rating, "rec_id" to recId))
-            }
+            feedbackRepository.submitRating(userId, recId, itemId, rating)
         }
     }
 
     fun onItemCompleted(itemId: String, moodAfter: Map<String, Double>?) {
         viewModelScope.launch {
-            try {
-                api.feedbackComplete(CompleteReq(itemId, moodAfter))
-            } catch (e: Exception) {
-                OfflineQueue.enqueue(context, userId, "completion", itemId,
-                    payload = mapOf("mood_after" to (moodAfter ?: emptyMap<String, Double>())))
-            }
+            feedbackRepository.completeItem(userId, itemId, moodAfter)
         }
     }
 
@@ -655,7 +675,9 @@ sealed class InsightUiState {
     data class Error(val msg: String)            : InsightUiState()
 }
 
-class InsightViewModel(private val api: ApiService) : ViewModel() {
+class InsightViewModel(
+    private val insightRepository: InsightRepository,
+) : ViewModel() {
 
     private val _state = MutableStateFlow<InsightUiState>(InsightUiState.Loading)
     val state: StateFlow<InsightUiState> = _state.asStateFlow()
@@ -673,7 +695,7 @@ class InsightViewModel(private val api: ApiService) : ViewModel() {
         viewModelScope.launch {
             _state.value = InsightUiState.Loading
             try {
-                _state.value = InsightUiState.Ready(api.insightGraph(range))
+                _state.value = InsightUiState.Ready(insightRepository.loadGraph(range))
             } catch (e: Exception) {
                 _state.value = InsightUiState.Error(e.message ?: "그래프 로딩 실패")
             }

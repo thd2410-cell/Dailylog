@@ -36,9 +36,13 @@ import android.content.Context
 private const val diaryWriteWidth = 390f
 private const val diaryWriteHeight = 845f
 
-private fun resolveDiaryWriteDrawableId(context: Context, name: String, fallback: Int): Int {
-    val resolved = context.resources.getIdentifier(name, "drawable", context.packageName)
-    return if (resolved != 0) resolved else fallback
+private fun resolveDiaryWriteDrawableId(_context: Context, name: String, fallback: Int): Int {
+    return when (name) {
+        "diary_cat_face" -> R.drawable.cat
+        "diary_question_box" -> R.drawable.lightbrownbox
+        "diary_write_background" -> R.drawable.room_background
+        else -> fallback
+    }
 }
 
 @Composable
