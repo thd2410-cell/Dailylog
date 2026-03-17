@@ -1,4 +1,4 @@
-ㅍ-- ============================================================
+-- ============================================================
 -- Recommendation schema upgrade for single daily recommendation
 -- Adds fields required by routing / recall / feedback flow
 -- ============================================================
