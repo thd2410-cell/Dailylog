@@ -167,9 +167,7 @@ fun CustomDiaryScreen(
     var showArchiveConfirm by remember { mutableStateOf(false) }
     var showGraphPopup by remember { mutableStateOf(false) }
 
-    val background = remember {
-        resolveCustomDiaryDrawableId(context, "diary_result_background", R.drawable.room_background)
-    }
+    val background = R.drawable.wood_table_background
     val book = remember {
         resolveCustomDiaryDrawableId(context, "diary_book_open", R.drawable.signup1_page_sheet)
     }
@@ -198,11 +196,9 @@ fun CustomDiaryScreen(
         resolveCustomDiaryDrawableId(context, "calendar_add_button", R.drawable.profile_menu_icon)
     }
     val scheduleCard = remember {
-        resolveCustomDiaryDrawableId(context, "calendar_schedule_card", R.drawable.signup1_bg_table)
+        resolveCustomDiaryDrawableId(context, "calendar_schedule_card", R.drawable.wood_table_background)
     }
-    val graphPopupPaper = remember {
-        resolveCustomDiaryDrawableId(context, "diary_graph_popup_paper", R.drawable.signup1_page_sheet)
-    }
+    val graphPopupPaper = R.drawable.login_background2
     val graphFrame = remember {
         resolveCustomDiaryDrawableId(context, "hexagon_chart_frame", R.drawable.profile_menu_icon)
     }
@@ -862,12 +858,30 @@ private fun CustomDiaryArrowButton(
 }
 
 private fun resolveCustomDiaryDrawableId(
-    context: android.content.Context,
+    _context: android.content.Context,
     name: String,
     fallback: Int,
 ): Int {
-    val resolved = context.resources.getIdentifier(name, "drawable", context.packageName)
-    return if (resolved != 0) resolved else fallback
+    return when (name) {
+        "diary_book_open" -> R.drawable.signup1_page_sheet
+        "diary_more_collapsed_button" -> R.drawable.checkedbrownbox
+        "diary_edit_button" -> R.drawable.checkedbrownbox
+        "diary_save_button" -> R.drawable.checkedbrownbox
+        "diary_share_button" -> R.drawable.checkedbrownbox
+        "diary_left_arrow" -> R.drawable.back_icon1
+        "diary_nav_arrow" -> R.drawable.arrow_down_button
+        "diary_graph_button" -> R.drawable.profile_menu_icon
+        "calendar_add_button" -> R.drawable.profile_menu_icon
+        "calendar_schedule_card" -> R.drawable.wood_table_background
+        "hexagon_chart_frame" -> R.drawable.profile_menu_icon
+        "emotion_happy" -> R.drawable.emotion1
+        "emotion_surprised" -> R.drawable.emotion1
+        "emotion_angry" -> R.drawable.emotion1
+        "emotion_sad" -> R.drawable.emotion1
+        "emotion_disgust" -> R.drawable.emotion1
+        "emotion_fearful" -> R.drawable.emotion1
+        else -> fallback
+    }
 }
 
 private fun emotionDrawableFor(
@@ -885,7 +899,7 @@ private fun emotionDrawableFor(
     }
 }
 
-@Preview(name = "Custom Diary (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Custom Diary (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Composable
 private fun CustomDiaryScreenPreview() {
     CustomDiaryScreen(

@@ -114,9 +114,27 @@ private val diaryMetricKoMap = mapOf(
     "ease" to "여유",
 )
 
-private fun resolveDiaryResultDrawableId(context: Context, name: String, fallback: Int): Int {
-    val resolved = context.resources.getIdentifier(name, "drawable", context.packageName)
-    return if (resolved != 0) resolved else fallback
+private fun resolveDiaryResultDrawableId(_context: Context, name: String, fallback: Int): Int {
+    return when (name) {
+        "diary_book_open" -> R.drawable.signup1_page_sheet
+        "diary_more_collapsed_button" -> R.drawable.checkedbrownbox
+        "diary_edit_button" -> R.drawable.checkedbrownbox
+        "diary_save_button" -> R.drawable.checkedbrownbox
+        "diary_share_button" -> R.drawable.checkedbrownbox
+        "diary_nav_arrow" -> R.drawable.arrow_down_button
+        "diary_photo_button" -> R.drawable.diary_compose_button
+        "diary_graph_button" -> R.drawable.profile_menu_icon
+        "diary_calendar_button" -> R.drawable.calendar_add_button
+        "diary_home_button" -> R.drawable.profile_menu_icon
+        "hexagon_chart_frame" -> R.drawable.profile_menu_icon
+        "emotion_happy" -> R.drawable.emotion1
+        "emotion_surprised" -> R.drawable.emotion1
+        "emotion_angry" -> R.drawable.emotion1
+        "emotion_sad" -> R.drawable.emotion1
+        "emotion_disgust" -> R.drawable.emotion1
+        "emotion_fearful" -> R.drawable.emotion1
+        else -> fallback
+    }
 }
 
 private fun createDiaryPhotoTempFile(context: Context): File {
@@ -209,9 +227,7 @@ fun DiaryResultScreen(
     var showPhotoSourceDialog by remember { mutableStateOf(false) }
     var showGraphPopup by remember { mutableStateOf(false) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
-    val background = remember {
-        resolveDiaryResultDrawableId(context, "diary_result_background", R.drawable.room_background)
-    }
+    val background = R.drawable.wood_table_background
     val book = remember {
         resolveDiaryResultDrawableId(context, "diary_book_open", R.drawable.signup1_page_sheet)
     }
@@ -242,9 +258,7 @@ fun DiaryResultScreen(
     val homeButton = remember {
         resolveDiaryResultDrawableId(context, "diary_home_button", R.drawable.profile_menu_icon)
     }
-    val graphPopupPaper = remember {
-        resolveDiaryResultDrawableId(context, "diary_graph_popup_paper", book)
-    }
+    val graphPopupPaper = R.drawable.login_background2
     val graphFrame = remember {
         resolveDiaryResultDrawableId(context, "hexagon_chart_frame", graphButton)
     }
@@ -874,7 +888,7 @@ private fun IconAssetButton(
     )
 }
 
-@Preview(name = "Diary Result (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Diary Result (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Diary Result (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Diary Result (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable

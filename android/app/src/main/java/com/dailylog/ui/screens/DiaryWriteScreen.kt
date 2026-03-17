@@ -36,9 +36,13 @@ import android.content.Context
 private const val diaryWriteWidth = 390f
 private const val diaryWriteHeight = 845f
 
-private fun resolveDiaryWriteDrawableId(context: Context, name: String, fallback: Int): Int {
-    val resolved = context.resources.getIdentifier(name, "drawable", context.packageName)
-    return if (resolved != 0) resolved else fallback
+private fun resolveDiaryWriteDrawableId(_context: Context, name: String, fallback: Int): Int {
+    return when (name) {
+        "diary_cat_face" -> R.drawable.cat
+        "diary_question_box" -> R.drawable.lightbrownbox
+        "diary_write_background" -> R.drawable.room_background
+        else -> fallback
+    }
 }
 
 @Composable
@@ -259,7 +263,7 @@ private fun LabelButton(
     }
 }
 
-@Preview(name = "Diary Write (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Diary Write (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Diary Write (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Diary Write (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable

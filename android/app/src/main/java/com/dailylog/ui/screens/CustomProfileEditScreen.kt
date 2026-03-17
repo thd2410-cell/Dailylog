@@ -145,7 +145,7 @@ private fun CustomProfileEditContent(
 
         Box(modifier = Modifier.fillMaxSize()) {
             Image(
-                painter = painterResource(id = R.drawable.signup1_bg_table),
+                painter = painterResource(id = R.drawable.wood_table_background),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.FillBounds,
@@ -234,7 +234,7 @@ private val PreviewEditProfile = ProfileRes(
     interests = listOf("독서", "산책", "전시"),
 )
 
-@Preview(name = "Profile Edit Page1 (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Profile Edit Page1 (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Profile Edit Page1 (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Profile Edit Page1 (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -249,7 +249,7 @@ private fun CustomProfileEditPageOnePreview() {
     )
 }
 
-@Preview(name = "Profile Edit Page2 (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Profile Edit Page2 (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Profile Edit Page2 (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Profile Edit Page2 (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable

@@ -1,0 +1,52 @@
+package com.dailylog.data.repository
+
+import com.dailylog.data.remote.api.ApiService
+import com.dailylog.data.remote.dto.LoginReq
+import com.dailylog.data.remote.dto.LoginRes
+import com.dailylog.data.remote.dto.OnboardingReq
+import com.dailylog.data.remote.dto.RegisterReq
+import com.dailylog.data.remote.dto.RegisterRes
+
+class AuthRepository(
+    private val api: ApiService,
+    private val sessionRepository: SessionRepository,
+) {
+    suspend fun login(username: String, password: String): LoginRes {
+        val res = api.login(LoginReq(username, password))
+        persistAuthSession(
+            userId = res.userId,
+            token = res.token,
+            nickname = res.nickname,
+            onboardingDone = res.onboardingDone,
+        )
+        return res
+    }
+
+    suspend fun register(req: RegisterReq): RegisterRes {
+        val res = api.register(req)
+        persistAuthSession(
+            userId = res.userId,
+            token = res.token,
+            nickname = res.nickname,
+            onboardingDone = false,
+        )
+        return res
+    }
+
+    suspend fun submitOnboarding(purposes: List<String>, interests: List<String>) {
+        api.onboarding(OnboardingReq(purposes, interests))
+        sessionRepository.setOnboardingDone(true)
+    }
+
+    private fun persistAuthSession(
+        userId: String,
+        token: String,
+        nickname: String,
+        onboardingDone: Boolean,
+    ) {
+        sessionRepository.saveSession(userId, token)
+        sessionRepository.saveProfile(nickname)
+        sessionRepository.setOnboardingDone(onboardingDone)
+        sessionRepository.refreshApiClient()
+    }
+}

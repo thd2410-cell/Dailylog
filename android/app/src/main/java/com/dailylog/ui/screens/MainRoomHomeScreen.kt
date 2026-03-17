@@ -42,9 +42,10 @@ private const val figmaHomeCanvasHeight = 844f
 @Composable
 fun MainRoomHomeScreen(
     todayEntry: DiaryEntryRes?,
-    nickname: String?,
     onViewProfile: () -> Unit,
     onViewTutorial: () -> Unit,
+    onOpenTempPage: () -> Unit,
+    onOpenRecommendationRating: () -> Unit,
     onStartCheckin: () -> Unit,
     onViewDiary: () -> Unit,
     onViewCalendar: () -> Unit,
@@ -68,7 +69,7 @@ fun MainRoomHomeScreen(
 
         Column(
             modifier = Modifier
-                .offset(x = sx(182f), y = sy(23f))
+                .offset(x = sx(182f), y = sy(40f))
                 .width(sx(178f))
                 .zIndex(3f),
             horizontalAlignment = Alignment.End,
@@ -78,8 +79,8 @@ fun MainRoomHomeScreen(
                 contentDescription = "메뉴 열기",
                 x = 0.dp,
                 y = 0.dp,
-                width = sx(80f),
-                height = sy(80f),
+                width = sx(64f),
+                height = sy(64f),
                 onClick = { isMenuExpanded = !isMenuExpanded },
             )
 
@@ -90,10 +91,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.profile_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
-                    onClick = {
-                        isMenuExpanded = false
-                        onViewProfile()
-                    },
+                    onClick = onViewProfile,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
@@ -101,9 +99,25 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.tutorial_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
+                    onClick = onViewTutorial,
+                )
+                Spacer(modifier = Modifier.height(sy(8f)))
+                HomeMenuButton(
+                    label = "임시 페이지",
+                    iconId = R.drawable.tutorial_menu_icon,
+                    width = sx(178f),
+                    height = sy(56f),
+                    onClick = onOpenTempPage,
+                )
+                Spacer(modifier = Modifier.height(sy(8f)))
+                HomeMenuButton(
+                    label = "추천 평가하기",
+                    iconId = R.drawable.diary_view_menu_icon,
+                    width = sx(178f),
+                    height = sy(56f),
                     onClick = {
                         isMenuExpanded = false
-                        onViewTutorial()
+                        onOpenRecommendationRating()
                     },
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
@@ -112,10 +126,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.diary_write_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
-                    onClick = {
-                        isMenuExpanded = false
-                        onStartCheckin()
-                    },
+                    onClick = onStartCheckin,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
@@ -124,7 +135,6 @@ fun MainRoomHomeScreen(
                     width = sx(178f),
                     height = sy(56f),
                     onClick = {
-                        isMenuExpanded = false
                         if (todayEntry != null) onViewDiary()
                     },
                 )
@@ -134,10 +144,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.calendar_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
-                    onClick = {
-                        isMenuExpanded = false
-                        onViewCalendar()
-                    },
+                    onClick = onViewCalendar,
                 )
             }
         }
@@ -201,28 +208,27 @@ fun MainRoomHomeScreen(
             contentDescription = null,
             x = sx(253f),
             y = sy(619f),
-            width = sx(122f),
-            height = sy(79f),
+            width = sx(134.2f),
+            height = sy(86.9f),
         )
 
         SceneObject(
             drawableId = R.drawable.cat,
             contentDescription = "고양이와 대화하기",
-            x = sx(77f),
-            y = sy(626f),
-            width = sx(87f),
-            height = sy(122f),
+            x = sx(38f),
+            y = sy(584f),
+            width = sx(120.06f),
+            height = sy(168.36f),
             onClick = onStartCheckin,
         )
 
         SceneObject(
             drawableId = R.drawable.wood_table,
-            contentDescription = "최근 일기 보기",
+            contentDescription = null,
             x = sx(168f),
             y = sy(648f),
-            width = sx(124f),
-            height = sy(70f),
-            onClick = if (todayEntry != null) onViewDiary else null,
+            width = sx(136.4f),
+            height = sy(77f),
         )
 
         SceneObject(
@@ -230,8 +236,8 @@ fun MainRoomHomeScreen(
             contentDescription = "최근 일기 보기",
             x = sx(187f),
             y = sy(644f),
-            width = sx(80f),
-            height = sy(38f),
+            width = sx(92f),
+            height = sy(43.7f),
             onClick = if (todayEntry != null) onViewDiary else null,
             zIndex = 1f,
         )
@@ -323,7 +329,7 @@ private fun SceneObject(
     )
 }
 
-@Preview(name = "Main Room Home (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Main Room Home (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Main Room Home (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Main Room Home (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -331,9 +337,10 @@ private fun MainRoomHomeScreenPreview() {
     MaterialTheme {
         MainRoomHomeScreen(
             todayEntry = null,
-            nickname = "하루",
             onViewProfile = {},
             onViewTutorial = {},
+            onOpenTempPage = {},
+            onOpenRecommendationRating = {},
             onStartCheckin = {},
             onViewDiary = {},
             onViewCalendar = {},

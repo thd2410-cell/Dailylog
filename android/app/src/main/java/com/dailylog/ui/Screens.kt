@@ -1006,10 +1006,7 @@ fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Un
     var showTimePicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val context = LocalContext.current
-    val popupPaper = remember {
-        context.resources.getIdentifier("calendar_event_popup_paper", "drawable", context.packageName)
-            .takeIf { it != 0 } ?: R.drawable.diary_graph_popup_paper
-    }
+    val popupPaper = R.drawable.calendar_add_event_popup_background
 
     if (showTimePicker) {
         WheelTimePickerDialog(
@@ -1023,24 +1020,93 @@ fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Un
     }
 
     Dialog(onDismissRequest = onDismiss) {
+        AddCalendarEventDialogContent(
+            initialDate = initialDate,
+            title = title,
+            onTitleChange = { title = it },
+            place = place,
+            onPlaceChange = { place = it },
+            hasSpecificTime = hasSpecificTime,
+            onHasSpecificTimeChange = {
+                hasSpecificTime = it
+                if (!it) startTime = ""
+            },
+            hasAlarm = hasAlarm,
+            onHasAlarmChange = { hasAlarm = it },
+            startTime = startTime,
+            onStartTimeClick = { if (hasSpecificTime) showTimePicker = true },
+            error = error,
+            onDismiss = onDismiss,
+            onSaveClick = {
+                if (title.isBlank()) {
+                    error = "제목을 입력해주세요."
+                    return@AddCalendarEventDialogContent
+                }
+                if (hasSpecificTime && startTime.isBlank()) {
+                    error = "시작 시간을 선택해주세요."
+                    return@AddCalendarEventDialogContent
+                }
+                val metaDescription = buildString {
+                    if (place.isNotBlank()) append("장소: $place")
+                    if (hasAlarm) {
+                        if (isNotBlank()) append("\n")
+                        append("알람: 사용")
+                    }
+                }
+                onSave(
+                    CalendarEventReq(
+                        dateLocal = initialDate,
+                        title = title,
+                        description = metaDescription.ifBlank { null },
+                        startTime = startTime.takeIf { hasSpecificTime && it.isNotBlank() },
+                        endTime = null,
+                    )
+                )
+            },
+            popupPaper = popupPaper,
+        )
+    }
+}
+
+@Composable
+internal fun AddCalendarEventDialogContent(
+    initialDate: String,
+    title: String,
+    onTitleChange: (String) -> Unit,
+    place: String,
+    onPlaceChange: (String) -> Unit,
+    hasSpecificTime: Boolean,
+    onHasSpecificTimeChange: (Boolean) -> Unit,
+    hasAlarm: Boolean,
+    onHasAlarmChange: (Boolean) -> Unit,
+    startTime: String,
+    onStartTimeClick: () -> Unit,
+    error: String,
+    onDismiss: () -> Unit,
+    onSaveClick: () -> Unit,
+    popupPaper: Int = R.drawable.calendar_add_event_popup_background,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .height(847.dp),
         ) {
             Image(
                 painter = painterResource(id = popupPaper),
                 contentDescription = null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(520.dp),
+                modifier = Modifier.fillMaxSize(),
             )
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 28.dp, vertical = 24.dp)
-                    .height(520.dp),
+                    .align(Alignment.TopStart)
+                    .padding(start = 28.dp, end = 28.dp, top = 170.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
@@ -1059,7 +1125,7 @@ fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Un
 
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = onTitleChange,
                     label = { Text("제목", fontFamily = AppBodyFamily) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -1070,22 +1136,19 @@ fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Un
                 CalendarToggleRow(
                     label = "특정시간 일정",
                     checked = hasSpecificTime,
-                    onCheckedChange = {
-                        hasSpecificTime = it
-                        if (!it) startTime = ""
-                    },
+                    onCheckedChange = onHasSpecificTimeChange,
                 )
 
                 CalendarFieldBox(
                     label = "시작 시간",
                     value = if (hasSpecificTime) startTime.ifBlank { "시간 선택" } else "종일 일정",
                     enabled = hasSpecificTime,
-                    onClick = { if (hasSpecificTime) showTimePicker = true },
+                    onClick = onStartTimeClick,
                 )
 
                 OutlinedTextField(
                     value = place,
-                    onValueChange = { place = it },
+                    onValueChange = onPlaceChange,
                     label = { Text("장소 입력", fontFamily = AppBodyFamily) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -1096,7 +1159,7 @@ fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Un
                 CalendarToggleRow(
                     label = "알람 설정",
                     checked = hasAlarm,
-                    onCheckedChange = { hasAlarm = it },
+                    onCheckedChange = onHasAlarmChange,
                 )
 
                 if (error.isNotBlank()) {
@@ -1106,51 +1169,27 @@ fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Un
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppBodyFamily),
                     )
                 }
+            }
 
-                Spacer(Modifier.weight(1f))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 28.dp, bottom = 105.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text("취소", fontFamily = AppBodyFamily, color = Color(0xFF8F6D5A))
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = onSaveClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFD6A46B),
+                        contentColor = Color.White,
+                    ),
                 ) {
-                    TextButton(onClick = onDismiss) {
-                        Text("취소", fontFamily = AppBodyFamily, color = Color(0xFF8F6D5A))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        onClick = {
-                            if (title.isBlank()) {
-                                error = "제목을 입력해주세요."
-                                return@Button
-                            }
-                            if (hasSpecificTime && startTime.isBlank()) {
-                                error = "시작 시간을 선택해주세요."
-                                return@Button
-                            }
-                            val metaDescription = buildString {
-                                if (place.isNotBlank()) append("장소: $place")
-                                if (hasAlarm) {
-                                    if (isNotBlank()) append("\n")
-                                    append("알람: 사용")
-                                }
-                            }
-                            onSave(
-                                CalendarEventReq(
-                                    dateLocal = initialDate,
-                                    title = title,
-                                    description = metaDescription.ifBlank { null },
-                                    startTime = startTime.takeIf { hasSpecificTime && it.isNotBlank() },
-                                    endTime = null,
-                                )
-                            )
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFD6A46B),
-                            contentColor = Color.White,
-                        ),
-                    ) {
-                        Text("저장", fontFamily = AppBodyFamily, fontWeight = FontWeight.Bold)
-                    }
+                    Text("저장", fontFamily = AppBodyFamily, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1619,7 +1658,7 @@ private val PreviewInsightGraph = InsightGraphRes(
     count = 7,
 )
 
-@Preview(name = "Onboarding Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Onboarding Screen (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Onboarding Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Onboarding Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -1633,7 +1672,7 @@ private fun OnboardingScreenPreview() {
     }
 }
 
-@Preview(name = "Home Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Home Screen (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Home Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Home Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -1652,7 +1691,7 @@ private fun HomeScreenPreview() {
     }
 }
 
-@Preview(name = "Diary Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Diary Screen (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Diary Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Diary Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -1670,7 +1709,7 @@ private fun DiaryScreenPreview() {
     }
 }
 
-@Preview(name = "Feedback Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Feedback Screen (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Feedback Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Feedback Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -1687,7 +1726,7 @@ private fun FeedbackScreenPreview() {
     }
 }
 
-@Preview(name = "Calendar Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Calendar Screen (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Calendar Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Calendar Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -1718,7 +1757,64 @@ private fun CalendarScreenPreview() {
     }
 }
 
-@Preview(name = "Profile Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Calendar Screen With Add Event Popup (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
+@Preview(name = "Calendar Screen With Add Event Popup (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Calendar Screen With Add Event Popup (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun CalendarScreenWithAddEventPopupPreview() {
+    MaterialTheme {
+        Box {
+            CalendarScreen(
+                month = YearMonth.of(2026, 3),
+                entries = listOf(
+                    CalendarItem(
+                        date = "2026-03-13",
+                        entryId = PreviewDiaryEntry.entryId,
+                        title = PreviewDiaryEntry.title,
+                        dominantEmotion = PreviewDiaryEntry.dominantEmotion,
+                        wellnessMetrics = PreviewDiaryEntry.wellnessMetrics,
+                    )
+                ),
+                dayState = CalendarDayState.Ready(PreviewCalendarDay),
+                onPrev = {},
+                onNext = {},
+                onDay = {},
+                onViewEntry = {},
+                onViewFeedback = {},
+                onAddEvent = {},
+                onCreateEvent = {},
+                onDeleteEvent = {},
+                onBack = {},
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.22f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                AddCalendarEventDialogContent(
+                    initialDate = "2026-03-13",
+                    title = "팀 회의",
+                    onTitleChange = {},
+                    place = "서울 강남구",
+                    onPlaceChange = {},
+                    hasSpecificTime = true,
+                    onHasSpecificTimeChange = {},
+                    hasAlarm = true,
+                    onHasAlarmChange = {},
+                    startTime = "09:30",
+                    onStartTimeClick = {},
+                    error = "",
+                    onDismiss = {},
+                    onSaveClick = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Profile Screen (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Profile Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Profile Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -1736,7 +1832,7 @@ private fun ProfileScreenPreview() {
     }
 }
 
-@Preview(name = "Insight Graph Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Insight Graph Screen (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Insight Graph Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Insight Graph Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -1753,7 +1849,7 @@ private fun InsightGraphScreenPreview() {
     }
 }
 
-@Preview(name = "Prev Day Dialog (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Prev Day Dialog (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Prev Day Dialog (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Prev Day Dialog (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -1771,7 +1867,7 @@ private fun PrevDayCheckDialogPreview() {
     }
 }
 
-@Preview(name = "Edit Diary Dialog (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Edit Diary Dialog (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Edit Diary Dialog (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Edit Diary Dialog (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -1785,16 +1881,27 @@ private fun DiaryEditDialogPreview() {
     }
 }
 
-@Preview(name = "Add Event Dialog (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Add Event Dialog (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Add Event Dialog (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Add Event Dialog (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
 private fun AddCalendarEventDialogPreview() {
     MaterialTheme {
-        AddCalendarEventDialog(
+        AddCalendarEventDialogContent(
             initialDate = "2026-03-13",
-            onSave = {},
+            title = "팀 회의",
+            onTitleChange = {},
+            place = "서울 강남구",
+            onPlaceChange = {},
+            hasSpecificTime = true,
+            onHasSpecificTimeChange = {},
+            hasAlarm = true,
+            onHasAlarmChange = {},
+            startTime = "09:30",
+            onStartTimeClick = {},
+            error = "",
             onDismiss = {},
+            onSaveClick = {},
         )
     }
 }
