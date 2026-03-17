@@ -35,6 +35,7 @@ import com.dailylog.ui.screens.DiaryResultScreen
 import com.dailylog.ui.screens.DiaryWriteScreen
 import com.dailylog.ui.screens.MainRoomHomeScreen
 import com.dailylog.ui.screens.MainRoomTutorialScreen
+import com.dailylog.ui.screens.RecommendationRatingDialog
 import com.dailylog.util.SttManager
 import com.dailylog.util.TtsManager
 import kotlinx.coroutines.launch
@@ -187,9 +188,7 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     val ttsManager   = remember { TtsManager(context) }
 
     var screen      by remember {
-        mutableStateOf(
-            if (sessionStore.userId().isNullOrBlank()) AppScreen.PROFILE else AppScreen.DEV_HUB
-        )
+        mutableStateOf(AppScreen.DEV_HUB)
     }
     var userId      by remember { mutableStateOf<String?>(null) }
     var todayEntry  by remember { mutableStateOf<DiaryEntryRes?>(null) }
@@ -369,6 +368,7 @@ private fun MainContent(
     val insightState     by insightVm.state.collectAsStateWithLifecycle()
     val insightRange     by insightVm.range.collectAsStateWithLifecycle()
     val insightAxis      by insightVm.selectedAxis.collectAsStateWithLifecycle()
+    var showTempRecommendationRating by remember { mutableStateOf(false) }
     var mockWeekStart by remember { mutableStateOf(LocalDate.of(2026, 3, 16)) }
     var mockMonthCursor by remember { mutableStateOf(YearMonth.of(2026, 3)) }
     var mockWeeklyFilters by remember { mutableStateOf(listOf("happy", "joy", "ease")) }
@@ -425,6 +425,12 @@ private fun MainContent(
         onDismiss = { prevDayVm.dismiss() },
     )
 
+    if (showTempRecommendationRating) {
+        RecommendationRatingDialog(
+            onSubmit = { _ -> showTempRecommendationRating = false },
+        )
+    }
+
     when (screen) {
         AppScreen.HOME -> MainRoomHomeScreen(
             todayEntry         = todayEntry,
@@ -432,6 +438,7 @@ private fun MainContent(
             onViewProfile      = { onScreen(AppScreen.PROFILE) },
             onViewTutorial     = { onScreen(AppScreen.HOME_TUTORIAL) },
             onOpenTempPage     = { onScreen(AppScreen.DEV_HUB) },
+            onOpenRecommendationRating = { showTempRecommendationRating = true },
             onStartCheckin     = { onScreen(AppScreen.DIARY_WRITE) },
             onViewDiary        = {
                 scope.launch {

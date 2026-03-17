@@ -46,6 +46,7 @@ fun MainRoomHomeScreen(
     onViewProfile: () -> Unit,
     onViewTutorial: () -> Unit,
     onOpenTempPage: () -> Unit,
+    onOpenRecommendationRating: () -> Unit,
     onStartCheckin: () -> Unit,
     onViewDiary: () -> Unit,
     onViewCalendar: () -> Unit,
@@ -116,6 +117,17 @@ fun MainRoomHomeScreen(
                     onClick = {
                         isMenuExpanded = false
                         onOpenTempPage()
+                    },
+                )
+                Spacer(modifier = Modifier.height(sy(8f)))
+                HomeMenuButton(
+                    label = "추천 평가하기",
+                    iconId = R.drawable.diary_view_menu_icon,
+                    width = sx(178f),
+                    height = sy(56f),
+                    onClick = {
+                        isMenuExpanded = false
+                        onOpenRecommendationRating()
                     },
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
@@ -346,6 +358,7 @@ private fun MainRoomHomeScreenPreview() {
             onViewProfile = {},
             onViewTutorial = {},
             onOpenTempPage = {},
+            onOpenRecommendationRating = {},
             onStartCheckin = {},
             onViewDiary = {},
             onViewCalendar = {},
