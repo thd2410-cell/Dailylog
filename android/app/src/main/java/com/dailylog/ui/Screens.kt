@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +37,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,10 +47,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import android.widget.NumberPicker
+import com.dailylog.R
 import com.dailylog.data.remote.dto.*
+import com.dailylog.ui.components.AppBodyFamily
 import com.dailylog.util.SttManager
 import com.dailylog.util.TtsManager
 import java.time.LocalDate
@@ -382,8 +391,8 @@ fun ForgotPasswordScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(state: OnboardingUiState, onSubmit: (List<String>, List<String>) -> Unit) {
-    var selectedPurpose by remember { mutableStateOf("") }
+fun OnboardingScreen(initialPurpose: String? = null, state: OnboardingUiState, onSubmit: (List<String>, List<String>) -> Unit) {
+    var selectedPurpose by remember(initialPurpose) { mutableStateOf(initialPurpose.orEmpty()) }
     val selectedInterests = remember { mutableStateListOf<String>() }
     val purposes  = listOf("꾸준히 일기 써보기", "나의 기분을 정리하기", "오늘 있었던 일을 정리하기")
     val interests = listOf("노래","게임","러닝","웹툰","반려동물","SNS","건강","독서","스타트업","재테크","커리어","자기계발","사진","영상","패션","뷰티","강좌","테크","창작","인테리어","드라마","영화","전시","아이들","헬스","요리")
@@ -990,29 +999,327 @@ fun CalendarScreen(
 @Composable
 fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Unit, onDismiss: () -> Unit) {
     var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
+    var place by remember { mutableStateOf("") }
+    var hasSpecificTime by remember { mutableStateOf(false) }
+    var hasAlarm by remember { mutableStateOf(false) }
     var startTime by remember { mutableStateOf("") }
-    var endTime by remember { mutableStateOf("") }
+    var showTimePicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val popupPaper = remember {
+        context.resources.getIdentifier("calendar_event_popup_paper", "drawable", context.packageName)
+            .takeIf { it != 0 } ?: R.drawable.diary_graph_popup_paper
+    }
+
+    if (showTimePicker) {
+        WheelTimePickerDialog(
+            initialTime = startTime.ifBlank { "09:00" },
+            onDismiss = { showTimePicker = false },
+            onConfirm = {
+                startTime = it
+                showTimePicker = false
+            },
+        )
+    }
+
     Dialog(onDismissRequest = onDismiss) {
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("일정 추가", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
-                Text(initialDate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("제목 *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("설명") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = startTime, onValueChange = { startTime = it }, label = { Text("시작 시간") }, placeholder = { Text("HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = endTime, onValueChange = { endTime = it }, label = { Text("종료 시간") }, placeholder = { Text("HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
+            Image(
+                painter = painterResource(id = popupPaper),
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(520.dp),
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp, vertical = 24.dp)
+                    .height(520.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    "일정 추가",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = AppBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = Color(0xFF5C4335),
+                )
+                Text(
+                    initialDate,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppBodyFamily),
+                    color = Color(0xFF9F7F6D),
+                )
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("제목", fontFamily = AppBodyFamily) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = LocalTextStyle.current.copy(fontFamily = AppBodyFamily),
+                    shape = RoundedCornerShape(12.dp),
+                )
+
+                CalendarToggleRow(
+                    label = "특정시간 일정",
+                    checked = hasSpecificTime,
+                    onCheckedChange = {
+                        hasSpecificTime = it
+                        if (!it) startTime = ""
+                    },
+                )
+
+                CalendarFieldBox(
+                    label = "시작 시간",
+                    value = if (hasSpecificTime) startTime.ifBlank { "시간 선택" } else "종일 일정",
+                    enabled = hasSpecificTime,
+                    onClick = { if (hasSpecificTime) showTimePicker = true },
+                )
+
+                OutlinedTextField(
+                    value = place,
+                    onValueChange = { place = it },
+                    label = { Text("장소 입력", fontFamily = AppBodyFamily) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = LocalTextStyle.current.copy(fontFamily = AppBodyFamily),
+                    shape = RoundedCornerShape(12.dp),
+                )
+
+                CalendarToggleRow(
+                    label = "알람 설정",
+                    checked = hasAlarm,
+                    onCheckedChange = { hasAlarm = it },
+                )
+
+                if (error.isNotBlank()) {
+                    Text(
+                        text = error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppBodyFamily),
+                    )
                 }
-                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("취소") }; Spacer(Modifier.width(8.dp))
-                    Button(onClick = { if (title.isBlank()) { error = "제목을 입력해주세요."; return@Button }; onSave(CalendarEventReq(dateLocal = initialDate, title = title, description = description.ifBlank { null }, startTime = startTime.ifBlank { null }, endTime = endTime.ifBlank { null })) }) { Text("저장") }
+
+                Spacer(Modifier.weight(1f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("취소", fontFamily = AppBodyFamily, color = Color(0xFF8F6D5A))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (title.isBlank()) {
+                                error = "제목을 입력해주세요."
+                                return@Button
+                            }
+                            if (hasSpecificTime && startTime.isBlank()) {
+                                error = "시작 시간을 선택해주세요."
+                                return@Button
+                            }
+                            val metaDescription = buildString {
+                                if (place.isNotBlank()) append("장소: $place")
+                                if (hasAlarm) {
+                                    if (isNotBlank()) append("\n")
+                                    append("알람: 사용")
+                                }
+                            }
+                            onSave(
+                                CalendarEventReq(
+                                    dateLocal = initialDate,
+                                    title = title,
+                                    description = metaDescription.ifBlank { null },
+                                    startTime = startTime.takeIf { hasSpecificTime && it.isNotBlank() },
+                                    endTime = null,
+                                )
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFD6A46B),
+                            contentColor = Color.White,
+                        ),
+                    ) {
+                        Text("저장", fontFamily = AppBodyFamily, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CalendarToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = Color(0xFF5C4335),
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFFD6A46B),
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFE8D9CC),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun CalendarFieldBox(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = if (enabled) Color(0xFF5C4335) else Color(0xFFB49A89),
+        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled, onClick = onClick),
+            color = if (enabled) Color(0xFFFFFCF8) else Color(0xFFF2ECE6),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, Color(0xFFE0CDBF)),
+        ) {
+            Text(
+                text = value,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                color = if (enabled) Color(0xFF6A5041) else Color(0xFFB49A89),
+                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = AppBodyFamily),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WheelTimePickerDialog(
+    initialTime: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val parts = initialTime.split(":")
+    var selectedHour by remember { mutableIntStateOf(parts.getOrNull(0)?.toIntOrNull() ?: 9) }
+    var selectedMinute by remember { mutableIntStateOf(parts.getOrNull(1)?.toIntOrNull() ?: 0) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = "시작 시간 설정",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = AppBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = Color(0xFF5C4335),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CalendarNumberPicker(
+                        value = selectedHour,
+                        range = 0..23,
+                        format = { "%02d".format(it) },
+                        onValueChange = { selectedHour = it },
+                    )
+                    Text(
+                        text = ":",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = AppBodyFamily,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = Color(0xFF8B6754),
+                    )
+                    CalendarNumberPicker(
+                        value = selectedMinute,
+                        range = 0..59,
+                        format = { "%02d".format(it) },
+                        onValueChange = { selectedMinute = it },
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("취소", fontFamily = AppBodyFamily)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = { onConfirm("%02d:%02d".format(selectedHour, selectedMinute)) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD6A46B)),
+                    ) {
+                        Text("확인", fontFamily = AppBodyFamily, color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarNumberPicker(
+    value: Int,
+    range: IntRange,
+    format: (Int) -> String,
+    onValueChange: (Int) -> Unit,
+) {
+    AndroidView(
+        factory = { context ->
+            NumberPicker(context).apply {
+                minValue = range.first
+                maxValue = range.last
+                wrapSelectorWheel = true
+                descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
+                setOnValueChangedListener { _, _, newVal -> onValueChange(newVal) }
+            }
+        },
+        update = { picker ->
+            picker.minValue = range.first
+            picker.maxValue = range.last
+            picker.displayedValues = Array(range.last - range.first + 1) { index ->
+                format(range.first + index)
+            }
+            if (picker.value != value) picker.value = value
+        },
+        modifier = Modifier.size(width = 92.dp, height = 140.dp),
+    )
 }
 
 // ── ProfileScreen ─────────────────────────────────────────────────────────────
@@ -1220,3 +1527,277 @@ fun InsightGraphScreen(
         }
     }
 }
+
+private val PreviewDiaryEntry = DiaryEntryRes(
+    entryId = "entry-1",
+    title = "비 오는 날의 기록",
+    content = "오늘은 비가 와서 차분하게 하루를 정리했다. 오전에는 업무를 마무리했고 저녁에는 산책 대신 집에서 쉬었다.",
+    tags = listOf("비", "휴식", "정리"),
+    dominantEmotion = "happiness",
+    ekmanEmotions = mapOf("happiness" to 0.72, "neutral" to 0.28),
+    wellnessMetrics = mapOf(
+        "stability" to 0.78,
+        "achievement" to 0.64,
+        "energy" to 0.52,
+        "connection" to 0.58,
+        "joy" to 0.74,
+        "ease" to 0.81,
+    ),
+    highlights = listOf("회의 자료 정리 완료", "저녁에 책 30페이지 읽기"),
+    challenges = listOf("오후 집중력이 잠시 떨어짐"),
+    tomorrowAction = mapOf("text" to "점심 전에 산책 15분 하기"),
+    createdAt = "2026-03-13T09:00:00",
+)
+
+private val PreviewFeedback = FeedbackRes(
+    insight = InsightData(
+        statement = "오늘은 안정감과 여유가 비교적 높게 나타났어요.",
+        wellnessPct = mapOf(
+            "stability" to 22,
+            "achievement" to 40,
+            "energy" to 55,
+            "connection" to 48,
+            "joy" to 31,
+            "ease" to 18,
+        ),
+    ),
+    recommendations = listOf(
+        RecItem(itemId = "rec-1", title = "따뜻한 차 마시며 하루 정리", desc = "5분만 조용히 오늘을 돌아보세요.", category = "rest", duration = 5),
+        RecItem(itemId = "rec-2", title = "가벼운 산책", desc = "기분 전환과 활력 회복에 도움이 됩니다.", category = "exercise", duration = 15),
+    ),
+    recId = "feedback-1",
+    wellnessMetrics = mapOf(
+        "stability" to 0.78,
+        "achievement" to 0.64,
+        "energy" to 0.52,
+        "connection" to 0.58,
+        "joy" to 0.74,
+        "ease" to 0.81,
+    ),
+)
+
+private val PreviewCalendarDay = CalendarDayRes(
+    date = "2026-03-13",
+    diaries = listOf(PreviewDiaryEntry),
+    events = listOf(
+        CalendarEventRes(
+            eventId = "event-1",
+            dateLocal = "2026-03-13",
+            title = "팀 회고",
+            startTime = "17:00",
+            endTime = "18:00",
+            source = "manual",
+        )
+    ),
+)
+
+private val PreviewProfile = ProfileRes(
+    userId = "user-1",
+    username = "dailylog_user",
+    nickname = "하루",
+    name = "홍길동",
+    gender = "OTHER",
+    birthDate = "1998-03-12",
+    job = "개발자",
+    region = "서울",
+    createdAt = "2026-01-01T00:00:00",
+    purposes = listOf("꾸준히 일기 써보기"),
+    interests = listOf("독서", "러닝"),
+)
+
+private val PreviewInsightGraph = InsightGraphRes(
+    range = "week",
+    points = listOf(
+        InsightGraphPoint(date = "03-07", stability = 0.55, achievement = 0.48, energy = 0.44, connection = 0.60, joy = 0.52, ease = 0.57),
+        InsightGraphPoint(date = "03-08", stability = 0.62, achievement = 0.58, energy = 0.49, connection = 0.63, joy = 0.56, ease = 0.61),
+        InsightGraphPoint(date = "03-09", stability = 0.70, achievement = 0.66, energy = 0.51, connection = 0.59, joy = 0.64, ease = 0.68),
+        InsightGraphPoint(date = "03-10", stability = 0.73, achievement = 0.60, energy = 0.57, connection = 0.62, joy = 0.69, ease = 0.72),
+        InsightGraphPoint(date = "03-11", stability = 0.68, achievement = 0.63, energy = 0.54, connection = 0.58, joy = 0.66, ease = 0.70),
+        InsightGraphPoint(date = "03-12", stability = 0.76, achievement = 0.69, energy = 0.59, connection = 0.65, joy = 0.71, ease = 0.78),
+        InsightGraphPoint(date = "03-13", stability = 0.78, achievement = 0.64, energy = 0.52, connection = 0.58, joy = 0.74, ease = 0.81),
+    ),
+    count = 7,
+)
+
+@Preview(name = "Onboarding Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Onboarding Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Onboarding Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun OnboardingScreenPreview() {
+    MaterialTheme {
+        OnboardingScreen(
+            initialPurpose = "꾸준히 일기 써보기",
+            state = OnboardingUiState.Idle,
+            onSubmit = { _, _ -> },
+        )
+    }
+}
+
+@Preview(name = "Home Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Home Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Home Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun HomeScreenPreview() {
+    MaterialTheme {
+        HomeScreen(
+            todayEntry = PreviewDiaryEntry,
+            nickname = "하루",
+            onStartCheckin = {},
+            onViewDiary = {},
+            onViewFeedback = {},
+            onViewCalendar = {},
+            onViewProfile = {},
+            onViewInsightGraph = {},
+        )
+    }
+}
+
+@Preview(name = "Diary Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Diary Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Diary Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun DiaryScreenPreview() {
+    MaterialTheme {
+        DiaryScreen(
+            entry = PreviewDiaryEntry,
+            ttsManager = com.dailylog.util.TtsManager(androidx.compose.ui.platform.LocalContext.current),
+            onFeedback = {},
+            onBack = {},
+            onEdit = {},
+            onArchive = {},
+            diaryEditState = DiaryEditState.Idle,
+        )
+    }
+}
+
+@Preview(name = "Feedback Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Feedback Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Feedback Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun FeedbackScreenPreview() {
+    MaterialTheme {
+        FeedbackScreen(
+            state = FeedbackUiState.Ready(PreviewFeedback),
+            onItemChosen = {},
+            onRating = { _, _ -> },
+            onComplete = { _, _ -> },
+            onRetry = {},
+            onBack = {},
+        )
+    }
+}
+
+@Preview(name = "Calendar Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Calendar Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Calendar Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun CalendarScreenPreview() {
+    MaterialTheme {
+        CalendarScreen(
+            month = YearMonth.of(2026, 3),
+            entries = listOf(
+                CalendarItem(
+                    date = "2026-03-13",
+                    entryId = PreviewDiaryEntry.entryId,
+                    title = PreviewDiaryEntry.title,
+                    dominantEmotion = PreviewDiaryEntry.dominantEmotion,
+                    wellnessMetrics = PreviewDiaryEntry.wellnessMetrics,
+                )
+            ),
+            dayState = CalendarDayState.Ready(PreviewCalendarDay),
+            onPrev = {},
+            onNext = {},
+            onDay = {},
+            onViewEntry = {},
+            onViewFeedback = {},
+            onAddEvent = {},
+            onCreateEvent = {},
+            onDeleteEvent = {},
+            onBack = {},
+        )
+    }
+}
+
+@Preview(name = "Profile Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Profile Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Profile Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun ProfileScreenPreview() {
+    MaterialTheme {
+        ProfileScreen(
+            profileState = ProfileUiState.Ready(PreviewProfile),
+            updating = false,
+            onUpdateProfile = { _, _, _, _ -> },
+            onChangePassword = { _, _, done -> done(true, "변경되었습니다.") },
+            onLogout = {},
+            onDeleteAccount = { done -> done(false) },
+            onBack = {},
+        )
+    }
+}
+
+@Preview(name = "Insight Graph Screen (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Insight Graph Screen (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Insight Graph Screen (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun InsightGraphScreenPreview() {
+    MaterialTheme {
+        InsightGraphScreen(
+            state = InsightUiState.Ready(PreviewInsightGraph),
+            range = "week",
+            selectedAxis = null,
+            onRangeChange = {},
+            onAxisChange = {},
+            onBack = {},
+        )
+    }
+}
+
+@Preview(name = "Prev Day Dialog (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Prev Day Dialog (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Prev Day Dialog (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun PrevDayCheckDialogPreview() {
+    MaterialTheme {
+        PrevDayCheckDialog(
+            state = PrevDayState.HasAction(
+                YesterdayTodosRes(
+                    date = "2026-03-12",
+                    todos = listOf(TodoItem(todoId = "todo-1", content = "운동 20분 하기")),
+                )
+            ),
+            onDismiss = {},
+        )
+    }
+}
+
+@Preview(name = "Edit Diary Dialog (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Edit Diary Dialog (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Edit Diary Dialog (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun DiaryEditDialogPreview() {
+    MaterialTheme {
+        DiaryEditDialog(
+            entry = PreviewDiaryEntry,
+            onSave = {},
+            onDismiss = {},
+        )
+    }
+}
+
+@Preview(name = "Add Event Dialog (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Add Event Dialog (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Add Event Dialog (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun AddCalendarEventDialogPreview() {
+    MaterialTheme {
+        AddCalendarEventDialog(
+            initialDate = "2026-03-13",
+            onSave = {},
+            onDismiss = {},
+        )
+    }
+}
+
+
+

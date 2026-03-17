@@ -32,10 +32,13 @@ class FeedbackViewModelFactory(
     }
 }
 
-class CalendarViewModelFactory(private val api: ApiService) : ViewModelProvider.Factory {
+class CalendarViewModelFactory(
+    private val api: ApiService,
+    private val context: Context,
+) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(CalendarViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST") return CalendarViewModel(api) as T
+            @Suppress("UNCHECKED_CAST") return CalendarViewModel(api, context) as T
         }
         throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
     }

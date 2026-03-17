@@ -29,16 +29,16 @@ data class OfflineEventEntity(
 @Dao
 interface OfflineEventDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun enqueue(event: OfflineEventEntity)
+    suspend fun enqueue(event: OfflineEventEntity): Long
 
     @Query("SELECT * FROM offline_events WHERE synced = 0 ORDER BY timestamp ASC LIMIT 200")
     suspend fun getPending(): List<OfflineEventEntity>
 
     @Query("UPDATE offline_events SET synced = 1 WHERE idempotencyKey IN (:keys)")
-    suspend fun markSynced(keys: List<String>)
+    suspend fun markSynced(keys: List<String>): Int
 
     @Query("DELETE FROM offline_events WHERE synced = 1")
-    suspend fun clearSynced()
+    suspend fun clearSynced(): Int
 }
 
 // ── WorkManager Worker ────────────────────────────────────────────────────────

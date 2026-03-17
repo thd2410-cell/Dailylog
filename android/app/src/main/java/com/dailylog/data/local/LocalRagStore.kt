@@ -19,9 +19,9 @@ data class RagEntryEntity(
 
 @Dao
 interface RagEntryDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(e: RagEntryEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(e: RagEntryEntity): Long
     @Query("SELECT * FROM rag_entries ORDER BY dateLocal DESC LIMIT 100") suspend fun getAll(): List<RagEntryEntity>
-    @Query("DELETE FROM rag_entries WHERE entryId = :id") suspend fun delete(id: String)
+    @Query("DELETE FROM rag_entries WHERE entryId = :id") suspend fun delete(id: String): Int
 }
 
 class LocalRagStore(private val dao: RagEntryDao) {

@@ -3,6 +3,7 @@ package com.dailylog.ui
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dailylog.data.device.CalendarProviderStore
 import com.dailylog.data.remote.SessionStore
 import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.api.RetrofitProvider
@@ -16,6 +17,8 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.TemporalAdjusters
+import kotlin.math.ceil
 
 // ── AuthViewModel ─────────────────────────────────────────────────────────────
 
@@ -141,6 +144,24 @@ class ProfileViewModel(
     private val _updating = MutableStateFlow(false)
     val updating: StateFlow<Boolean> = _updating.asStateFlow()
 
+    private val _calendarCache = MutableStateFlow<Map<YearMonth, List<CalendarItem>>>(emptyMap())
+    private val _weekStart = MutableStateFlow(
+        LocalDate.now().with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    )
+    private val _monthCursor = MutableStateFlow(YearMonth.now())
+    private val _weeklyFilters = MutableStateFlow(listOf("happy"))
+    private val _monthlyFilters = MutableStateFlow(listOf("happy"))
+
+    val dashboard: StateFlow<ProfileDashboardData> = combine(
+        _calendarCache,
+        _weekStart,
+        _monthCursor,
+        _weeklyFilters,
+        _monthlyFilters,
+    ) { cache, weekStart, monthCursor, weeklyFilters, monthlyFilters ->
+        buildProfileDashboard(cache, weekStart, monthCursor, weeklyFilters, monthlyFilters)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, ProfileDashboardData())
+
     init { load() }
 
     fun load() {
@@ -148,17 +169,18 @@ class ProfileViewModel(
             _state.value = ProfileUiState.Loading
             try {
                 _state.value = ProfileUiState.Ready(api.getProfile())
+                refreshProfileCalendar()
             } catch (e: Exception) {
                 _state.value = ProfileUiState.Error(e.message ?: "프로필 로딩 실패")
             }
         }
     }
 
-    fun updateProfile(nickname: String?, gender: String?, name: String?, job: String?, onDone: (Boolean) -> Unit) {
+    fun updateProfile(nickname: String?, gender: String?, name: String?, job: String?, region: String? = null, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
             _updating.value = true
             try {
-                val profile = api.updateProfile(ProfileUpdateReq(nickname = nickname, gender = gender, name = name, job = job))
+                val profile = api.updateProfile(ProfileUpdateReq(nickname = nickname, gender = gender, name = name, job = job, region = region))
                 sessionStore.saveProfile(profile.nickname)
                 _state.value = ProfileUiState.Ready(profile)
                 onDone(true)
@@ -201,6 +223,157 @@ class ProfileViewModel(
             }
         }
     }
+
+    fun prevWeek() {
+        _weekStart.value = _weekStart.value.minusWeeks(1)
+        refreshProfileCalendar()
+    }
+
+    fun nextWeek() {
+        _weekStart.value = _weekStart.value.plusWeeks(1)
+        refreshProfileCalendar()
+    }
+
+    fun prevMonth() {
+        _monthCursor.value = _monthCursor.value.minusMonths(1)
+        refreshProfileCalendar()
+    }
+
+    fun nextMonth() {
+        _monthCursor.value = _monthCursor.value.plusMonths(1)
+        refreshProfileCalendar()
+    }
+
+    fun toggleWeeklyFilter(key: String) {
+        _weeklyFilters.value = toggleProfileFilter(_weeklyFilters.value, key)
+    }
+
+    fun toggleMonthlyFilter(key: String) {
+        _monthlyFilters.value = toggleProfileFilter(_monthlyFilters.value, key)
+    }
+
+    private fun refreshProfileCalendar() {
+        viewModelScope.launch {
+            requiredProfileMonths().forEach { month ->
+                if (_calendarCache.value.containsKey(month)) return@forEach
+                val items = runCatching { api.calendarMonth(month.toString()) }.getOrDefault(emptyList())
+                _calendarCache.value = _calendarCache.value + (month to items)
+            }
+        }
+    }
+
+    private fun requiredProfileMonths(): Set<YearMonth> {
+        val weekEnd = _weekStart.value.plusDays(6)
+        return setOf(
+            YearMonth.now(),
+            YearMonth.now().minusMonths(1),
+            YearMonth.from(_weekStart.value),
+            YearMonth.from(weekEnd),
+            _monthCursor.value,
+        )
+    }
+}
+
+private fun toggleProfileFilter(current: List<String>, key: String): List<String> {
+    if (key in current) return current - key
+    if (current.size >= 3) return current
+    return current + key
+}
+
+private fun buildProfileDashboard(
+    cache: Map<YearMonth, List<CalendarItem>>,
+    weekStart: LocalDate,
+    monthCursor: YearMonth,
+    weeklyFilters: List<String>,
+    monthlyFilters: List<String>,
+): ProfileDashboardData {
+    val allEntries = cache.values.flatten()
+    val today = LocalDate.now()
+    val recentEntries = allEntries.filter { entry ->
+        val date = parseProfileDate(entry.date) ?: return@filter false
+        !date.isBefore(today.minusDays(6)) && !date.isAfter(today)
+    }
+    val representativeEmotion = recentEntries
+        .map { normalizeProfileEmotion(it.dominantEmotion) }
+        .groupingBy { it }
+        .eachCount()
+        .maxByOrNull { it.value }
+        ?.key
+        ?: "happy"
+
+    val datesWithEntry = allEntries.mapNotNull { parseProfileDate(it.date) }.toSet()
+    var streak = 0
+    var cursor = today
+    while (cursor in datesWithEntry) {
+        streak += 1
+        cursor = cursor.minusDays(1)
+    }
+
+    val safeWeeklyFilters = weeklyFilters.ifEmpty { listOf("happy") }
+    val safeMonthlyFilters = monthlyFilters.ifEmpty { listOf("happy") }
+
+    val weeklyPoints = (0..6).map { offset ->
+        val date = weekStart.plusDays(offset.toLong())
+        val entry = cache[YearMonth.from(date)]?.firstOrNull { it.date == date.toString() }
+        ProfileGraphPoint(date, safeWeeklyFilters.associateWith { valueForProfileFilter(entry, it) })
+    }
+
+    val monthlyPoints = (1..monthCursor.lengthOfMonth()).map { day ->
+        val date = monthCursor.atDay(day)
+        val entry = cache[monthCursor]?.firstOrNull { it.date == date.toString() }
+        ProfileGraphPoint(date, safeMonthlyFilters.associateWith { valueForProfileFilter(entry, it) })
+    }
+
+    return ProfileDashboardData(
+        representativeEmotion = representativeEmotion,
+        streakDays = streak,
+        weeklyTitle = "${weekStart.monthValue}월 ${profileWeekOfMonth(weekStart)}주차",
+        monthlyTitle = "${monthCursor.year}년 ${monthCursor.monthValue}월",
+        weeklyPoints = weeklyPoints,
+        monthlyPoints = monthlyPoints,
+        weeklyFilters = safeWeeklyFilters,
+        monthlyFilters = safeMonthlyFilters,
+    )
+}
+
+private fun parseProfileDate(raw: String): LocalDate? = runCatching { LocalDate.parse(raw.take(10)) }.getOrNull()
+
+private fun normalizeProfileEmotion(raw: String): String = when (raw.lowercase()) {
+    "sad", "sadness" -> "sad"
+    "fear", "fearful" -> "fearful"
+    "angry", "anger" -> "angry"
+    "happy", "happiness" -> "happy"
+    "surprised", "surprise" -> "surprised"
+    "disgust" -> "disgust"
+    else -> "happy"
+}
+
+private fun valueForProfileFilter(entry: CalendarItem?, key: String): Float {
+    if (entry == null) return 0f
+    return when (key) {
+        "stability", "achievement", "energy", "connection", "joy", "ease" ->
+            (entry.wellnessMetrics[key] ?: 0.0).coerceIn(0.0, 1.0).toFloat()
+        else -> {
+            val aliases = when (key) {
+                "sad" -> listOf("sad", "sadness")
+                "fearful" -> listOf("fearful", "fear")
+                "angry" -> listOf("angry", "anger")
+                "happy" -> listOf("happy", "happiness")
+                "surprised" -> listOf("surprised", "surprise")
+                "disgust" -> listOf("disgust")
+                else -> listOf(key)
+            }
+            val moodValue = aliases.maxOfOrNull { alias -> entry.moodVector[alias] ?: 0.0 } ?: 0.0
+            if (moodValue > 0.0) moodValue.coerceIn(0.0, 1.0).toFloat()
+            else if (normalizeProfileEmotion(entry.dominantEmotion) == key) 1f else 0f
+        }
+    }
+}
+
+private fun profileWeekOfMonth(date: LocalDate): Int {
+    val first = date.withDayOfMonth(1)
+    val offset = first.dayOfWeek.value - 1
+    return ceil((date.dayOfMonth + offset) / 7.0).toInt().coerceAtLeast(1)
 }
 
 // ── CheckinViewModel ──────────────────────────────────────────────────────────
@@ -531,17 +704,27 @@ sealed class CalendarDayState {
     data class Error(val msg: String)         : CalendarDayState()
 }
 
-class CalendarViewModel(private val api: ApiService) : ViewModel() {
+class CalendarViewModel(
+    private val api: ApiService,
+    context: Context,
+) : ViewModel() {
+
+    private val calendarProviderStore = CalendarProviderStore(context.applicationContext)
 
     private val _month    = MutableStateFlow(YearMonth.now())
     private val _entries  = MutableStateFlow<List<CalendarItem>>(emptyList())
     private val _dayState = MutableStateFlow<CalendarDayState>(CalendarDayState.Idle)
     private val _events   = MutableStateFlow<List<CalendarEventRes>>(emptyList())
+    private val _holidayDates = MutableStateFlow<Set<String>>(emptySet())
+    private val _holidayNames = MutableStateFlow<Map<String, String>>(emptyMap())
+    private var selectedDate: String? = null
 
     val month    : StateFlow<YearMonth>           = _month.asStateFlow()
     val entries  : StateFlow<List<CalendarItem>>  = _entries.asStateFlow()
     val dayState : StateFlow<CalendarDayState>    = _dayState.asStateFlow()
     val events   : StateFlow<List<CalendarEventRes>> = _events.asStateFlow()
+    val holidayDates: StateFlow<Set<String>> = _holidayDates.asStateFlow()
+    val holidayNames: StateFlow<Map<String, String>> = _holidayNames.asStateFlow()
 
     val selected : StateFlow<DiaryEntryRes?> = _dayState.map {
         (it as? CalendarDayState.Ready)?.day?.diaries?.firstOrNull()
@@ -552,9 +735,21 @@ class CalendarViewModel(private val api: ApiService) : ViewModel() {
     fun prevMonth() { _month.value = _month.value.minusMonths(1); loadMonth() }
     fun nextMonth() { _month.value = _month.value.plusMonths(1);  loadMonth() }
 
+    fun openDate(date: String) {
+        val parsed = runCatching { LocalDate.parse(date) }.getOrNull() ?: return
+        _month.value = YearMonth.from(parsed)
+        selectedDate = date
+        loadMonth()
+        selectDay(date)
+    }
+
     private fun loadMonth() {
         viewModelScope.launch {
             try { _entries.value = api.calendarMonth(_month.value.toString()) } catch (_: Exception) {}
+            val baseHolidayInfo = buildBaseHolidayInfo(_month.value)
+            val providerHolidayInfo = calendarProviderStore.getHolidayInfoForMonth(_month.value)
+            _holidayNames.value = baseHolidayInfo + providerHolidayInfo
+            _holidayDates.value = _holidayNames.value.keys
         }
     }
 
@@ -575,13 +770,21 @@ class CalendarViewModel(private val api: ApiService) : ViewModel() {
 
     fun createEvent(req: CalendarEventReq, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            try {
+            var success = false
+
+            runCatching {
                 val ev = api.createCalendarEvent(req)
                 _events.value = _events.value + ev
-                onDone(true)
-            } catch (e: Exception) {
-                onDone(false)
+                success = true
             }
+
+            if (calendarProviderStore.insertEvent(req) != null) {
+                success = true
+            }
+
+            selectedDate = req.dateLocal
+            refreshSelectedDay()
+            onDone(success)
         }
     }
 
@@ -590,6 +793,7 @@ class CalendarViewModel(private val api: ApiService) : ViewModel() {
             try {
                 val ev = api.updateCalendarEvent(eventId, req)
                 _events.value = _events.value.map { if (it.eventId == eventId) ev else it }
+                refreshSelectedDay()
                 onDone(true)
             } catch (e: Exception) {
                 onDone(false)
@@ -599,13 +803,94 @@ class CalendarViewModel(private val api: ApiService) : ViewModel() {
 
     fun deleteEvent(eventId: String, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            try {
-                api.deleteCalendarEvent(eventId)
-                _events.value = _events.value.filter { it.eventId != eventId }
-                onDone(true)
-            } catch (e: Exception) {
-                onDone(false)
+            val deleted = if (eventId.startsWith("device:")) {
+                calendarProviderStore.deleteEvent(eventId)
+            } else {
+                runCatching { api.deleteCalendarEvent(eventId) }.isSuccess
             }
+
+            if (deleted) {
+                _events.value = _events.value.filter { it.eventId != eventId }
+                refreshSelectedDay()
+            }
+            onDone(deleted)
         }
+    }
+
+    private fun refreshSelectedDay() {
+        selectedDate?.let { selectDay(it) }
+    }
+
+    private fun mergeEvents(
+        remoteEvents: List<CalendarEventRes>,
+        deviceEvents: List<CalendarEventRes>,
+    ): List<CalendarEventRes> {
+        return (remoteEvents + deviceEvents)
+            .distinctBy { it.eventId }
+            .sortedWith(compareBy<CalendarEventRes> { it.startTime.ifBlank { "99:99" } }.thenBy { it.title })
+    }
+
+    private fun buildBaseHolidayInfo(month: YearMonth): Map<String, String> {
+        val fixedMonthDays = mapOf(
+            "01-01" to "신정",
+            "03-01" to "삼일절",
+            "05-05" to "어린이날",
+            "06-06" to "현충일",
+            "08-15" to "광복절",
+            "10-03" to "개천절",
+            "10-09" to "한글날",
+            "12-25" to "성탄절",
+        )
+        val movable = mapOf(
+            2025 to mapOf(
+                "2025-01-27" to "설날 연휴",
+                "2025-01-28" to "설날 연휴",
+                "2025-01-29" to "설날",
+                "2025-01-30" to "설날 대체공휴일",
+                "2025-05-06" to "어린이날 대체공휴일",
+                "2025-06-03" to "대통령 선거일",
+                "2025-10-05" to "추석 연휴",
+                "2025-10-06" to "추석",
+                "2025-10-07" to "추석 연휴",
+                "2025-10-08" to "추석 대체공휴일",
+            ),
+            2026 to mapOf(
+                "2026-02-16" to "설날 연휴",
+                "2026-02-17" to "설날",
+                "2026-02-18" to "설날 연휴",
+                "2026-03-02" to "삼일절 대체공휴일",
+                "2026-05-24" to "부처님오신날",
+                "2026-05-25" to "부처님오신날 대체공휴일",
+                "2026-06-03" to "전국동시지방선거",
+                "2026-08-17" to "광복절 대체공휴일",
+                "2026-09-24" to "추석 연휴",
+                "2026-09-25" to "추석",
+                "2026-09-26" to "추석 연휴",
+                "2026-10-05" to "개천절 대체공휴일",
+            ),
+            2027 to mapOf(
+                "2027-02-06" to "설날",
+                "2027-02-08" to "설날 대체공휴일",
+                "2027-05-13" to "부처님오신날",
+                "2027-09-14" to "추석 연휴",
+                "2027-09-15" to "추석",
+                "2027-09-16" to "추석 연휴",
+                "2027-10-11" to "한글날 대체공휴일",
+            ),
+        )
+
+        val fixed = (1..month.lengthOfMonth())
+            .map { month.atDay(it) }
+            .mapNotNull { date ->
+                val key = "%02d-%02d".format(date.monthValue, date.dayOfMonth)
+                fixedMonthDays[key]?.let { holidayName -> date.toString() to holidayName }
+            }
+            .toMap()
+
+        val movableForMonth = movable[month.year]
+            .orEmpty()
+            .filterKeys { it.startsWith("${month.year}-${"%02d".format(month.monthValue)}") }
+
+        return fixed + movableForMonth
     }
 }
