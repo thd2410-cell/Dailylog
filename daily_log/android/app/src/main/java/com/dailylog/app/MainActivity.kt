@@ -20,6 +20,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dailylog.data.remote.SessionStore
+import com.dailylog.data.repository.AuthRepository
+import com.dailylog.data.repository.CalendarRepository
+import com.dailylog.data.repository.DiaryRepository
+import com.dailylog.data.repository.ProfileGraphRepository
+import com.dailylog.data.repository.ProfileRepository
+import com.dailylog.data.repository.SessionRepository
 import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.api.RetrofitProvider
 import com.dailylog.data.remote.dto.DiaryEntryRes
@@ -183,7 +189,13 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     val context      = androidx.compose.ui.platform.LocalContext.current
     val scope        = rememberCoroutineScope()
     val sessionStore = remember { SessionStore(context) }
+    val sessionRepository = remember { SessionRepository(sessionStore) }
     val api          = remember { RetrofitProvider.get(context) }
+    val authRepository = remember(api, sessionRepository) { AuthRepository(api, sessionRepository) }
+    val calendarRepository = remember(api, context) { CalendarRepository(api, context) }
+    val diaryRepository = remember(api) { DiaryRepository(api) }
+    val profileRepository = remember(api, sessionRepository) { ProfileRepository(api, sessionRepository) }
+    val profileGraphRepository = remember(api) { ProfileGraphRepository(api) }
     val sttManager   = remember { SttManager(context) }
     val ttsManager   = remember { TtsManager(context) }
 
@@ -207,14 +219,14 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
         return
     }
 
-    val authVm: AuthViewModel = viewModel(factory = AuthViewModelFactory(api, sessionStore, context))
+    val authVm: AuthViewModel = viewModel(factory = AuthViewModelFactory(authRepository))
     val authState by authVm.state.collectAsStateWithLifecycle()
 
     // 로그인/회원가입 성공 처리
     LaunchedEffect(authState) {
         if (authState is AuthUiState.Success) {
             userId     = sessionStore.userId()
-            todayEntry = runCatching { RetrofitProvider.get(context).diaryToday() }.getOrNull()
+            todayEntry = runCatching { diaryRepository.getTodayEntry() }.getOrNull()
             authVm.resetState()
             screen = if (!sessionStore.onboardingDone()) AppScreen.ONBOARDING else AppScreen.HOME
         }
@@ -289,7 +301,7 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
         // us-f-003: 온보딩
         AppScreen.ONBOARDING -> {
             val onboardingVm: OnboardingViewModel = viewModel(
-                factory = OnboardingViewModelFactory(api, sessionStore)
+                factory = OnboardingViewModelFactory(api, sessionRepository)
             )
             val onboardingState by onboardingVm.state.collectAsStateWithLifecycle()
 
@@ -315,6 +327,11 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
             onActiveDiary   = { activeDiary = it },
             onTodayEntry    = { todayEntry = it },
             sessionStore    = sessionStore,
+            sessionRepository = sessionRepository,
+            calendarRepository = calendarRepository,
+            diaryRepository = diaryRepository,
+            profileRepository = profileRepository,
+            profileGraphRepository = profileGraphRepository,
             api             = api,
             sttManager      = sttManager,
             ttsManager      = ttsManager,
@@ -334,6 +351,11 @@ private fun MainContent(
     onActiveDiary: (DiaryEntryRes?) -> Unit,
     onTodayEntry: (DiaryEntryRes?) -> Unit,
     sessionStore: SessionStore,
+    sessionRepository: SessionRepository,
+    calendarRepository: CalendarRepository,
+    diaryRepository: DiaryRepository,
+    profileRepository: ProfileRepository,
+    profileGraphRepository: ProfileGraphRepository,
     api: ApiService,
     sttManager: SttManager,
     ttsManager: TtsManager,
@@ -345,10 +367,10 @@ private fun MainContent(
 
     val checkinVm: CheckinViewModel         = viewModel(factory = CheckinViewModelFactory(api, userId, context))
     val feedbackVm: FeedbackViewModel       = viewModel(factory = FeedbackViewModelFactory(api, userId, context))
-    val calendarVm: CalendarViewModel       = viewModel(factory = CalendarViewModelFactory(api, context))
-    val profileVm: ProfileViewModel         = viewModel(factory = ProfileViewModelFactory(api, sessionStore))
+    val calendarVm: CalendarViewModel       = viewModel(factory = CalendarViewModelFactory(calendarRepository))
+    val profileVm: ProfileViewModel         = viewModel(factory = ProfileViewModelFactory(profileRepository, profileGraphRepository))
     val prevDayVm: PrevDayCheckViewModel    = viewModel(factory = PrevDayCheckViewModelFactory(api))
-    val diaryVm: DiaryViewModel             = viewModel(factory = DiaryViewModelFactory(api, context))
+    val diaryVm: DiaryViewModel             = viewModel(factory = DiaryViewModelFactory(diaryRepository))
     val insightVm: InsightViewModel         = viewModel(factory = InsightViewModelFactory(api))
 
     val checkinState     by checkinVm.state.collectAsStateWithLifecycle()
@@ -407,8 +429,8 @@ private fun MainContent(
     LaunchedEffect(checkinState) {
         val state = checkinState
         if (state is CheckinUiState.DiaryReady) {
-            val entry = runCatching { api.diaryById(state.res.entryId) }.getOrNull()
-                ?: runCatching { api.diaryToday() }.getOrNull()
+            val entry = runCatching { diaryRepository.getEntryById(state.res.entryId) }.getOrNull()
+                ?: runCatching { diaryRepository.getTodayEntry() }.getOrNull()
             onActiveDiary(entry)
             onTodayEntry(entry)
             onScreen(AppScreen.DIARY)
@@ -434,7 +456,7 @@ private fun MainContent(
     when (screen) {
         AppScreen.HOME -> MainRoomHomeScreen(
             todayEntry         = todayEntry,
-            nickname           = sessionStore.nickname(),
+            nickname           = sessionRepository.nickname(),
             onViewProfile      = { onScreen(AppScreen.PROFILE) },
             onViewTutorial     = { onScreen(AppScreen.HOME_TUTORIAL) },
             onOpenTempPage     = { onScreen(AppScreen.DEV_HUB) },
@@ -442,7 +464,7 @@ private fun MainContent(
             onStartCheckin     = { onScreen(AppScreen.DIARY_WRITE) },
             onViewDiary        = {
                 scope.launch {
-                    val latestEntry = findLatestDiaryEntry(api)
+                    val latestEntry = diaryRepository.findLatestEntry()
                     if (latestEntry != null) {
                         onActiveDiary(latestEntry)
                         onScreen(AppScreen.DIARY)
@@ -535,7 +557,7 @@ private fun MainContent(
             onDay          = { d -> calendarVm.selectDay(d) },
             onViewEntry    = { id ->
                 scope.launch {
-                    val entry = runCatching { api.diaryById(id) }.getOrNull()
+                    val entry = runCatching { diaryRepository.getEntryById(id) }.getOrNull()
                     onActiveDiary(entry)
                     if (entry != null) onScreen(AppScreen.DIARY)
                 }
@@ -594,23 +616,4 @@ private fun MainContent(
 
         else -> {}
     }
-}
-
-private suspend fun findLatestDiaryEntry(api: ApiService): DiaryEntryRes? {
-    val currentMonth = YearMonth.now()
-    var recentCalendarItem: com.dailylog.data.remote.dto.CalendarItem? = null
-
-    for (offset in 0..12) {
-        val month = currentMonth.minusMonths(offset.toLong())
-        val monthItems = runCatching { api.calendarMonth(month.toString()) }.getOrNull().orEmpty()
-        val latestInMonth = monthItems.maxByOrNull { it.date }
-        if (latestInMonth != null) {
-            recentCalendarItem = latestInMonth
-            break
-        }
-    }
-
-    return recentCalendarItem?.entryId?.let { entryId ->
-        runCatching { api.diaryById(entryId) }.getOrNull()
-    } ?: runCatching { api.diaryToday() }.getOrNull()
 }

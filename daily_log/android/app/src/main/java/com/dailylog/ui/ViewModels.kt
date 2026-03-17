@@ -3,10 +3,13 @@ package com.dailylog.ui
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.dailylog.data.device.CalendarProviderStore
-import com.dailylog.data.remote.SessionStore
+import com.dailylog.data.repository.AuthRepository
+import com.dailylog.data.repository.CalendarRepository
+import com.dailylog.data.repository.DiaryRepository
+import com.dailylog.data.repository.ProfileGraphRepository
+import com.dailylog.data.repository.ProfileRepository
+import com.dailylog.data.repository.SessionRepository
 import com.dailylog.data.remote.api.ApiService
-import com.dailylog.data.remote.api.RetrofitProvider
 import com.dailylog.data.remote.dto.*
 import com.dailylog.data.worker.OfflineQueue
 import kotlinx.coroutines.flow.*
@@ -30,9 +33,7 @@ sealed class AuthUiState {
 }
 
 class AuthViewModel(
-    private val api: ApiService,
-    private val sessionStore: SessionStore,
-    private val context: Context,
+    private val authRepository: AuthRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
@@ -42,11 +43,7 @@ class AuthViewModel(
         viewModelScope.launch {
             _state.value = AuthUiState.Loading
             try {
-                val res = api.login(LoginReq(username, password))
-                sessionStore.saveSession(res.userId, res.token)
-                sessionStore.saveProfile(res.nickname)
-                sessionStore.setOnboardingDone(res.onboardingDone)
-                RetrofitProvider.invalidate()
+                val res = authRepository.login(username, password)
                 _state.value = AuthUiState.Success(res.userId)
             } catch (e: Exception) {
                 _state.value = AuthUiState.Error(parseError(e, "로그인에 실패했습니다."))
@@ -58,11 +55,7 @@ class AuthViewModel(
         viewModelScope.launch {
             _state.value = AuthUiState.Loading
             try {
-                val res = api.register(req)
-                sessionStore.saveSession(res.userId, res.token)
-                sessionStore.saveProfile(res.nickname)
-                sessionStore.setOnboardingDone(false)
-                RetrofitProvider.invalidate()
+                val res = authRepository.register(req)
                 _state.value = AuthUiState.Success(res.userId)
             } catch (e: Exception) {
                 _state.value = AuthUiState.Error(parseError(e, "회원가입에 실패했습니다."))
@@ -105,7 +98,7 @@ sealed class OnboardingUiState {
 
 class OnboardingViewModel(
     private val api: ApiService,
-    private val sessionStore: SessionStore,
+    private val sessionRepository: SessionRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<OnboardingUiState>(OnboardingUiState.Idle)
@@ -116,7 +109,7 @@ class OnboardingViewModel(
             _state.value = OnboardingUiState.Loading
             try {
                 api.onboarding(OnboardingReq(purposes, interests))
-                sessionStore.setOnboardingDone(true)
+                sessionRepository.setOnboardingDone(true)
                 _state.value = OnboardingUiState.Done
             } catch (e: Exception) {
                 _state.value = OnboardingUiState.Error(e.message ?: "온보딩 저장 실패")
@@ -134,8 +127,8 @@ sealed class ProfileUiState {
 }
 
 class ProfileViewModel(
-    private val api: ApiService,
-    private val sessionStore: SessionStore,
+    private val profileRepository: ProfileRepository,
+    private val profileGraphRepository: ProfileGraphRepository,
 ) : ViewModel() {
 
     private val _state    = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
@@ -168,7 +161,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             _state.value = ProfileUiState.Loading
             try {
-                _state.value = ProfileUiState.Ready(api.getProfile())
+                _state.value = ProfileUiState.Ready(profileRepository.getProfile())
                 refreshProfileCalendar()
             } catch (e: Exception) {
                 _state.value = ProfileUiState.Error(e.message ?: "프로필 로딩 실패")
@@ -180,8 +173,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             _updating.value = true
             try {
-                val profile = api.updateProfile(ProfileUpdateReq(nickname = nickname, gender = gender, name = name, job = job, region = region))
-                sessionStore.saveProfile(profile.nickname)
+                val profile = profileRepository.updateProfile(nickname, gender, name, job, region)
                 _state.value = ProfileUiState.Ready(profile)
                 onDone(true)
             } catch (e: Exception) {
@@ -196,7 +188,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             _updating.value = true
             try {
-                api.changePassword(ChangePasswordReq(current, new))
+                profileRepository.changePassword(current, new)
                 onDone(true, "비밀번호가 변경되었습니다.")
             } catch (e: Exception) {
                 val msg = if ("401" in (e.message ?: "") || "wrong_current_password" in (e.message ?: ""))
@@ -212,9 +204,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             _updating.value = true
             try {
-                api.deleteAccount()
-                sessionStore.clear()
-                RetrofitProvider.invalidate()
+                profileRepository.deleteAccount()
                 onDone(true)
             } catch (e: Exception) {
                 onDone(false)
@@ -254,11 +244,10 @@ class ProfileViewModel(
 
     private fun refreshProfileCalendar() {
         viewModelScope.launch {
-            requiredProfileMonths().forEach { month ->
-                if (_calendarCache.value.containsKey(month)) return@forEach
-                val items = runCatching { api.calendarMonth(month.toString()) }.getOrDefault(emptyList())
-                _calendarCache.value = _calendarCache.value + (month to items)
-            }
+            _calendarCache.value = profileGraphRepository.loadMissingMonths(
+                currentCache = _calendarCache.value,
+                months = requiredProfileMonths(),
+            )
         }
     }
 
@@ -535,8 +524,7 @@ sealed class DiaryEditState {
 }
 
 class DiaryViewModel(
-    private val api: ApiService,
-    private val context: Context,
+    private val diaryRepository: DiaryRepository,
 ) : ViewModel() {
 
     private val _editState = MutableStateFlow<DiaryEditState>(DiaryEditState.Idle)
@@ -549,7 +537,7 @@ class DiaryViewModel(
         viewModelScope.launch {
             _editState.value = DiaryEditState.Loading
             try {
-                val updated = api.editDiary(entryId, req)
+                val updated = diaryRepository.editDiary(entryId, req)
                 _editState.value = DiaryEditState.Success(updated)
             } catch (e: Exception) {
                 _editState.value = DiaryEditState.Error(e.message ?: "수정 실패")
@@ -559,14 +547,14 @@ class DiaryViewModel(
 
     fun archiveDiary(entryId: String, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
-            try { api.archiveDiary(entryId); onDone(true) }
+            try { diaryRepository.archiveDiary(entryId); onDone(true) }
             catch (e: Exception) { onDone(false) }
         }
     }
 
     fun loadPhotos(entryId: String) {
         viewModelScope.launch {
-            try { _photos.value = api.getPhotos(entryId) } catch (_: Exception) {}
+            try { _photos.value = diaryRepository.getPhotos(entryId) } catch (_: Exception) {}
         }
     }
 
@@ -575,7 +563,7 @@ class DiaryViewModel(
             try {
                 val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
                 val part = MultipartBody.Part.createFormData("file", file.name, requestFile)
-                val photo = api.uploadPhoto(entryId, part, sortOrder)
+                val photo = diaryRepository.uploadPhoto(entryId, part, sortOrder)
                 _photos.value = _photos.value + photo
             } catch (_: Exception) {}
         }
@@ -584,7 +572,7 @@ class DiaryViewModel(
     fun deletePhoto(entryId: String, photoId: String) {
         viewModelScope.launch {
             try {
-                api.deletePhoto(entryId, photoId)
+                diaryRepository.deletePhoto(entryId, photoId)
                 _photos.value = _photos.value.filter { it.photoId != photoId }
             } catch (_: Exception) {}
         }
@@ -705,11 +693,8 @@ sealed class CalendarDayState {
 }
 
 class CalendarViewModel(
-    private val api: ApiService,
-    context: Context,
+    private val calendarRepository: CalendarRepository,
 ) : ViewModel() {
-
-    private val calendarProviderStore = CalendarProviderStore(context.applicationContext)
 
     private val _month    = MutableStateFlow(YearMonth.now())
     private val _entries  = MutableStateFlow<List<CalendarItem>>(emptyList())
@@ -745,11 +730,10 @@ class CalendarViewModel(
 
     private fun loadMonth() {
         viewModelScope.launch {
-            try { _entries.value = api.calendarMonth(_month.value.toString()) } catch (_: Exception) {}
-            val baseHolidayInfo = buildBaseHolidayInfo(_month.value)
-            val providerHolidayInfo = calendarProviderStore.getHolidayInfoForMonth(_month.value)
-            _holidayNames.value = baseHolidayInfo + providerHolidayInfo
-            _holidayDates.value = _holidayNames.value.keys
+            val monthData = calendarRepository.loadMonth(_month.value)
+            _entries.value = monthData.entries
+            _holidayNames.value = monthData.holidayNames
+            _holidayDates.value = monthData.holidayNames.keys
         }
     }
 
@@ -757,7 +741,7 @@ class CalendarViewModel(
         viewModelScope.launch {
             _dayState.value = CalendarDayState.Loading
             try {
-                val dayRes = api.calendarDay(date)
+                val dayRes = calendarRepository.loadDay(date)
                 _dayState.value = CalendarDayState.Ready(dayRes)
                 _events.value   = dayRes.events
             } catch (e: Exception) {
@@ -770,18 +754,7 @@ class CalendarViewModel(
 
     fun createEvent(req: CalendarEventReq, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            var success = false
-
-            runCatching {
-                val ev = api.createCalendarEvent(req)
-                _events.value = _events.value + ev
-                success = true
-            }
-
-            if (calendarProviderStore.insertEvent(req) != null) {
-                success = true
-            }
-
+            val success = calendarRepository.createEvent(req)
             selectedDate = req.dateLocal
             refreshSelectedDay()
             onDone(success)
@@ -790,25 +763,21 @@ class CalendarViewModel(
 
     fun updateEvent(eventId: String, req: CalendarEventReq, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            try {
-                val ev = api.updateCalendarEvent(eventId, req)
-                _events.value = _events.value.map { if (it.eventId == eventId) ev else it }
-                refreshSelectedDay()
-                onDone(true)
-            } catch (e: Exception) {
-                onDone(false)
-            }
+            calendarRepository.updateEvent(eventId, req)
+                .onSuccess { ev ->
+                    _events.value = _events.value.map { if (it.eventId == eventId) ev else it }
+                    refreshSelectedDay()
+                    onDone(true)
+                }
+                .onFailure {
+                    onDone(false)
+                }
         }
     }
 
     fun deleteEvent(eventId: String, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            val deleted = if (eventId.startsWith("device:")) {
-                calendarProviderStore.deleteEvent(eventId)
-            } else {
-                runCatching { api.deleteCalendarEvent(eventId) }.isSuccess
-            }
-
+            val deleted = calendarRepository.deleteEvent(eventId)
             if (deleted) {
                 _events.value = _events.value.filter { it.eventId != eventId }
                 refreshSelectedDay()
@@ -819,78 +788,5 @@ class CalendarViewModel(
 
     private fun refreshSelectedDay() {
         selectedDate?.let { selectDay(it) }
-    }
-
-    private fun mergeEvents(
-        remoteEvents: List<CalendarEventRes>,
-        deviceEvents: List<CalendarEventRes>,
-    ): List<CalendarEventRes> {
-        return (remoteEvents + deviceEvents)
-            .distinctBy { it.eventId }
-            .sortedWith(compareBy<CalendarEventRes> { it.startTime.ifBlank { "99:99" } }.thenBy { it.title })
-    }
-
-    private fun buildBaseHolidayInfo(month: YearMonth): Map<String, String> {
-        val fixedMonthDays = mapOf(
-            "01-01" to "신정",
-            "03-01" to "삼일절",
-            "05-05" to "어린이날",
-            "06-06" to "현충일",
-            "08-15" to "광복절",
-            "10-03" to "개천절",
-            "10-09" to "한글날",
-            "12-25" to "성탄절",
-        )
-        val movable = mapOf(
-            2025 to mapOf(
-                "2025-01-27" to "설날 연휴",
-                "2025-01-28" to "설날 연휴",
-                "2025-01-29" to "설날",
-                "2025-01-30" to "설날 대체공휴일",
-                "2025-05-06" to "어린이날 대체공휴일",
-                "2025-06-03" to "대통령 선거일",
-                "2025-10-05" to "추석 연휴",
-                "2025-10-06" to "추석",
-                "2025-10-07" to "추석 연휴",
-                "2025-10-08" to "추석 대체공휴일",
-            ),
-            2026 to mapOf(
-                "2026-02-16" to "설날 연휴",
-                "2026-02-17" to "설날",
-                "2026-02-18" to "설날 연휴",
-                "2026-03-02" to "삼일절 대체공휴일",
-                "2026-05-24" to "부처님오신날",
-                "2026-05-25" to "부처님오신날 대체공휴일",
-                "2026-06-03" to "전국동시지방선거",
-                "2026-08-17" to "광복절 대체공휴일",
-                "2026-09-24" to "추석 연휴",
-                "2026-09-25" to "추석",
-                "2026-09-26" to "추석 연휴",
-                "2026-10-05" to "개천절 대체공휴일",
-            ),
-            2027 to mapOf(
-                "2027-02-06" to "설날",
-                "2027-02-08" to "설날 대체공휴일",
-                "2027-05-13" to "부처님오신날",
-                "2027-09-14" to "추석 연휴",
-                "2027-09-15" to "추석",
-                "2027-09-16" to "추석 연휴",
-                "2027-10-11" to "한글날 대체공휴일",
-            ),
-        )
-
-        val fixed = (1..month.lengthOfMonth())
-            .map { month.atDay(it) }
-            .mapNotNull { date ->
-                val key = "%02d-%02d".format(date.monthValue, date.dayOfMonth)
-                fixedMonthDays[key]?.let { holidayName -> date.toString() to holidayName }
-            }
-            .toMap()
-
-        val movableForMonth = movable[month.year]
-            .orEmpty()
-            .filterKeys { it.startsWith("${month.year}-${"%02d".format(month.monthValue)}") }
-
-        return fixed + movableForMonth
     }
 }
