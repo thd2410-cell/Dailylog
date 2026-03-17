@@ -1,0 +1,1051 @@
+package com.dailylog.ui.screens
+
+import android.graphics.Typeface
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.NumberPicker
+import android.view.ViewGroup
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.core.content.res.ResourcesCompat
+import com.dailylog.R
+import com.dailylog.data.remote.dto.ProfileRes
+import com.dailylog.ui.ProfileUiState
+import com.dailylog.ui.components.AppBodyFamily
+
+private const val profileEditWidth = 390f
+private const val profileEditHeight = 845f
+private const val profileEditContentShiftX = 28f
+private const val profileEditContentShiftY = 34f
+private val ProfilePurposeOptions = listOf(
+    "steady" to "꾸준히 일기 써보기",
+    "mood" to "나의 기분을 정리하기",
+    "today" to "오늘있었던 일을 정리하기",
+)
+private val ProfileInterestOptions = listOf(
+    "노래", "게임", "러닝", "웹툰",
+    "반려동물", "SNS", "건강",
+    "독서", "스타트업", "재테크",
+    "커리어", "자기계발", "사진",
+    "영상", "패션", "뷰티", "강좌",
+    "테크", "창작", "인테리어",
+    "드라마", "영화", "전시",
+    "아이돌", "헬스", "요리",
+)
+
+@Composable
+fun CustomProfileEditScreen(
+    profileState: ProfileUiState,
+    updating: Boolean,
+    onSaveProfile: (String?, String?, String?) -> Unit,
+    onChangePassword: (String, String, (Boolean, String) -> Unit) -> Unit,
+    onBack: () -> Unit,
+    initialPage: Int = 0,
+) {
+    when (profileState) {
+        is ProfileUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        is ProfileUiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(profileState.msg, fontFamily = AppBodyFamily)
+        }
+        is ProfileUiState.Ready -> CustomProfileEditContent(
+            profile = profileState.profile,
+            updating = updating,
+            onSaveProfile = onSaveProfile,
+            onChangePassword = onChangePassword,
+            onBack = onBack,
+            initialPage = initialPage,
+        )
+    }
+}
+
+@Composable
+private fun CustomProfileEditContent(
+    profile: ProfileRes,
+    updating: Boolean,
+    onSaveProfile: (String?, String?, String?) -> Unit,
+    onChangePassword: (String, String, (Boolean, String) -> Unit) -> Unit,
+    onBack: () -> Unit,
+    initialPage: Int,
+) {
+    var page by rememberSaveable { mutableStateOf(initialPage.coerceIn(0, 1)) }
+    var name by rememberSaveable(profile.userId) { mutableStateOf(profile.name) }
+    var job by rememberSaveable(profile.userId) { mutableStateOf(profile.job.orEmpty()) }
+    var region by rememberSaveable(profile.userId) { mutableStateOf(profile.region.orEmpty()) }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
+    var showMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(profile.userId) {
+        name = profile.name
+        job = profile.job.orEmpty()
+        region = profile.region.orEmpty()
+    }
+
+    showMessage?.let { msg ->
+        ProfileEditMessageDialog(
+            message = msg,
+            onDismiss = { showMessage = null },
+        )
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        fun sx(px: Float) = maxWidth * (px / profileEditWidth)
+        fun sy(px: Float) = maxHeight * (px / profileEditHeight)
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(id = R.drawable.signup1_bg_table),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds,
+            )
+
+            Image(
+                painter = painterResource(id = R.drawable.signup1_page_sheet),
+                contentDescription = null,
+                modifier = Modifier
+                    .offset(x = sx(12f), y = sy(44f))
+                    .width(sx(365f))
+                    .height(sy(676f)),
+                contentScale = ContentScale.FillBounds,
+            )
+
+            if (page == 0) {
+                ProfileEditPageOneOverlay(
+                    name = name,
+                    job = job,
+                    region = region,
+                    updating = updating,
+                    onNameChange = { name = it },
+                    onJobChange = { job = it },
+                    onRegionChange = { region = it },
+                    onSave = {
+                        onSaveProfile(
+                            name.ifBlank { null },
+                            job.ifBlank { null },
+                            region.ifBlank { null },
+                        )
+                        showMessage = "프로필 정보를 저장했어요."
+                    },
+                    onNext = { page = 1 },
+                    sx = ::sx,
+                    sy = ::sy,
+                )
+            } else {
+                ProfileEditPageTwoOverlay(
+                    profile = profile,
+                    updating = updating,
+                    newPassword = newPassword,
+                    confirmPassword = confirmPassword,
+                    onNewPasswordChange = { newPassword = it },
+                    onConfirmPasswordChange = { confirmPassword = it },
+                    onChangePassword = {
+                        if (newPassword.isBlank() || confirmPassword.isBlank()) {
+                            showMessage = "새 비밀번호를 입력해 주세요."
+                        } else if (newPassword != confirmPassword) {
+                            showMessage = "새 비밀번호가 서로 다릅니다."
+                        } else {
+                            onChangePassword("", newPassword) { ok, msg ->
+                                showMessage = if (ok) "비밀번호를 변경했어요." else msg
+                            }
+                        }
+                    },
+                    onPrev = { page = 0 },
+                    sx = ::sx,
+                    sy = ::sy,
+                )
+            }
+
+            Image(
+                painter = painterResource(id = R.drawable.profile_edit_back_button),
+                contentDescription = "뒤로가기",
+                modifier = Modifier
+                    .offset(x = sx(46f), y = sy(732f))
+                    .width(sx(84f))
+                    .height(sy(84f))
+                    .clickable { onBack() },
+            )
+        }
+    }
+}
+
+private val PreviewEditProfile = ProfileRes(
+    userId = "preview-user",
+    username = "kimssapi",
+    nickname = "김싸피",
+    name = "김싸피",
+    gender = "여성",
+    birthDate = "2000-01-01",
+    job = "SSAFY 교육생",
+    region = "광주광역시 광산구",
+    createdAt = "2026-03-17T09:00:00",
+    purposes = listOf("꾸준히 기록하기"),
+    interests = listOf("독서", "산책", "전시"),
+)
+
+@Preview(name = "Profile Edit Page1 (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Profile Edit Page1 (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Profile Edit Page1 (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun CustomProfileEditPageOnePreview() {
+    CustomProfileEditScreen(
+        profileState = ProfileUiState.Ready(PreviewEditProfile),
+        updating = false,
+        onSaveProfile = { _, _, _ -> },
+        onChangePassword = { _, _, onDone -> onDone(true, "") },
+        onBack = {},
+        initialPage = 0,
+    )
+}
+
+@Preview(name = "Profile Edit Page2 (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Profile Edit Page2 (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
+@Preview(name = "Profile Edit Page2 (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
+@Composable
+private fun CustomProfileEditPageTwoPreview() {
+    CustomProfileEditScreen(
+        profileState = ProfileUiState.Ready(PreviewEditProfile),
+        updating = false,
+        onSaveProfile = { _, _, _ -> },
+        onChangePassword = { _, _, onDone -> onDone(true, "") },
+        onBack = {},
+        initialPage = 1,
+    )
+}
+
+@Composable
+private fun ProfileEditPageOneOverlay(
+    name: String,
+    job: String,
+    region: String,
+    updating: Boolean,
+    onNameChange: (String) -> Unit,
+    onJobChange: (String) -> Unit,
+    onRegionChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onNext: () -> Unit,
+    sx: (Float) -> androidx.compose.ui.unit.Dp,
+    sy: (Float) -> androidx.compose.ui.unit.Dp,
+) {
+    fun dx(px: Float) = sx(px + profileEditContentShiftX)
+    fun dy(px: Float) = sy(px + profileEditContentShiftY)
+
+    Text(
+        text = "이름",
+        modifier = Modifier.offset(x = dx(42f), y = dy(132f)),
+        fontFamily = AppBodyFamily,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFF1F140B),
+    )
+    ProfileLineField(
+        value = name,
+        onValueChange = onNameChange,
+        modifier = Modifier
+            .offset(x = dx(44f), y = dy(169f))
+            .width(sx(212f)),
+    )
+    Underline(modifier = Modifier.offset(x = dx(44f), y = dy(220f)).width(sx(234f)))
+
+    Text(
+        text = "직업",
+        modifier = Modifier.offset(x = dx(42f), y = dy(255f)),
+        fontFamily = AppBodyFamily,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFF1F140B),
+    )
+    ProfileLineField(
+        value = job,
+        onValueChange = onJobChange,
+        modifier = Modifier
+            .offset(x = dx(44f), y = dy(292f))
+            .width(sx(212f)),
+    )
+    Underline(modifier = Modifier.offset(x = dx(44f), y = dy(343f)).width(sx(234f)))
+
+    Text(
+        text = "지역",
+        modifier = Modifier.offset(x = dx(42f), y = dy(378f)),
+        fontFamily = AppBodyFamily,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFF1F140B),
+    )
+    ProfileLineField(
+        value = region,
+        onValueChange = onRegionChange,
+        modifier = Modifier
+            .offset(x = dx(44f), y = dy(415f))
+            .width(sx(212f)),
+    )
+    Underline(modifier = Modifier.offset(x = dx(44f), y = dy(466f)).width(sx(234f)))
+
+    if (updating) {
+        Text(
+            text = "저장 중...",
+            modifier = Modifier.offset(x = dx(248f), y = dy(525f)),
+            fontFamily = AppBodyFamily,
+            fontSize = 14.sp,
+            color = Color(0xFF8B633B),
+        )
+    }
+
+    ActionButton(
+        modifier = Modifier
+            .offset(x = sx(236f), y = dy(505f))
+            .width(sx(86f))
+            .height(sy(58f)),
+        label = "저장",
+        onClick = onSave,
+    )
+
+    WoodNavButton(
+        modifier = Modifier
+            .offset(x = dx(180f), y = dy(722f))
+            .width(sx(154f))
+            .height(sy(58f)),
+        imageRes = R.drawable.wood_right,
+        label = "다음",
+        onClick = onNext,
+    )
+}
+
+@Composable
+private fun ProfileEditPageTwoOverlay(
+    profile: ProfileRes,
+    updating: Boolean,
+    newPassword: String,
+    confirmPassword: String,
+    onNewPasswordChange: (String) -> Unit,
+    onConfirmPasswordChange: (String) -> Unit,
+    onChangePassword: () -> Unit,
+    onPrev: () -> Unit,
+    sx: (Float) -> androidx.compose.ui.unit.Dp,
+    sy: (Float) -> androidx.compose.ui.unit.Dp,
+) {
+    fun dx(px: Float) = sx(px + profileEditContentShiftX)
+    fun dy(px: Float) = sy(px + profileEditContentShiftY)
+    var alarmEnabled by rememberSaveable { mutableStateOf(true) }
+    var alarmHour by rememberSaveable { mutableStateOf(9) }
+    var alarmMinute by rememberSaveable { mutableStateOf(30) }
+    var showAlarmPicker by rememberSaveable { mutableStateOf(false) }
+    var selectedPurpose by rememberSaveable(profile.userId) {
+        mutableStateOf(profile.purposes.firstOrNull()?.let { current ->
+            ProfilePurposeOptions.firstOrNull { it.second == current }?.first
+        } ?: "steady")
+    }
+    var selectedInterests by rememberSaveable(profile.userId) {
+        mutableStateOf(profile.interests.filter { it in ProfileInterestOptions })
+    }
+    var showPurposePicker by rememberSaveable { mutableStateOf(false) }
+    var showInterestPicker by rememberSaveable { mutableStateOf(false) }
+    val alarmTime = "${alarmHour.toString().padStart(2, '0')}:${alarmMinute.toString().padStart(2, '0')}"
+    val purposeLabel = ProfilePurposeOptions.firstOrNull { it.first == selectedPurpose }?.second ?: "꾸준히 일기 써보기"
+    val interestsLabel = selectedInterests.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "관심사를 선택해 주세요"
+
+    if (showAlarmPicker) {
+        AlarmTimePickerDialog(
+            hour = alarmHour,
+            minute = alarmMinute,
+            onHourChange = { alarmHour = it },
+            onMinuteChange = { alarmMinute = it },
+            onDismiss = { showAlarmPicker = false },
+            onConfirm = { showAlarmPicker = false },
+        )
+    }
+    if (showPurposePicker) {
+        PurposeSelectionDialog(
+            selectedPurpose = selectedPurpose,
+            onSelect = {
+                selectedPurpose = it
+                showPurposePicker = false
+            },
+            onDismiss = { showPurposePicker = false },
+        )
+    }
+    if (showInterestPicker) {
+        InterestSelectionDialog(
+            selectedInterests = selectedInterests,
+            onToggle = { interest ->
+                selectedInterests =
+                    if (interest in selectedInterests) selectedInterests - interest else selectedInterests + interest
+            },
+            onDismiss = { showInterestPicker = false },
+            onConfirm = { showInterestPicker = false },
+        )
+    }
+
+    Text(
+        text = "비밀번호 변경",
+        modifier = Modifier.offset(x = dx(42f), y = dy(120f)),
+        fontFamily = AppBodyFamily,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFF1F140B),
+    )
+    ProfileLineField(
+        value = newPassword,
+        onValueChange = onNewPasswordChange,
+        modifier = Modifier
+            .offset(x = dx(44f), y = dy(164f))
+            .width(sx(212f)),
+    )
+    Underline(modifier = Modifier.offset(x = dx(44f), y = dy(205f)).width(sx(234f)))
+    ProfileLineField(
+        value = confirmPassword,
+        onValueChange = onConfirmPasswordChange,
+        modifier = Modifier
+            .offset(x = dx(44f), y = dy(246f))
+            .width(sx(212f)),
+    )
+    Underline(modifier = Modifier.offset(x = dx(44f), y = dy(287f)).width(sx(234f)))
+
+    listOf(
+        "관심사" to interestsLabel,
+        "사용 목적" to purposeLabel,
+    ).forEachIndexed { index, (title, value) ->
+        val baseY = when (index) {
+            0 -> 332f
+            else -> 428f
+        }
+        Text(
+            text = title,
+            modifier = Modifier.offset(x = dx(42f), y = dy(baseY)),
+            fontFamily = AppBodyFamily,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF1F140B),
+        )
+        Text(
+            text = value,
+            modifier = Modifier.offset(x = dx(42f), y = dy(baseY + 44f)),
+            fontFamily = AppBodyFamily,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF4A3418),
+        )
+    }
+
+    val alarmBaseY = 524f
+    Text(
+        text = "일기 알람 시간",
+        modifier = Modifier.offset(x = dx(42f), y = dy(alarmBaseY)),
+        fontFamily = AppBodyFamily,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFF1F140B),
+    )
+    AlarmToggle(
+        enabled = alarmEnabled,
+        onToggle = { alarmEnabled = !alarmEnabled },
+        modifier = Modifier
+            .offset(x = dx(255f), y = dy(alarmBaseY - 2f)),
+    )
+    Text(
+        text = alarmTime,
+        modifier = Modifier.offset(x = dx(42f), y = dy(alarmBaseY + 44f)),
+        fontFamily = AppBodyFamily,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        color = if (alarmEnabled) Color(0xFF4A3418) else Color(0xFF9C8C7A),
+    )
+
+    if (updating) {
+        Text(
+            text = "처리 중...",
+            modifier = Modifier.offset(x = dx(270f), y = dy(100f)),
+            fontFamily = AppBodyFamily,
+            fontSize = 13.sp,
+            color = Color(0xFF8B633B),
+        )
+    }
+
+    listOf(
+        Triple("변경", 231f, 118f),
+        Triple("변경", 231f, 330f),
+        Triple("변경", 231f, 425f),
+        Triple("변경", 231f, 560f),
+    ).forEachIndexed { index, item ->
+        ActionButton(
+            modifier = Modifier
+                .offset(x = dx(item.second), y = dy(item.third))
+                .width(sx(72f))
+                .height(sy(32f)),
+            label = item.first,
+            enabled = if (index == 3) alarmEnabled else true,
+            onClick = {
+                if (index == 3 && !alarmEnabled) return@ActionButton
+                when (index) {
+                    0 -> onChangePassword()
+                    3 -> showAlarmPicker = true
+                    1 -> showInterestPicker = true
+                    else -> showPurposePicker = true
+                }
+            },
+        )
+    }
+
+    WoodNavButton(
+        modifier = Modifier
+            .offset(x = dx(172f), y = dy(722f))
+            .width(sx(160f))
+            .height(sy(58f)),
+        imageRes = R.drawable.wood_left,
+        label = "이전",
+        onClick = onPrev,
+    )
+}
+
+@Composable
+private fun PurposeSelectionDialog(
+    selectedPurpose: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(360.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.calendar_event_popup_paper),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 28.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "사용 목적 선택",
+                    fontFamily = AppBodyFamily,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF4A3418),
+                )
+                ProfilePurposeOptions.forEach { (key, label) ->
+                    PurposeOptionCard(
+                        text = label,
+                        selected = selectedPurpose == key,
+                        onClick = { onSelect(key) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InterestSelectionDialog(
+    selectedInterests: List<String>,
+    onToggle: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(460.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.login_background2),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "관심사 선택",
+                    fontFamily = AppBodyFamily,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF4A3418),
+                )
+                FlowRow(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    maxItemsInEachRow = 4,
+                ) {
+                    ProfileInterestOptions.forEach { interest ->
+                        ProfileInterestChip(
+                            text = interest,
+                            selected = interest in selectedInterests,
+                            onClick = { onToggle(interest) },
+                        )
+                    }
+                }
+                ActionButton(
+                    modifier = Modifier
+                        .width(92.dp)
+                        .height(42.dp),
+                    label = "완료",
+                    onClick = onConfirm,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PurposeOptionCard(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(66.dp)
+            .background(
+                color = if (selected) Color(0xFFFFFCF6) else Color(0xFFFFFBF7),
+                shape = shape,
+            )
+            .border(2.dp, if (selected) Color(0xFFB18259) else Color(0xFFE6D4C0), shape)
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = text,
+            fontFamily = AppBodyFamily,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF2B1F15),
+        )
+    }
+}
+
+@Composable
+private fun ProfileInterestChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = Modifier
+            .height(40.dp)
+            .background(
+                color = if (selected) Color(0xFFF8F0E4) else Color(0xFFFFFBF6),
+                shape = shape,
+            )
+            .border(2.dp, if (selected) Color(0xFFB18259) else Color(0xFFD8C0A4), shape)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = Color(0xFF221A14),
+            fontFamily = AppBodyFamily,
+            fontSize = 16.sp,
+        )
+    }
+}
+
+@Composable
+private fun ProfileLineField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        textStyle = TextStyle(
+            fontFamily = AppBodyFamily,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF1F140B),
+        ),
+        singleLine = true,
+    )
+}
+
+@Composable
+private fun Underline(modifier: Modifier) {
+    Image(
+        painter = painterResource(id = R.drawable.signup1_line),
+        contentDescription = null,
+        modifier = modifier.height(2.dp),
+        contentScale = ContentScale.FillBounds,
+    )
+}
+
+@Composable
+private fun ActionButton(
+    modifier: Modifier,
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val fontSize = when (label) {
+        "저장" -> 21.sp
+        else -> 16.sp
+    }
+    Box(
+        modifier = modifier
+            .alpha(if (enabled) 1f else 0.45f)
+            .background(Color(0xFFF9F2E4), RoundedCornerShape(18.dp))
+            .border(2.dp, Color(0xFFB88454), RoundedCornerShape(18.dp))
+            .clickable(enabled = enabled) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontFamily = AppBodyFamily,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF4A3418),
+        )
+    }
+}
+
+@Composable
+private fun AlarmToggle(
+    enabled: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.selectable(selected = enabled, onClick = onToggle),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .background(
+                    color = if (enabled) Color(0xFFD1B39A) else Color(0xFFE8D9CA),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                )
+                .clickable(onClick = onToggle),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (enabled) {
+                Canvas(
+                    modifier = Modifier
+                        .requiredSize(34.dp)
+                        .offset(x = 2.dp, y = (-2).dp),
+                ) {
+                    val stroke = size.minDimension * 0.16f
+                    drawLine(
+                        color = Color.Black,
+                        start = androidx.compose.ui.geometry.Offset(size.width * 0.16f, size.height * 0.54f),
+                        end = androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height * 0.82f),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = Color.Black,
+                        start = androidx.compose.ui.geometry.Offset(size.width * 0.40f, size.height * 0.82f),
+                        end = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.18f),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlarmTimePickerDialog(
+    hour: Int,
+    minute: Int,
+    onHourChange: (Int) -> Unit,
+    onMinuteChange: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(280.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.calendar_event_popup_paper),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 28.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "알람 시간 설정",
+                    fontFamily = AppBodyFamily,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF4A3418),
+                )
+                AlarmTimeWheelPicker(
+                    hour = hour,
+                    minute = minute,
+                    onHourChange = onHourChange,
+                    onMinuteChange = onMinuteChange,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ActionButton(
+                        modifier = Modifier
+                            .width(86.dp)
+                            .height(42.dp),
+                        label = "취소",
+                        onClick = onDismiss,
+                    )
+                    ActionButton(
+                        modifier = Modifier
+                            .width(86.dp)
+                            .height(42.dp),
+                        label = "확인",
+                        onClick = onConfirm,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlarmTimeWheelPicker(
+    hour: Int,
+    minute: Int,
+    onHourChange: (Int) -> Unit,
+    onMinuteChange: (Int) -> Unit,
+) {
+    val context = LocalContext.current
+
+    AndroidView(
+        factory = {
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+
+                addView(
+                    buildAlarmNumberPicker(
+                        context = context,
+                        displayedValues = (0..23).map { it.toString().padStart(2, '0') }.toTypedArray(),
+                        initialValue = hour,
+                        onValueChanged = onHourChange,
+                    ),
+                )
+
+                addView(
+                    buildAlarmNumberPicker(
+                        context = context,
+                        displayedValues = (0..59).map { it.toString().padStart(2, '0') }.toTypedArray(),
+                        initialValue = minute,
+                        onValueChanged = onMinuteChange,
+                    ),
+                )
+            }
+        },
+        update = { container ->
+            (container.getChildAt(0) as? NumberPicker)?.value = hour
+            (container.getChildAt(1) as? NumberPicker)?.value = minute
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp),
+    )
+}
+
+private fun buildAlarmNumberPicker(
+    context: android.content.Context,
+    displayedValues: Array<String>,
+    initialValue: Int,
+    onValueChanged: (Int) -> Unit,
+): NumberPicker {
+    val pickerTypeface = ResourcesCompat.getFont(context, R.font.memoment_kkukkukk) ?: Typeface.DEFAULT
+
+    return NumberPicker(context).apply {
+        minValue = 0
+        maxValue = displayedValues.lastIndex
+        value = initialValue.coerceIn(minValue, maxValue)
+        wrapSelectorWheel = true
+        descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
+        setDisplayedValues(displayedValues)
+        setOnValueChangedListener { _, _, newVal -> onValueChanged(newVal) }
+        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = 8
+            marginEnd = 8
+        }
+
+        try {
+            val field = NumberPicker::class.java.getDeclaredField("mSelectionDividerHeight")
+            field.isAccessible = true
+            field.set(this, 2)
+        } catch (_: Exception) {
+        }
+
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child is EditText) {
+                child.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                child.setTextColor(android.graphics.Color.parseColor("#4A3418"))
+                child.textSize = 20f
+                child.typeface = pickerTypeface
+            }
+        }
+    }
+}
+
+@Composable
+private fun WoodNavButton(
+    modifier: Modifier,
+    imageRes: Int,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val labelOffset = when (label) {
+        "다음" -> DpOffset((-10).dp, (-3).dp)
+        else -> DpOffset(0.dp, 0.dp)
+    }
+    Box(
+        modifier = modifier.clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(id = imageRes),
+            contentDescription = label,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillBounds,
+        )
+        Text(
+            text = label,
+            modifier = Modifier.offset(x = labelOffset.x, y = labelOffset.y),
+            fontFamily = AppBodyFamily,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF4A3418),
+        )
+    }
+}
+
+@Composable
+private fun ProfileEditMessageDialog(
+    message: String,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.calendar_event_popup_paper),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 28.dp, vertical = 28.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = AppBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    textAlign = TextAlign.Center,
+                    color = Color(0xFF4A3418),
+                )
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.padding(top = 18.dp),
+                ) {
+                    Text("확인", fontFamily = AppBodyFamily)
+                }
+            }
+        }
+    }
+}

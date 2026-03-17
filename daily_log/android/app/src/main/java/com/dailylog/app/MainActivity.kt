@@ -23,14 +23,18 @@ import com.dailylog.data.remote.SessionStore
 import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.api.RetrofitProvider
 import com.dailylog.data.remote.dto.DiaryEntryRes
+import com.dailylog.data.remote.dto.ProfileRes
 import com.dailylog.ui.*
 import com.dailylog.ui.screens.CustomCalendarScreen
 import com.dailylog.ui.screens.CustomDiaryScreen
+import com.dailylog.ui.screens.CustomProfileEditScreen
+import com.dailylog.ui.screens.CustomProfileScreen
 import com.dailylog.ui.screens.DevHubDestination
 import com.dailylog.ui.screens.DevHubScreen
 import com.dailylog.ui.screens.DiaryResultScreen
 import com.dailylog.ui.screens.DiaryWriteScreen
 import com.dailylog.ui.screens.MainRoomHomeScreen
+import com.dailylog.ui.screens.MainRoomTutorialScreen
 import com.dailylog.util.SttManager
 import com.dailylog.util.TtsManager
 import kotlinx.coroutines.launch
@@ -109,7 +113,68 @@ class MainActivity : ComponentActivity() {
 
 private enum class AppScreen {
     DEV_HUB, SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING,
-    HOME, CHECKIN, DIARY, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR, PROFILE, INSIGHT_GRAPH,
+    HOME, HOME_TUTORIAL, CHECKIN, DIARY, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR, PROFILE, PROFILE_EDIT, INSIGHT_GRAPH,
+}
+
+private fun buildMockProfileDashboard(
+    weekStart: LocalDate,
+    monthCursor: YearMonth,
+    weeklyFilters: List<String>,
+    monthlyFilters: List<String>,
+): ProfileDashboardData {
+    return ProfileDashboardData(
+        representativeEmotion = "happy",
+        streakDays = 7,
+        weeklyTitle = "${weekStart.monthValue}월 ${((weekStart.dayOfMonth + weekStart.withDayOfMonth(1).dayOfWeek.value - 2) / 7) + 1}주차",
+        monthlyTitle = "${monthCursor.year}년 ${monthCursor.monthValue}월",
+        weeklyPoints = (0..6).map { offset ->
+            ProfileGraphPoint(
+                date = weekStart.plusDays(offset.toLong()),
+                values = mapOf(
+                    "happy" to listOf(0.7f, 0.55f, 0.82f, 0.46f, 0.74f, 0.63f, 0.88f)[offset],
+                    "joy" to listOf(0.58f, 0.41f, 0.72f, 0.51f, 0.67f, 0.59f, 0.79f)[offset],
+                    "ease" to listOf(0.49f, 0.62f, 0.45f, 0.71f, 0.57f, 0.77f, 0.61f)[offset],
+                    "sad" to listOf(0.18f, 0.24f, 0.12f, 0.31f, 0.17f, 0.22f, 0.15f)[offset],
+                    "angry" to listOf(0.08f, 0.11f, 0.05f, 0.13f, 0.09f, 0.07f, 0.06f)[offset],
+                    "surprised" to listOf(0.22f, 0.19f, 0.26f, 0.21f, 0.29f, 0.18f, 0.24f)[offset],
+                    "fearful" to listOf(0.1f, 0.09f, 0.07f, 0.14f, 0.08f, 0.13f, 0.1f)[offset],
+                    "disgust" to listOf(0.03f, 0.05f, 0.02f, 0.06f, 0.04f, 0.03f, 0.02f)[offset],
+                    "stability" to listOf(0.61f, 0.66f, 0.58f, 0.69f, 0.63f, 0.74f, 0.67f)[offset],
+                    "achievement" to listOf(0.52f, 0.49f, 0.71f, 0.46f, 0.64f, 0.57f, 0.76f)[offset],
+                    "energy" to listOf(0.55f, 0.44f, 0.68f, 0.48f, 0.72f, 0.59f, 0.74f)[offset],
+                    "connection" to listOf(0.47f, 0.39f, 0.63f, 0.41f, 0.58f, 0.52f, 0.69f)[offset],
+                )
+            )
+        },
+        monthlyPoints = (1..monthCursor.lengthOfMonth()).map { day ->
+            val base = (((day % 6) + 3) / 10f).coerceIn(0.25f, 0.9f)
+            ProfileGraphPoint(
+                date = monthCursor.atDay(day),
+                values = mapOf(
+                    "happy" to base,
+                    "joy" to (base - 0.08f).coerceAtLeast(0.2f),
+                    "ease" to (0.95f - base / 2f).coerceIn(0.2f, 0.9f),
+                    "sad" to (0.45f - base / 3f).coerceIn(0.05f, 0.4f),
+                    "angry" to (0.25f - base / 4f).coerceIn(0.03f, 0.22f),
+                    "surprised" to (base - 0.18f).coerceIn(0.1f, 0.7f),
+                    "fearful" to (0.3f - base / 5f).coerceIn(0.04f, 0.22f),
+                    "disgust" to (0.12f - base / 8f).coerceIn(0.01f, 0.1f),
+                    "stability" to (0.88f - base / 3f).coerceIn(0.3f, 0.9f),
+                    "achievement" to (base - 0.04f).coerceIn(0.2f, 0.9f),
+                    "energy" to (base + 0.02f).coerceIn(0.2f, 0.92f),
+                    "connection" to (base - 0.1f).coerceIn(0.18f, 0.8f),
+                )
+            )
+        },
+        weeklyFilters = weeklyFilters,
+        monthlyFilters = monthlyFilters,
+    )
+}
+
+private fun toggleMockFilter(current: List<String>, key: String): List<String> {
+    if (key in current) return current - key
+    if (current.size >= 3) return current
+    return current + key
 }
 
 @Composable
@@ -121,7 +186,11 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     val sttManager   = remember { SttManager(context) }
     val ttsManager   = remember { TtsManager(context) }
 
-    var screen      by remember { mutableStateOf(AppScreen.DEV_HUB) }
+    var screen      by remember {
+        mutableStateOf(
+            if (sessionStore.userId().isNullOrBlank()) AppScreen.PROFILE else AppScreen.DEV_HUB
+        )
+    }
     var userId      by remember { mutableStateOf<String?>(null) }
     var todayEntry  by remember { mutableStateOf<DiaryEntryRes?>(null) }
     var activeDiary by remember { mutableStateOf<DiaryEntryRes?>(null) }
@@ -273,6 +342,7 @@ private fun MainContent(
     context: android.content.Context,
 ) {
     val scope = rememberCoroutineScope()
+    val useMockProfile = userId.isBlank()
 
     val checkinVm: CheckinViewModel         = viewModel(factory = CheckinViewModelFactory(api, userId, context))
     val feedbackVm: FeedbackViewModel       = viewModel(factory = FeedbackViewModelFactory(api, userId, context))
@@ -292,12 +362,42 @@ private fun MainContent(
     val calHolidayDates  by calendarVm.holidayDates.collectAsStateWithLifecycle()
     val calHolidayNames  by calendarVm.holidayNames.collectAsStateWithLifecycle()
     val profileState     by profileVm.state.collectAsStateWithLifecycle()
+    val profileDashboard by profileVm.dashboard.collectAsStateWithLifecycle()
     val updating         by profileVm.updating.collectAsStateWithLifecycle()
     val prevDayState     by prevDayVm.state.collectAsStateWithLifecycle()
     val diaryEditState   by diaryVm.editState.collectAsStateWithLifecycle()
     val insightState     by insightVm.state.collectAsStateWithLifecycle()
     val insightRange     by insightVm.range.collectAsStateWithLifecycle()
     val insightAxis      by insightVm.selectedAxis.collectAsStateWithLifecycle()
+    var mockWeekStart by remember { mutableStateOf(LocalDate.of(2026, 3, 16)) }
+    var mockMonthCursor by remember { mutableStateOf(YearMonth.of(2026, 3)) }
+    var mockWeeklyFilters by remember { mutableStateOf(listOf("happy", "joy", "ease")) }
+    var mockMonthlyFilters by remember { mutableStateOf(listOf("happy", "joy", "ease")) }
+    val mockProfileState = remember {
+        ProfileUiState.Ready(
+            ProfileRes(
+                userId = "mock-user",
+                username = "mock_profile",
+                nickname = "김싸피",
+                name = "김싸피",
+                gender = "여성",
+                birthDate = "2000-01-01",
+                job = "대학생",
+                region = "서울",
+                createdAt = "2026-03-17T09:00:00",
+                purposes = listOf("꾸준히 기록하기"),
+                interests = listOf("독서", "산책"),
+            )
+        )
+    }
+    val mockProfileDashboard = remember(mockWeeklyFilters, mockMonthlyFilters) {
+        buildMockProfileDashboard(
+            weekStart = mockWeekStart,
+            monthCursor = mockMonthCursor,
+            weeklyFilters = mockWeeklyFilters,
+            monthlyFilters = mockMonthlyFilters,
+        )
+    }
 
     // ci-f-001: 홈 진입 시 전날 성과 체크
     LaunchedEffect(screen) {
@@ -330,7 +430,7 @@ private fun MainContent(
             todayEntry         = todayEntry,
             nickname           = sessionStore.nickname(),
             onViewProfile      = { onScreen(AppScreen.PROFILE) },
-            onViewTutorial     = { onScreen(AppScreen.ONBOARDING) },
+            onViewTutorial     = { onScreen(AppScreen.HOME_TUTORIAL) },
             onStartCheckin     = { onScreen(AppScreen.DIARY_WRITE) },
             onViewDiary        = {
                 scope.launch {
@@ -342,6 +442,10 @@ private fun MainContent(
                 }
             },
             onViewCalendar     = { onScreen(AppScreen.CALENDAR) },
+        )
+
+        AppScreen.HOME_TUTORIAL -> MainRoomTutorialScreen(
+            onClose = { onScreen(AppScreen.HOME) },
         )
 
         AppScreen.CHECKIN -> CheckinScreen(
@@ -434,38 +538,40 @@ private fun MainContent(
             onBack         = { onScreen(AppScreen.HOME) },
         )
 
-        AppScreen.PROFILE -> ProfileScreen(
-            profileState     = profileState,
-            updating         = updating,
-            onUpdateProfile  = { nick, gender, name, job ->
-                profileVm.updateProfile(nick, gender, name, job) { _ -> }
+        AppScreen.PROFILE -> CustomProfileScreen(
+            profileState = if (useMockProfile) mockProfileState else profileState,
+            dashboard = if (useMockProfile) mockProfileDashboard else profileDashboard,
+            updating = if (useMockProfile) false else updating,
+            onOpenEdit = { onScreen(AppScreen.PROFILE_EDIT) },
+            onToggleWeeklyFilter = if (useMockProfile) {
+                { key -> mockWeeklyFilters = toggleMockFilter(mockWeeklyFilters, key) }
+            } else profileVm::toggleWeeklyFilter,
+            onToggleMonthlyFilter = if (useMockProfile) {
+                { key -> mockMonthlyFilters = toggleMockFilter(mockMonthlyFilters, key) }
+            } else profileVm::toggleMonthlyFilter,
+            onPrevWeek = if (useMockProfile) ({ mockWeekStart = mockWeekStart.minusWeeks(1) }) else profileVm::prevWeek,
+            onNextWeek = if (useMockProfile) ({ mockWeekStart = mockWeekStart.plusWeeks(1) }) else profileVm::nextWeek,
+            onPrevMonth = if (useMockProfile) ({ mockMonthCursor = mockMonthCursor.minusMonths(1) }) else profileVm::prevMonth,
+            onNextMonth = if (useMockProfile) ({ mockMonthCursor = mockMonthCursor.plusMonths(1) }) else profileVm::nextMonth,
+            onBack = { onScreen(if (useMockProfile) AppScreen.DEV_HUB else AppScreen.HOME) },
+        )
+
+        AppScreen.PROFILE_EDIT -> CustomProfileEditScreen(
+            profileState = if (useMockProfile) mockProfileState else profileState,
+            updating = if (useMockProfile) false else updating,
+            onSaveProfile = { name, job, region ->
+                if (!useMockProfile) {
+                    profileVm.updateProfile(null, null, name, job, region) { _ -> }
+                }
             },
             onChangePassword = { cur, new, onDone ->
-                profileVm.changePassword(cur, new, onDone)
-            },
-            onLogout = {
-                // us-f-007: 서버 FCM 토큰 무효화 후 로그아웃
-                scope.launch {
-                    val fcmToken = sessionStore.fcmToken()
-                    runCatching {
-                        if (!fcmToken.isNullOrBlank()) {
-                            api.logout(mapOf("fcmToken" to fcmToken))
-                        } else {
-                            api.logout()
-                        }
-                    }
-                    sessionStore.clear()
-                    RetrofitProvider.invalidate()
-                    onScreen(AppScreen.LOGIN)
+                if (useMockProfile) {
+                    onDone(true, "목업 모드")
+                } else {
+                    profileVm.changePassword(cur, new, onDone)
                 }
             },
-            onDeleteAccount = { onDone ->
-                profileVm.deleteAccount { ok ->
-                    if (ok) onScreen(AppScreen.LOGIN)
-                    onDone(ok)
-                }
-            },
-            onBack = { onScreen(AppScreen.HOME) },
+            onBack = { onScreen(AppScreen.PROFILE) },
         )
 
         // 인사이트 그래프 화면
