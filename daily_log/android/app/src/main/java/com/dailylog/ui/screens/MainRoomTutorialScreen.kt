@@ -3,6 +3,7 @@ package com.dailylog.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -13,13 +14,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,15 +76,15 @@ private val HomeTutorialSteps = listOf(
         description = "일기 작성을 도와주는 캐릭터입니다.\n터치로 대화를 시작할 수 있습니다.",
     ),
     HomeTutorialStep(
-        drawableId = R.drawable.wood_table,
-        x = 168f,
-        y = 648f,
-        width = 124f,
-        height = 70f,
+        drawableId = R.drawable.diary,
+        x = 187f,
+        y = 644f,
+        width = 80f,
+        height = 38f,
         bubbleX = 74f,
         bubbleY = 352f,
         bubbleWidth = 236f,
-        description = "탁자 위 일기장을 누르면 최근 일기를\n빠르게 확인할 수 있습니다.",
+        description = "일기장을 누르면 최근 일기를\n빠르게 확인할 수 있습니다.",
     ),
     HomeTutorialStep(
         drawableId = R.drawable.wall_calendar,
@@ -109,6 +114,8 @@ private val HomeTutorialSteps = listOf(
 fun MainRoomTutorialScreen(
     onClose: () -> Unit,
 ) {
+    BackHandler(onBack = onClose)
+
     var stepIndex by rememberSaveable { mutableStateOf(0) }
     val step = HomeTutorialSteps[stepIndex]
 
@@ -123,8 +130,45 @@ fun MainRoomTutorialScreen(
         MainRoomScene(
             sx = ::sx,
             sy = ::sy,
-            dimmed = true,
             menuExpanded = false,
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(3f),
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            if (stepIndex > 0) stepIndex -= 1
+                        },
+                    ),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            if (stepIndex < HomeTutorialSteps.lastIndex) stepIndex += 1
+                        },
+                    ),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(2f)
+                .background(Color(0xCC000000)),
         )
 
         TutorialHighlight(
@@ -139,14 +183,35 @@ fun MainRoomTutorialScreen(
             sy = ::sy,
         )
 
-        Row(
+        if (stepIndex > 0) {
+            TutorialArrowButton(
+                modifier = Modifier
+                    .zIndex(6f)
+                    .align(Alignment.CenterStart)
+                    .offset(x = sx(14f)),
+                direction = ArrowDirection.Left,
+                onClick = { stepIndex -= 1 },
+            )
+        }
+
+        if (stepIndex < HomeTutorialSteps.lastIndex) {
+            TutorialArrowButton(
+                modifier = Modifier
+                    .zIndex(6f)
+                    .align(Alignment.CenterEnd)
+                    .offset(x = -sx(14f)),
+                direction = ArrowDirection.Right,
+                onClick = { stepIndex += 1 },
+            )
+        }
+
+        Box(
             modifier = Modifier
+                .zIndex(6f)
                 .align(Alignment.BottomCenter)
                 .offset(y = -sy(28f))
-                .background(Color(0xFDFBF7F1), RoundedCornerShape(20.dp))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .background(Color(0xFDFBF7F1), RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Text(
                 text = "${stepIndex + 1}/${HomeTutorialSteps.size}",
@@ -154,18 +219,24 @@ fun MainRoomTutorialScreen(
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF4A3418),
             )
-            TutorialActionText(
-                label = if (stepIndex == 0) "닫기" else "이전",
-                onClick = { if (stepIndex == 0) onClose() else stepIndex -= 1 },
-            )
-            TutorialActionText(
-                label = if (stepIndex == HomeTutorialSteps.lastIndex) "완료" else "다음",
-                onClick = {
-                    if (stepIndex == HomeTutorialSteps.lastIndex) onClose()
-                    else stepIndex += 1
-                },
-            )
         }
+
+        Image(
+            painter = painterResource(id = R.drawable.exit_button),
+            contentDescription = "도움말 닫기",
+            modifier = Modifier
+                .zIndex(6f)
+                .align(Alignment.BottomEnd)
+                .offset(x = -sx(18f), y = -sy(26f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClose,
+                )
+                .width(sx(62f))
+                .height(sy(62f)),
+            contentScale = ContentScale.FillBounds,
+        )
     }
 }
 
@@ -173,21 +244,17 @@ fun MainRoomTutorialScreen(
 private fun MainRoomScene(
     sx: (Float) -> Dp,
     sy: (Float) -> Dp,
-    dimmed: Boolean,
     menuExpanded: Boolean,
 ) {
-    val sceneAlpha = if (dimmed) 0.25f else 1f
-
     Box(modifier = Modifier.fillMaxSize()) {
         Image(
             painter = painterResource(id = R.drawable.room_background),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize(),
-            alpha = sceneAlpha,
         )
 
-        TutorialSceneImage(R.drawable.wall_calendar, sx(33f), sy(116f), sx(118f), sy(163f), sceneAlpha)
+        TutorialSceneImage(R.drawable.wall_calendar, sx(33f), sy(116f), sx(118f), sy(163f))
 
         Box(
             modifier = Modifier
@@ -205,30 +272,27 @@ private fun MainRoomScene(
                     .offset(y = sy(3f))
                     .width(sx(104f))
                     .height(sy(102f)),
-                alpha = sceneAlpha,
             )
             Image(
                 painter = painterResource(id = R.drawable.window_culten),
                 contentDescription = null,
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier.fillMaxSize(),
-                alpha = sceneAlpha,
             )
         }
 
-        TutorialSceneImage(R.drawable.rug, ((sx(390f) - sx(461f)) / 2), sy(652f), sx(461f), sy(162f), sceneAlpha)
-        TutorialSceneImage(R.drawable.flowerpot, sx(9f), sy(637f), sx(45f), sy(66f), sceneAlpha)
-        TutorialSceneImage(R.drawable.circular_sofa, sx(253f), sy(619f), sx(122f), sy(79f), sceneAlpha)
-        TutorialSceneImage(R.drawable.cat, sx(77f), sy(626f), sx(87f), sy(122f), sceneAlpha)
-        TutorialSceneImage(R.drawable.wood_table, sx(168f), sy(648f), sx(124f), sy(70f), sceneAlpha)
-        TutorialSceneImage(R.drawable.diary, sx(187f), sy(644f), sx(80f), sy(38f), sceneAlpha, zIndex = 1f)
+        TutorialSceneImage(R.drawable.rug, ((sx(390f) - sx(461f)) / 2), sy(652f), sx(461f), sy(162f))
+        TutorialSceneImage(R.drawable.flowerpot, sx(9f), sy(637f), sx(45f), sy(66f))
+        TutorialSceneImage(R.drawable.circular_sofa, sx(253f), sy(619f), sx(122f), sy(79f))
+        TutorialSceneImage(R.drawable.cat, sx(77f), sy(626f), sx(87f), sy(122f))
+        TutorialSceneImage(R.drawable.wood_table, sx(168f), sy(648f), sx(124f), sy(70f))
+        TutorialSceneImage(R.drawable.diary, sx(187f), sy(644f), sx(80f), sy(38f), zIndex = 1f)
         TutorialSceneImage(
             if (menuExpanded) R.drawable.arrow_up_button else R.drawable.arrow_down_button,
             sx(280f),
             sy(23f),
             sx(80f),
             sy(80f),
-            sceneAlpha,
             zIndex = 3f,
         )
     }
@@ -241,7 +305,6 @@ private fun TutorialSceneImage(
     y: Dp,
     width: Dp,
     height: Dp,
-    alpha: Float,
     zIndex: Float = 0f,
 ) {
     Image(
@@ -253,7 +316,6 @@ private fun TutorialSceneImage(
             .offset(x = x, y = y)
             .width(width)
             .height(height),
-        alpha = alpha,
     )
 }
 
@@ -269,7 +331,6 @@ private fun TutorialHighlight(
         y = sy(step.y),
         width = sx(step.width),
         height = sy(step.height),
-        alpha = 1f,
         zIndex = 4f,
     )
     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -330,21 +391,37 @@ private fun TutorialBubble(
     }
 }
 
+private enum class ArrowDirection { Left, Right }
+
 @Composable
-private fun TutorialActionText(
-    label: String,
+private fun TutorialArrowButton(
+    modifier: Modifier = Modifier,
+    direction: ArrowDirection,
     onClick: () -> Unit,
 ) {
-    Text(
-        text = label,
-        modifier = Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            onClick = onClick,
-        ),
-        fontFamily = AppBodyFamily,
-        fontWeight = FontWeight.Bold,
-        color = Color(0xFF7A562D),
+    val triangleShape = GenericShape { size, _ ->
+        if (direction == ArrowDirection.Left) {
+            moveTo(size.width, 0f)
+            lineTo(0f, size.height / 2f)
+            lineTo(size.width, size.height)
+        } else {
+            moveTo(0f, 0f)
+            lineTo(size.width, size.height / 2f)
+            lineTo(0f, size.height)
+        }
+        close()
+    }
+
+    Box(
+        modifier = modifier
+            .size(28.dp)
+            .background(Color(0xFFF7EEDF), triangleShape)
+            .border(1.5.dp, Color(0xFFD6B788), triangleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
     )
 }
 

@@ -431,6 +431,7 @@ private fun MainContent(
             nickname           = sessionStore.nickname(),
             onViewProfile      = { onScreen(AppScreen.PROFILE) },
             onViewTutorial     = { onScreen(AppScreen.HOME_TUTORIAL) },
+            onOpenTempPage     = { onScreen(AppScreen.DEV_HUB) },
             onStartCheckin     = { onScreen(AppScreen.DIARY_WRITE) },
             onViewDiary        = {
                 scope.launch {

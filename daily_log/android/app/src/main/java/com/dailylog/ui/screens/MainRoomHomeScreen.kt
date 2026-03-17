@@ -45,6 +45,7 @@ fun MainRoomHomeScreen(
     nickname: String?,
     onViewProfile: () -> Unit,
     onViewTutorial: () -> Unit,
+    onOpenTempPage: () -> Unit,
     onStartCheckin: () -> Unit,
     onViewDiary: () -> Unit,
     onViewCalendar: () -> Unit,
@@ -104,6 +105,17 @@ fun MainRoomHomeScreen(
                     onClick = {
                         isMenuExpanded = false
                         onViewTutorial()
+                    },
+                )
+                Spacer(modifier = Modifier.height(sy(8f)))
+                HomeMenuButton(
+                    label = "임시 페이지",
+                    iconId = R.drawable.tutorial_menu_icon,
+                    width = sx(178f),
+                    height = sy(56f),
+                    onClick = {
+                        isMenuExpanded = false
+                        onOpenTempPage()
                     },
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
@@ -217,12 +229,11 @@ fun MainRoomHomeScreen(
 
         SceneObject(
             drawableId = R.drawable.wood_table,
-            contentDescription = "최근 일기 보기",
+            contentDescription = null,
             x = sx(168f),
             y = sy(648f),
             width = sx(124f),
             height = sy(70f),
-            onClick = if (todayEntry != null) onViewDiary else null,
         )
 
         SceneObject(
@@ -334,6 +345,7 @@ private fun MainRoomHomeScreenPreview() {
             nickname = "하루",
             onViewProfile = {},
             onViewTutorial = {},
+            onOpenTempPage = {},
             onStartCheckin = {},
             onViewDiary = {},
             onViewCalendar = {},
