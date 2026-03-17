@@ -6,7 +6,8 @@ import com.dailylog.api.domains.recommendation.adapter.in.web.dto.FeedbackRespon
 import java.util.UUID;
 
 public interface FeedbackUseCase {
-    FeedbackResponse.TodayRecommendations getToday(UUID userId, String dateLocal);
+    FeedbackResponse.TodayRecommendation getToday(UUID userId, String dateLocal);
+    FeedbackResponse.PendingStatus getPending(UUID userId);
     void rate(UUID userId, FeedbackRequest.Rate request);
-    void complete(UUID userId, FeedbackRequest.Complete request);
+    void generateRecommendation(UUID userId, Integer sessionId);
 }

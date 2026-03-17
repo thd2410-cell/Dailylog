@@ -7,6 +7,7 @@
         SELECT insight_id, session_id, user_id,
                ekman_emotions::text AS ekman_emotions_json,
                wellness_scores::text AS wellness_scores_json,
+               six_state_scores::text AS six_state_scores_json,
                selected_axis
         FROM daily_insights
         WHERE session_id = #{sessionId}
@@ -16,6 +17,7 @@
         SELECT di.insight_id, di.session_id, di.user_id,
                di.ekman_emotions::text AS ekman_emotions_json,
                di.wellness_scores::text AS wellness_scores_json,
+               di.six_state_scores::text AS six_state_scores_json,
                di.selected_axis
         FROM daily_insights di
         JOIN conversation_sessions cs ON di.session_id = cs.session_id
@@ -28,6 +30,7 @@
         SELECT di.insight_id, di.session_id, di.user_id,
                di.ekman_emotions::text AS ekman_emotions_json,
                di.wellness_scores::text AS wellness_scores_json,
+               di.six_state_scores::text AS six_state_scores_json,
                di.selected_axis,
                cs.session_date
         FROM daily_insights di
@@ -39,8 +42,11 @@
 
     <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.DailyInsight"
             useGeneratedKeys="true" keyProperty="insightId" keyColumn="insight_id">
-        INSERT INTO daily_insights (session_id, user_id, ekman_emotions, wellness_scores, selected_axis)
-        VALUES (#{sessionId}, #{userId}, #{ekmanEmotionsJson}::jsonb, #{wellnessScoresJson}::jsonb, #{selectedAxis})
+        INSERT INTO daily_insights (session_id, user_id, ekman_emotions, wellness_scores, six_state_scores, selected_axis)
+        VALUES (
+            #{sessionId}, #{userId}, #{ekmanEmotionsJson}::jsonb, #{wellnessScoresJson}::jsonb,
+            #{sixStateScoresJson}::jsonb, #{selectedAxis}
+        )
     </insert>
 
 </mapper>

@@ -4,26 +4,30 @@
 <mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.BanditStatMapper">
 
     <select id="findBySelectedAxis" resultType="com.dailylog.api.domains.recommendation.domain.model.BanditStat">
-        SELECT stat_id, selected_axis, activity_id, success_count, failure_count
+        SELECT stat_id, selected_axis, activity_id, success_count, failure_count, alpha, beta, updated_at
         FROM bandit_stats
         WHERE selected_axis = #{selectedAxis}
     </select>
 
     <select id="findBySelectedAxisAndActivityId" resultType="com.dailylog.api.domains.recommendation.domain.model.BanditStat">
-        SELECT stat_id, selected_axis, activity_id, success_count, failure_count
+        SELECT stat_id, selected_axis, activity_id, success_count, failure_count, alpha, beta, updated_at
         FROM bandit_stats
         WHERE selected_axis = #{selectedAxis} AND activity_id = #{activityId}
     </select>
 
     <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.BanditStat"
             useGeneratedKeys="true" keyProperty="statId" keyColumn="stat_id">
-        INSERT INTO bandit_stats (selected_axis, activity_id, success_count, failure_count)
-        VALUES (#{selectedAxis}, #{activityId}, #{successCount}, #{failureCount})
+        INSERT INTO bandit_stats (selected_axis, activity_id, success_count, failure_count, alpha, beta, updated_at)
+        VALUES (#{selectedAxis}, #{activityId}, #{successCount}, #{failureCount}, #{alpha}, #{beta}, #{updatedAt})
     </insert>
 
     <update id="update" parameterType="com.dailylog.api.domains.recommendation.domain.model.BanditStat">
         UPDATE bandit_stats
-        SET success_count = #{successCount}, failure_count = #{failureCount}
+        SET success_count = #{successCount},
+            failure_count = #{failureCount},
+            alpha = #{alpha},
+            beta = #{beta},
+            updated_at = #{updatedAt}
         WHERE stat_id = #{statId}
     </update>
 

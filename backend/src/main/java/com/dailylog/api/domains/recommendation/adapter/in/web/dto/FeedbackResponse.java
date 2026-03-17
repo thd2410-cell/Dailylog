@@ -1,26 +1,42 @@
 package com.dailylog.api.domains.recommendation.adapter.in.web.dto;
 
-import com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
 
-import java.util.List;
-
 public class FeedbackResponse {
 
-    @Getter @Builder
-    public static class TodayRecommendations {
+    @Getter
+    @Builder
+    @Schema(description = "오늘 추천 응답")
+    public static class TodayRecommendation {
+        @Schema(description = "추천 ID", example = "21")
+        private Integer recId;
+
+        @Schema(description = "추천 활동 ID", example = "5")
+        private Integer activityId;
+
+        @Schema(description = "추천 활동 제목", example = "가벼운 스트레칭")
+        private String title;
+
+        @Schema(description = "추천 활동 설명", example = "5분 동안 목과 어깨를 풀어보세요.")
+        private String description;
+
+        @Schema(description = "오늘 대표 부족 축", example = "vitality")
         private String selectedAxis;
-        private String insightText;
-        private List<RecommendationItem> recommendations;
+
+        @Schema(description = "추천 이유 문구", example = "오늘의 부족 축을 보완하기 위해 가벼운 스트레칭을 추천합니다.")
+        private String reasonText;
     }
 
-    @Getter @Builder
-    public static class RecommendationItem {
-        private Integer recId;
-        private Integer activityId;
-        private String title;
-        private String description;
-        private String targetAxis;
+    @Getter
+    @Builder
+    @Schema(description = "전날 추천 평가 대기 여부 응답")
+    public static class PendingStatus {
+        @Schema(description = "전날 추천 평가가 남아 있으면 true", example = "true")
+        private boolean pending;
+
+        @Schema(description = "전날 평가해야 하는 추천 ID. 없으면 null", example = "21", nullable = true)
+        private Integer yesterdayRecId;
     }
 }
