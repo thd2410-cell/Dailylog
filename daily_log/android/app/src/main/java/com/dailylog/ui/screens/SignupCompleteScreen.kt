@@ -81,7 +81,7 @@ private fun SignupCompleteStage(
             .height(stageHeight),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.signup1_bg_table),
+            painter = painterResource(id = R.drawable.wood_table_background),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -190,7 +190,7 @@ private fun SignupCompleteProgressHeader(modifier: Modifier = Modifier) {
     }
 }
 
-@Preview(name = "Signup Complete Preview (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Signup Complete Preview (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Signup Complete Preview (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Signup Complete Preview (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable

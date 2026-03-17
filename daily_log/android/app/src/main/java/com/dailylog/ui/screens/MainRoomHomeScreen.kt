@@ -70,7 +70,7 @@ fun MainRoomHomeScreen(
 
         Column(
             modifier = Modifier
-                .offset(x = sx(182f), y = sy(23f))
+                .offset(x = sx(182f), y = sy(40f))
                 .width(sx(178f))
                 .zIndex(3f),
             horizontalAlignment = Alignment.End,
@@ -80,8 +80,8 @@ fun MainRoomHomeScreen(
                 contentDescription = "메뉴 열기",
                 x = 0.dp,
                 y = 0.dp,
-                width = sx(80f),
-                height = sy(80f),
+                width = sx(64f),
+                height = sy(64f),
                 onClick = { isMenuExpanded = !isMenuExpanded },
             )
 
@@ -225,17 +225,17 @@ fun MainRoomHomeScreen(
             contentDescription = null,
             x = sx(253f),
             y = sy(619f),
-            width = sx(122f),
-            height = sy(79f),
+            width = sx(134.2f),
+            height = sy(86.9f),
         )
 
         SceneObject(
             drawableId = R.drawable.cat,
             contentDescription = "고양이와 대화하기",
-            x = sx(77f),
-            y = sy(626f),
-            width = sx(87f),
-            height = sy(122f),
+            x = sx(38f),
+            y = sy(584f),
+            width = sx(120.06f),
+            height = sy(168.36f),
             onClick = onStartCheckin,
         )
 
@@ -244,8 +244,8 @@ fun MainRoomHomeScreen(
             contentDescription = null,
             x = sx(168f),
             y = sy(648f),
-            width = sx(124f),
-            height = sy(70f),
+            width = sx(136.4f),
+            height = sy(77f),
         )
 
         SceneObject(
@@ -253,8 +253,8 @@ fun MainRoomHomeScreen(
             contentDescription = "최근 일기 보기",
             x = sx(187f),
             y = sy(644f),
-            width = sx(80f),
-            height = sy(38f),
+            width = sx(92f),
+            height = sy(43.7f),
             onClick = if (todayEntry != null) onViewDiary else null,
             zIndex = 1f,
         )
@@ -346,7 +346,7 @@ private fun SceneObject(
     )
 }
 
-@Preview(name = "Main Room Home (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Main Room Home (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Main Room Home (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Main Room Home (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable

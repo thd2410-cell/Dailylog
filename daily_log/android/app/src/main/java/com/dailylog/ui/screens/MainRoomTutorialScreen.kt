@@ -425,7 +425,7 @@ private fun TutorialArrowButton(
     )
 }
 
-@Preview(name = "Main Room Tutorial (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Main Room Tutorial (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Main Room Tutorial (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Main Room Tutorial (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable

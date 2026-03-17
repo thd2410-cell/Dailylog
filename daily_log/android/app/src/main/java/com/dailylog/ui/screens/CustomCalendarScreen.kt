@@ -93,7 +93,7 @@ fun CustomCalendarScreen(
     val pawStamp = remember { resolveDrawableId(context, "paw_stamp", R.drawable.active_footprint) }
     val diaryComposeButton = remember { resolveDrawableId(context, "diary_compose_button", R.drawable.diary_write_menu_icon) }
     val calendarAddButton = remember { resolveDrawableId(context, "calendar_add_button", R.drawable.profile_menu_icon) }
-    val calendarScheduleCard = remember { resolveDrawableId(context, "calendar_schedule_card", R.drawable.signup1_bg_table) }
+    val calendarScheduleCard = remember { resolveDrawableId(context, "calendar_schedule_card", R.drawable.wood_table_background) }
     val calendarSpeechBubble = remember { resolveDrawableId(context, "calendar_speech_bubble", R.drawable.lightbrownbox) }
 
     LaunchedEffect(Unit) {
@@ -118,12 +118,13 @@ fun CustomCalendarScreen(
     ) {
         fun sx(px: Float): Dp = (maxWidth.value * (px / figmaCalendarWidth)).dp
         fun sy(px: Float): Dp = (maxHeight.value * (px / figmaCalendarHeight)).dp
+        val topSectionOffsetY = maxHeight * 0.02f
         val calendarGridX = sx(25.5f)
-        val calendarGridY = if (weekCount == 5) sy(140f) else sy(153f)
+        val calendarGridY = sy(140f) + topSectionOffsetY
         val calendarGridWidth = sx(341f)
-        val calendarGridHeight = if (weekCount == 5) sy(184f) else sy(210f)
-        val calendarBoardY = sy(117f)
-        val calendarBoardHeight = if (weekCount == 5) sy(210f) else sy(236f)
+        val calendarGridHeight = sy(184f)
+        val calendarBoardY = sy(117f) + topSectionOffsetY
+        val calendarBoardHeight = sy(210f)
         val monthHeaderFontSize = sy(14f).value.sp
 
         Image(
@@ -137,7 +138,7 @@ fun CustomCalendarScreen(
             drawableId = calendarBackButton,
             contentDescription = "뒤로가기",
             x = sx(18f),
-            y = sy(14f),
+            y = sy(14f) + topSectionOffsetY,
             width = sx(38f),
             height = sy(38f),
             onClick = onBack,
@@ -146,9 +147,9 @@ fun CustomCalendarScreen(
 
         Box(
             modifier = Modifier
-                .offset(x = sx(3f), y = sy(74f))
+                .offset(x = sx(3f), y = sy(74f) + topSectionOffsetY)
                 .width(sx(384f))
-                .height(if (weekCount == 5) sy(277f) else sy(312f))
+                .height(sy(277f))
                 .zIndex(0f),
         ) {
             Image(
@@ -164,7 +165,7 @@ fun CustomCalendarScreen(
             onPrev = onPrev,
             onNext = onNext,
             x = sx(120f),
-            y = sy(84f),
+            y = sy(84f) + topSectionOffsetY,
             width = sx(150f),
             arrowWidth = sx(22f),
             arrowHeight = sy(26f),
@@ -660,7 +661,7 @@ private fun resolveDrawableId(context: android.content.Context, name: String, fa
     return if (resolved != 0) resolved else fallback
 }
 
-@Preview(name = "Custom Calendar (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Custom Calendar (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Custom Calendar (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Custom Calendar (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable

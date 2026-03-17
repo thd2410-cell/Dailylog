@@ -209,9 +209,7 @@ fun DiaryResultScreen(
     var showPhotoSourceDialog by remember { mutableStateOf(false) }
     var showGraphPopup by remember { mutableStateOf(false) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
-    val background = remember {
-        resolveDiaryResultDrawableId(context, "diary_result_background", R.drawable.room_background)
-    }
+    val background = R.drawable.wood_table_background
     val book = remember {
         resolveDiaryResultDrawableId(context, "diary_book_open", R.drawable.signup1_page_sheet)
     }
@@ -242,9 +240,7 @@ fun DiaryResultScreen(
     val homeButton = remember {
         resolveDiaryResultDrawableId(context, "diary_home_button", R.drawable.profile_menu_icon)
     }
-    val graphPopupPaper = remember {
-        resolveDiaryResultDrawableId(context, "diary_graph_popup_paper", book)
-    }
+    val graphPopupPaper = R.drawable.login_background2
     val graphFrame = remember {
         resolveDiaryResultDrawableId(context, "hexagon_chart_frame", graphButton)
     }
@@ -874,7 +870,7 @@ private fun IconAssetButton(
     )
 }
 
-@Preview(name = "Diary Result (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Diary Result (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Diary Result (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Diary Result (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable

@@ -96,7 +96,7 @@ fun CustomProfileScreen(
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         Image(
-            painter = painterResource(id = R.drawable.signup1_bg_table),
+            painter = painterResource(id = R.drawable.wood_table_background),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds,
@@ -272,11 +272,13 @@ private fun GraphCard(
             contentScale = ContentScale.FillBounds,
         )
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp),
+                        .align(Alignment.Center)
+                        .offset(y = (-10).dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -308,7 +310,9 @@ private fun GraphCard(
                             .clickable(onClick = onNext),
                     )
                 }
-                Box {
+                Box(
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                ) {
                     FilterChip(
                         selected = selectedFilters.isNotEmpty(),
                         onClick = { filterExpanded = true },
@@ -648,7 +652,7 @@ private val PreviewDashboard = ProfileDashboardData(
     monthlyFilters = listOf("happy", "joy", "ease"),
 )
 
-@Preview(name = "Custom Profile (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Custom Profile (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Custom Profile (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Custom Profile (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable

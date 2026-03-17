@@ -40,69 +40,82 @@ fun RecommendationRatingDialog(
     var selectedScore by remember { mutableStateOf<Int?>(null) }
 
     Dialog(onDismissRequest = {}) {
-        Box(
+        RecommendationRatingDialogContent(
+            selectedScore = selectedScore,
+            onSelectScore = { selectedScore = it },
+            onSubmit = { selectedScore?.let(onSubmit) },
+        )
+    }
+}
+
+@Composable
+private fun RecommendationRatingDialogContent(
+    selectedScore: Int?,
+    onSelectScore: (Int) -> Unit,
+    onSubmit: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .width(320.dp)
+            .height(430.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.calendar_event_popup_paper),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillBounds,
+        )
+
+        Column(
             modifier = Modifier
-                .width(320.dp)
-                .height(430.dp),
-            contentAlignment = Alignment.Center,
+                .fillMaxSize()
+                .padding(horizontal = 28.dp, vertical = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.calendar_event_popup_paper),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.FillBounds,
+            Text(
+                text = "어제 추천하여 선택한\n활동을 했는지?",
+                modifier = Modifier.padding(top = 56.dp),
+                fontFamily = AppBodyFamily,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
             )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 28.dp, vertical = 26.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Row(
+                modifier = Modifier.padding(top = 75.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "어제 추천하여 선택한\n활동을 했는지?",
-                    modifier = Modifier.padding(top = 56.dp),
-                    fontFamily = AppBodyFamily,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Row(
-                    modifier = Modifier.padding(top = 75.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    for (starIndex in 0 until 5) {
-                        ScoreStar(
-                            score = selectedScore ?: 0,
-                            starIndex = starIndex,
-                            onSelect = { selectedScore = it },
-                        )
-                    }
+                for (starIndex in 0 until 5) {
+                    ScoreStar(
+                        score = selectedScore ?: 0,
+                        starIndex = starIndex,
+                        onSelect = onSelectScore,
+                    )
                 }
+            }
 
-                if (selectedScore != null) {
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 32.dp)
-                            .width(214.dp)
-                            .height(42.dp)
-                            .clickable { onSubmit(selectedScore!!) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.lightbrownbox),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.FillBounds,
-                        )
-                        Text(
-                            text = "제출",
-                            fontFamily = AppBodyFamily,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+            if (selectedScore != null) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 32.dp)
+                        .width(214.dp)
+                        .height(42.dp)
+                        .clickable { onSubmit() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.lightbrownbox),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.FillBounds,
+                    )
+                    Text(
+                        text = "제출",
+                        fontFamily = AppBodyFamily,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }
@@ -148,12 +161,14 @@ private fun ScoreStar(
     }
 }
 
-@Preview(name = "Recommendation Rating (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Recommendation Rating (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Recommendation Rating (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Recommendation Rating (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
 private fun RecommendationRatingDialogPreview() {
-    RecommendationRatingDialog(
+    RecommendationRatingDialogContent(
+        selectedScore = 7,
+        onSelectScore = {},
         onSubmit = {},
     )
 }

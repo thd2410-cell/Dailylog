@@ -251,7 +251,7 @@ fun CustomRegisterScreen(
     }
 }
 
-@Preview(name = "Custom Login Flow (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Custom Login Flow (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Custom Login Flow (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Custom Login Flow (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -266,7 +266,7 @@ private fun CustomLoginScreenPreview() {
     }
 }
 
-@Preview(name = "Custom Forgot Password Flow (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Custom Forgot Password Flow (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Custom Forgot Password Flow (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Custom Forgot Password Flow (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable
@@ -280,7 +280,7 @@ private fun CustomForgotPasswordScreenPreview() {
     }
 }
 
-@Preview(name = "Custom Register Flow (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Custom Register Flow (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Preview(name = "Custom Register Flow (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
 @Preview(name = "Custom Register Flow (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
 @Composable

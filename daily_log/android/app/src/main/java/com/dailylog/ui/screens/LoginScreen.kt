@@ -326,7 +326,7 @@ private fun LoginScreenPreviewFallback(state: LoginPreviewState) {
 @Preview(
     name = "Login Screen Preview Fallback (19.5:9)",
     showBackground = true,
-    device = "spec:width=390dp,height=845dp,dpi=420",
+    device = "spec:width=411dp,height=891dp,dpi=560",
 )
 @Preview(
     name = "Login Screen Preview Fallback (20:9)",
@@ -348,7 +348,7 @@ private fun LoginScreenPreview(
 @Preview(
     name = "Login Screen Preview Actual (19.5:9)",
     showBackground = true,
-    device = "spec:width=390dp,height=845dp,dpi=420",
+    device = "spec:width=411dp,height=891dp,dpi=560",
 )
 @Preview(
     name = "Login Screen Preview Actual (20:9)",

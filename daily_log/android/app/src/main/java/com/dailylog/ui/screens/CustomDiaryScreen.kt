@@ -167,9 +167,7 @@ fun CustomDiaryScreen(
     var showArchiveConfirm by remember { mutableStateOf(false) }
     var showGraphPopup by remember { mutableStateOf(false) }
 
-    val background = remember {
-        resolveCustomDiaryDrawableId(context, "diary_result_background", R.drawable.room_background)
-    }
+    val background = R.drawable.wood_table_background
     val book = remember {
         resolveCustomDiaryDrawableId(context, "diary_book_open", R.drawable.signup1_page_sheet)
     }
@@ -198,11 +196,9 @@ fun CustomDiaryScreen(
         resolveCustomDiaryDrawableId(context, "calendar_add_button", R.drawable.profile_menu_icon)
     }
     val scheduleCard = remember {
-        resolveCustomDiaryDrawableId(context, "calendar_schedule_card", R.drawable.signup1_bg_table)
+        resolveCustomDiaryDrawableId(context, "calendar_schedule_card", R.drawable.wood_table_background)
     }
-    val graphPopupPaper = remember {
-        resolveCustomDiaryDrawableId(context, "diary_graph_popup_paper", R.drawable.signup1_page_sheet)
-    }
+    val graphPopupPaper = R.drawable.login_background2
     val graphFrame = remember {
         resolveCustomDiaryDrawableId(context, "hexagon_chart_frame", R.drawable.profile_menu_icon)
     }
@@ -885,7 +881,7 @@ private fun emotionDrawableFor(
     }
 }
 
-@Preview(name = "Custom Diary (19.5:9)", showBackground = true, device = "spec:width=390dp,height=845dp,dpi=420")
+@Preview(name = "Custom Diary (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
 @Composable
 private fun CustomDiaryScreenPreview() {
     CustomDiaryScreen(

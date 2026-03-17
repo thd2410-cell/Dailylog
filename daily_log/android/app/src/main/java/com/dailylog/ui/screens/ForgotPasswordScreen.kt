@@ -245,7 +245,7 @@ private fun ForgotPasswordScreenPreviewFallback(state: ForgotPasswordPreviewStat
 @Preview(
     name = "Forgot Password Preview Fallback (19.5:9)",
     showBackground = true,
-    device = "spec:width=390dp,height=845dp,dpi=420",
+    device = "spec:width=411dp,height=891dp,dpi=560",
 )
 @Preview(
     name = "Forgot Password Preview Fallback (20:9)",
@@ -267,7 +267,7 @@ private fun ForgotPasswordScreenPreview(
 @Preview(
     name = "Forgot Password Preview Actual (19.5:9)",
     showBackground = true,
-    device = "spec:width=390dp,height=845dp,dpi=420",
+    device = "spec:width=411dp,height=891dp,dpi=560",
 )
 @Preview(
     name = "Forgot Password Preview Actual (20:9)",
