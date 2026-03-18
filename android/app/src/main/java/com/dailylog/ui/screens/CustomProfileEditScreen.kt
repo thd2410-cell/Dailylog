@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.toColorInt
 import com.dailylog.R
 import com.dailylog.data.remote.dto.ProfileRes
 import com.dailylog.ui.ProfileUiState
@@ -118,16 +120,23 @@ private fun CustomProfileEditContent(
     onBack: () -> Unit,
     initialPage: Int,
 ) {
-    var page by rememberSaveable { mutableStateOf(initialPage.coerceIn(0, 1)) }
-    var name by rememberSaveable(profile.userId) { mutableStateOf(profile.name) }
+    var page by rememberSaveable { mutableIntStateOf(initialPage.coerceIn(0, 1)) }
+    var nickname by rememberSaveable(profile.userId) { mutableStateOf(profile.nickname.ifBlank { profile.name }) }
     var job by rememberSaveable(profile.userId) { mutableStateOf(profile.job.orEmpty()) }
     var region by rememberSaveable(profile.userId) { mutableStateOf(profile.region.orEmpty()) }
     var newPassword by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
     var showMessage by remember { mutableStateOf<String?>(null) }
+    val showSavedMessage = { showMessage = "프로필 정보를 저장했어요." }
+    val showEmptyPasswordMessage = { showMessage = "새 비밀번호를 입력해 주세요." }
+    val showPasswordMismatchMessage = { showMessage = "새 비밀번호가 서로 다릅니다." }
+    val showPasswordChangedMessage = { showMessage = "비밀번호를 변경했어요." }
+    val showMessageText: (String) -> Unit = { message -> showMessage = message }
+    val goToFirstPage = { page = 0 }
+    val dismissMessage = { showMessage = null }
 
     LaunchedEffect(profile.userId) {
-        name = profile.name
+        nickname = profile.nickname.ifBlank { profile.name }
         job = profile.job.orEmpty()
         region = profile.region.orEmpty()
     }
@@ -135,13 +144,15 @@ private fun CustomProfileEditContent(
     showMessage?.let { msg ->
         ProfileEditMessageDialog(
             message = msg,
-            onDismiss = { showMessage = null },
+            onDismiss = dismissMessage,
         )
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        fun sx(px: Float) = maxWidth * (px / profileEditWidth)
-        fun sy(px: Float) = maxHeight * (px / profileEditHeight)
+        val availableWidth = this.maxWidth
+        val availableHeight = this.maxHeight
+        fun sx(px: Float) = availableWidth * (px / profileEditWidth)
+        fun sy(px: Float) = availableHeight * (px / profileEditHeight)
 
         Box(modifier = Modifier.fillMaxSize()) {
             Image(
@@ -163,20 +174,20 @@ private fun CustomProfileEditContent(
 
             if (page == 0) {
                 ProfileEditPageOneOverlay(
-                    name = name,
+                    nickname = nickname,
                     job = job,
                     region = region,
                     updating = updating,
-                    onNameChange = { name = it },
+                    onNicknameChange = { nickname = it },
                     onJobChange = { job = it },
                     onRegionChange = { region = it },
                     onSave = {
                         onSaveProfile(
-                            name.ifBlank { null },
+                            nickname.ifBlank { null },
                             job.ifBlank { null },
                             region.ifBlank { null },
                         )
-                        showMessage = "프로필 정보를 저장했어요."
+                        showSavedMessage()
                     },
                     onNext = { page = 1 },
                     sx = ::sx,
@@ -192,16 +203,16 @@ private fun CustomProfileEditContent(
                     onConfirmPasswordChange = { confirmPassword = it },
                     onChangePassword = {
                         if (newPassword.isBlank() || confirmPassword.isBlank()) {
-                            showMessage = "새 비밀번호를 입력해 주세요."
+                            showEmptyPasswordMessage()
                         } else if (newPassword != confirmPassword) {
-                            showMessage = "새 비밀번호가 서로 다릅니다."
+                            showPasswordMismatchMessage()
                         } else {
                             onChangePassword("", newPassword) { ok, msg ->
-                                showMessage = if (ok) "비밀번호를 변경했어요." else msg
+                                if (ok) showPasswordChangedMessage() else showMessageText(msg)
                             }
                         }
                     },
-                    onPrev = { page = 0 },
+                    onPrev = goToFirstPage,
                     sx = ::sx,
                     sy = ::sy,
                 )
@@ -222,12 +233,12 @@ private fun CustomProfileEditContent(
 
 private val PreviewEditProfile = ProfileRes(
     userId = "preview-user",
-    username = "kimssapi",
+    username = "preview_user",
     nickname = "김싸피",
     name = "김싸피",
     gender = "여성",
     birthDate = "2000-01-01",
-    job = "SSAFY 교육생",
+    job = "교육 수강생",
     region = "광주광역시 광산구",
     createdAt = "2026-03-17T09:00:00",
     purposes = listOf("꾸준히 기록하기"),
@@ -266,11 +277,11 @@ private fun CustomProfileEditPageTwoPreview() {
 
 @Composable
 private fun ProfileEditPageOneOverlay(
-    name: String,
+    nickname: String,
     job: String,
     region: String,
     updating: Boolean,
-    onNameChange: (String) -> Unit,
+    onNicknameChange: (String) -> Unit,
     onJobChange: (String) -> Unit,
     onRegionChange: (String) -> Unit,
     onSave: () -> Unit,
@@ -282,7 +293,7 @@ private fun ProfileEditPageOneOverlay(
     fun dy(px: Float) = sy(px + profileEditContentShiftY)
 
     Text(
-        text = "이름",
+        text = "닉네임",
         modifier = Modifier.offset(x = dx(42f), y = dy(132f)),
         fontFamily = AppBodyFamily,
         fontSize = 18.sp,
@@ -290,8 +301,8 @@ private fun ProfileEditPageOneOverlay(
         color = Color(0xFF1F140B),
     )
     ProfileLineField(
-        value = name,
-        onValueChange = onNameChange,
+        value = nickname,
+        onValueChange = onNicknameChange,
         modifier = Modifier
             .offset(x = dx(44f), y = dy(169f))
             .width(sx(212f)),
@@ -378,8 +389,8 @@ private fun ProfileEditPageTwoOverlay(
     fun dx(px: Float) = sx(px + profileEditContentShiftX)
     fun dy(px: Float) = sy(px + profileEditContentShiftY)
     var alarmEnabled by rememberSaveable { mutableStateOf(true) }
-    var alarmHour by rememberSaveable { mutableStateOf(9) }
-    var alarmMinute by rememberSaveable { mutableStateOf(30) }
+    var alarmHour by rememberSaveable { mutableIntStateOf(9) }
+    var alarmMinute by rememberSaveable { mutableIntStateOf(30) }
     var showAlarmPicker by rememberSaveable { mutableStateOf(false) }
     var selectedPurpose by rememberSaveable(profile.userId) {
         mutableStateOf(profile.purposes.firstOrNull()?.let { current ->
@@ -391,6 +402,15 @@ private fun ProfileEditPageTwoOverlay(
     }
     var showPurposePicker by rememberSaveable { mutableStateOf(false) }
     var showInterestPicker by rememberSaveable { mutableStateOf(false) }
+    val openAlarmPicker = { showAlarmPicker = true }
+    val closeAlarmPicker = { showAlarmPicker = false }
+    val openPurposePicker = { showPurposePicker = true }
+    val closePurposePicker = { showPurposePicker = false }
+    val openInterestPicker = { showInterestPicker = true }
+    val closeInterestPicker = { showInterestPicker = false }
+    val updateAlarmHour: (Int) -> Unit = { value -> alarmHour = value }
+    val updateAlarmMinute: (Int) -> Unit = { value -> alarmMinute = value }
+    val updateSelectedPurpose: (String) -> Unit = { value -> selectedPurpose = value }
     val alarmTime = "${alarmHour.toString().padStart(2, '0')}:${alarmMinute.toString().padStart(2, '0')}"
     val purposeLabel = ProfilePurposeOptions.firstOrNull { it.first == selectedPurpose }?.second ?: "꾸준히 일기 써보기"
     val interestsLabel = selectedInterests.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "관심사를 선택해 주세요"
@@ -399,20 +419,20 @@ private fun ProfileEditPageTwoOverlay(
         AlarmTimePickerDialog(
             hour = alarmHour,
             minute = alarmMinute,
-            onHourChange = { alarmHour = it },
-            onMinuteChange = { alarmMinute = it },
-            onDismiss = { showAlarmPicker = false },
-            onConfirm = { showAlarmPicker = false },
+            onHourChange = updateAlarmHour,
+            onMinuteChange = updateAlarmMinute,
+            onDismiss = closeAlarmPicker,
+            onConfirm = closeAlarmPicker,
         )
     }
     if (showPurposePicker) {
         PurposeSelectionDialog(
             selectedPurpose = selectedPurpose,
             onSelect = {
-                selectedPurpose = it
-                showPurposePicker = false
+                updateSelectedPurpose(it)
+                closePurposePicker()
             },
-            onDismiss = { showPurposePicker = false },
+            onDismiss = closePurposePicker,
         )
     }
     if (showInterestPicker) {
@@ -422,8 +442,8 @@ private fun ProfileEditPageTwoOverlay(
                 selectedInterests =
                     if (interest in selectedInterests) selectedInterests - interest else selectedInterests + interest
             },
-            onDismiss = { showInterestPicker = false },
-            onConfirm = { showInterestPicker = false },
+            onDismiss = closeInterestPicker,
+            onConfirm = closeInterestPicker,
         )
     }
 
@@ -529,9 +549,9 @@ private fun ProfileEditPageTwoOverlay(
                 if (index == 3 && !alarmEnabled) return@ActionButton
                 when (index) {
                     0 -> onChangePassword()
-                    3 -> showAlarmPicker = true
-                    1 -> showInterestPicker = true
-                    else -> showPurposePicker = true
+                    3 -> openAlarmPicker()
+                    1 -> openInterestPicker()
+                    else -> openPurposePicker()
                 }
             },
         )
@@ -954,18 +974,11 @@ private fun buildAlarmNumberPicker(
             marginEnd = 8
         }
 
-        try {
-            val field = NumberPicker::class.java.getDeclaredField("mSelectionDividerHeight")
-            field.isAccessible = true
-            field.set(this, 2)
-        } catch (_: Exception) {
-        }
-
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             if (child is EditText) {
                 child.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                child.setTextColor(android.graphics.Color.parseColor("#4A3418"))
+                child.setTextColor("#4A3418".toColorInt())
                 child.textSize = 20f
                 child.typeface = pickerTypeface
             }

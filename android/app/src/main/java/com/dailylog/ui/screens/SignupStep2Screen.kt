@@ -43,12 +43,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
 import com.dailylog.ui.components.LoginPlaceholderColor
 import com.dailylog.ui.components.SignupStatusColor
+import com.dailylog.ui.components.SignupStatusPopup
 import com.dailylog.ui.components.SignupStepNavButton
 import com.dailylog.ui.components.fontScale
 
@@ -81,8 +81,9 @@ fun SignupStep2Screen(
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val availableWidth = this.maxWidth
                 SignupStep2Stage(
-                    stageWidth = maxWidth,
+                    stageWidth = availableWidth,
                     nameValue = nameValue,
                     birthDateValue = birthDateValue,
                     gender = gender,
@@ -239,18 +240,12 @@ private fun SignupStep2Stage(
             valueFontSize = valueSize,
         )
 
-        if (statusMessage.isNotBlank()) {
-            Text(
-                text = statusMessage,
-                color = SignupStatusColor,
-                fontFamily = AppBodyFamily,
-                fontSize = statusSize,
-                modifier = Modifier
-                    .offset(x = sx(48f), y = sy(657f) - paperContentOffsetY)
-                    .zIndex(1f)
-                    .width(sx(255f)),
-            )
-        }
+        SignupStatusPopup(
+            message = statusMessage,
+            width = sx(285f),
+            textSize = fontScale(20f, stageWidth),
+            textColor = SignupStatusColor,
+        )
 
         if (isLoading) {
             CircularProgressIndicator(

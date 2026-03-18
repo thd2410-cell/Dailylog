@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.graphics.Paint
 import android.net.Uri
-import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -114,25 +113,24 @@ private val diaryMetricKoMap = mapOf(
     "ease" to "여유",
 )
 
-private fun resolveDiaryResultDrawableId(_context: Context, name: String, fallback: Int): Int {
+private fun resolveDiaryResultDrawableId(name: String, fallback: Int): Int {
     return when (name) {
-        "diary_book_open" -> R.drawable.signup1_page_sheet
-        "diary_more_collapsed_button" -> R.drawable.checkedbrownbox
-        "diary_edit_button" -> R.drawable.checkedbrownbox
-        "diary_save_button" -> R.drawable.checkedbrownbox
-        "diary_share_button" -> R.drawable.checkedbrownbox
-        "diary_nav_arrow" -> R.drawable.arrow_down_button
-        "diary_photo_button" -> R.drawable.diary_compose_button
-        "diary_graph_button" -> R.drawable.profile_menu_icon
+        "diary_book_open" -> R.drawable.diary_book_open
+        "diary_more_collapsed_button" -> R.drawable.diary_more_collapsed_button
+        "diary_edit_button" -> R.drawable.diary_edit_button
+        "diary_save_button" -> R.drawable.diary_save_button
+        "diary_share_button" -> R.drawable.diary_share_button
+        "diary_photo_button" -> R.drawable.diary_photo_button
+        "diary_graph_button" -> R.drawable.diary_graph_button
         "diary_calendar_button" -> R.drawable.calendar_add_button
-        "diary_home_button" -> R.drawable.profile_menu_icon
-        "hexagon_chart_frame" -> R.drawable.profile_menu_icon
-        "emotion_happy" -> R.drawable.emotion1
-        "emotion_surprised" -> R.drawable.emotion1
-        "emotion_angry" -> R.drawable.emotion1
-        "emotion_sad" -> R.drawable.emotion1
-        "emotion_disgust" -> R.drawable.emotion1
-        "emotion_fearful" -> R.drawable.emotion1
+        "diary_home_button" -> R.drawable.diary_home_button
+        "hexagon_chart_frame" -> R.drawable.hexagon_chart_frame
+        "emotion_happy" -> R.drawable.emotion_happy
+        "emotion_surprised" -> R.drawable.emotion_surprised
+        "emotion_angry" -> R.drawable.emotion_angry
+        "emotion_sad" -> R.drawable.emotion_sad
+        "emotion_disgust" -> R.drawable.emotion_disgust
+        "emotion_fearful" -> R.drawable.emotion_fearful
         else -> fallback
     }
 }
@@ -169,7 +167,6 @@ private fun buildCurvedLines(
     var currentWidth = 0f
 
     fun flushLine() {
-        val totalWidth = currentGlyphs.sumOf { it.second.toDouble() }.toFloat()
         var runningX = 0f
         val glyphs = currentGlyphs.map { (annotated, glyphWidth) ->
             val centerX = runningX + (glyphWidth / 2f)
@@ -214,6 +211,7 @@ private fun buildCurvedLines(
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun DiaryResultScreen(
     onHome: () -> Unit,
     onCalendar: () -> Unit,
@@ -227,40 +225,41 @@ fun DiaryResultScreen(
     var showPhotoSourceDialog by remember { mutableStateOf(false) }
     var showGraphPopup by remember { mutableStateOf(false) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    val openPhotoSourceDialog = { showPhotoSourceDialog = true }
+    val closePhotoSourceDialog = { showPhotoSourceDialog = false }
+    val openGraphPopup = { showGraphPopup = true }
+    val closeGraphPopup = { showGraphPopup = false }
     val background = R.drawable.wood_table_background
     val book = remember {
-        resolveDiaryResultDrawableId(context, "diary_book_open", R.drawable.signup1_page_sheet)
+        resolveDiaryResultDrawableId("diary_book_open", R.drawable.diary_book_open)
     }
     val moreButton = remember {
-        resolveDiaryResultDrawableId(context, "diary_more_collapsed_button", R.drawable.checkedbrownbox)
+        resolveDiaryResultDrawableId("diary_more_collapsed_button", R.drawable.diary_more_collapsed_button)
     }
     val editButton = remember {
-        resolveDiaryResultDrawableId(context, "diary_edit_button", moreButton)
+        resolveDiaryResultDrawableId("diary_edit_button", moreButton)
     }
     val saveButton = remember {
-        resolveDiaryResultDrawableId(context, "diary_save_button", moreButton)
+        resolveDiaryResultDrawableId("diary_save_button", moreButton)
     }
     val shareButton = remember {
-        resolveDiaryResultDrawableId(context, "diary_share_button", moreButton)
-    }
-    val arrowButton = remember {
-        resolveDiaryResultDrawableId(context, "diary_nav_arrow", R.drawable.arrow_down_button)
+        resolveDiaryResultDrawableId("diary_share_button", moreButton)
     }
     val photoButton = remember {
-        resolveDiaryResultDrawableId(context, "diary_photo_button", R.drawable.diary_compose_button)
+        resolveDiaryResultDrawableId("diary_photo_button", R.drawable.diary_photo_button)
     }
     val graphButton = remember {
-        resolveDiaryResultDrawableId(context, "diary_graph_button", R.drawable.profile_menu_icon)
+        resolveDiaryResultDrawableId("diary_graph_button", R.drawable.diary_graph_button)
     }
     val calendarButton = remember {
-        resolveDiaryResultDrawableId(context, "diary_calendar_button", R.drawable.calendar_add_button)
+        resolveDiaryResultDrawableId("diary_calendar_button", R.drawable.calendar_add_button)
     }
     val homeButton = remember {
-        resolveDiaryResultDrawableId(context, "diary_home_button", R.drawable.profile_menu_icon)
+        resolveDiaryResultDrawableId("diary_home_button", R.drawable.diary_home_button)
     }
     val graphPopupPaper = R.drawable.login_background2
     val graphFrame = remember {
-        resolveDiaryResultDrawableId(context, "hexagon_chart_frame", graphButton)
+        resolveDiaryResultDrawableId("hexagon_chart_frame", R.drawable.hexagon_chart_frame)
     }
 
     val diaries = remember {
@@ -315,13 +314,13 @@ fun DiaryResultScreen(
     val diaryDateText = diaryDates.getOrElse(diaryIndex) { "2026년 3월 16일" }
     val emotionIcon = remember(diary.emotion) {
         when (diary.emotion) {
-            "happy" -> resolveDiaryResultDrawableId(context, "emotion_happy", R.drawable.emotion1)
-            "surprised" -> resolveDiaryResultDrawableId(context, "emotion_surprised", R.drawable.emotion1)
-            "angry" -> resolveDiaryResultDrawableId(context, "emotion_angry", R.drawable.emotion1)
-            "sad" -> resolveDiaryResultDrawableId(context, "emotion_sad", R.drawable.emotion1)
-            "disgust" -> resolveDiaryResultDrawableId(context, "emotion_disgust", R.drawable.emotion1)
-            "fearful" -> resolveDiaryResultDrawableId(context, "emotion_fearful", R.drawable.emotion1)
-            else -> resolveDiaryResultDrawableId(context, "emotion_happy", R.drawable.emotion1)
+            "happy" -> resolveDiaryResultDrawableId("emotion_happy", R.drawable.emotion_happy)
+            "surprised" -> resolveDiaryResultDrawableId("emotion_surprised", R.drawable.emotion_surprised)
+            "angry" -> resolveDiaryResultDrawableId("emotion_angry", R.drawable.emotion_angry)
+            "sad" -> resolveDiaryResultDrawableId("emotion_sad", R.drawable.emotion_sad)
+            "disgust" -> resolveDiaryResultDrawableId("emotion_disgust", R.drawable.emotion_disgust)
+            "fearful" -> resolveDiaryResultDrawableId("emotion_fearful", R.drawable.emotion_fearful)
+            else -> resolveDiaryResultDrawableId("emotion_happy", R.drawable.emotion_happy)
         }
     }
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -353,10 +352,10 @@ fun DiaryResultScreen(
 
     if (showPhotoSourceDialog) {
         AlertDialog(
-            onDismissRequest = { showPhotoSourceDialog = false },
+            onDismissRequest = closePhotoSourceDialog,
             confirmButton = {
                 TextButton(onClick = {
-                    showPhotoSourceDialog = false
+                    closePhotoSourceDialog()
                     galleryLauncher.launch("image/*")
                 }) {
                     Text("갤러리")
@@ -364,14 +363,10 @@ fun DiaryResultScreen(
             },
             dismissButton = {
                 TextButton(onClick = {
-                    showPhotoSourceDialog = false
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                    } else {
-                        val uri = createDiaryPhotoTempUri(context)
-                        pendingCameraUri = uri
-                        cameraLauncher.launch(uri)
-                    }
+                    closePhotoSourceDialog()
+                    val uri = createDiaryPhotoTempUri(context)
+                    pendingCameraUri = uri
+                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }) {
                     Text("카메라")
                 }
@@ -381,13 +376,15 @@ fun DiaryResultScreen(
         )
     }
 
-        BoxWithConstraints(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFFFBF7)),
     ) {
-        fun sx(px: Float): Dp = (maxWidth.value * (px / diaryResultWidth)).dp
-        fun sy(px: Float): Dp = (maxHeight.value * (px / diaryResultHeight)).dp
+        val availableWidth = this.maxWidth
+        val availableHeight = this.maxHeight
+        fun sx(px: Float): Dp = (availableWidth.value * (px / diaryResultWidth)).dp
+        fun sy(px: Float): Dp = (availableHeight.value * (px / diaryResultHeight)).dp
 
         Image(
             painter = painterResource(id = background),
@@ -485,7 +482,7 @@ fun DiaryResultScreen(
             y = sy(599f),
             width = sx(80.5f),
             height = sy(79.35f),
-            onClick = { showPhotoSourceDialog = true },
+            onClick = openPhotoSourceDialog,
         )
         IconAssetButton(
             drawableId = graphButton,
@@ -494,9 +491,7 @@ fun DiaryResultScreen(
             y = sy(599f),
             width = sx(78.2f),
             height = sy(77.05f),
-            onClick = {
-                showGraphPopup = true
-            },
+            onClick = openGraphPopup,
         )
         IconAssetButton(
             drawableId = homeButton,
@@ -526,7 +521,7 @@ fun DiaryResultScreen(
                 recommendation = diary.recommendedTodo,
                 sx = ::sx,
                 sy = ::sy,
-                onDismiss = { showGraphPopup = false },
+                onDismiss = closeGraphPopup,
             )
         }
     }
@@ -795,13 +790,6 @@ private fun DiaryLinedContent(
     }
     val totalLineCount = maxOf(baseLineCount, curvedLines.size + 2)
     val contentHeight = with(density) { (lineGapPx * totalLineCount).toDp() } + 28.dp
-    val textStyle = TextStyle(
-        color = Color(0xFF7B5843),
-        fontSize = 14.sp,
-        lineHeight = lineHeight,
-        fontFamily = AppBodyFamily,
-        fontWeight = FontWeight.Medium,
-    )
     val textPaint = remember(density) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color(0xFF7B5843).toArgb()
@@ -826,12 +814,11 @@ private fun DiaryLinedContent(
                 .height(contentHeight)
         ) {
             val strokeColor = Color(0xFFE7CFC4)
-            val lineGap = lineGapPx
             val curvePx = with(density) { curveHeight.toPx() }
             val topInsetPx = with(density) { 12.dp.toPx() }
 
             repeat(totalLineCount) { index ->
-                val yPx = topInsetPx + textBaselineOffset + (lineGap * index)
+                val yPx = topInsetPx + textBaselineOffset + (lineGapPx * index)
                 val path = Path().apply {
                     moveTo(0f, yPx)
                     quadraticTo(size.width / 2f, yPx - curvePx, size.width, yPx)
@@ -844,7 +831,7 @@ private fun DiaryLinedContent(
             }
 
             curvedLines.forEachIndexed { lineIndex, line ->
-                val lineTop = topInsetPx + (lineGap * lineIndex)
+                val lineTop = topInsetPx + (lineGapPx * lineIndex)
                 line.glyphs.forEach { glyph ->
                     drawContext.canvas.nativeCanvas.drawText(
                         glyph.text,

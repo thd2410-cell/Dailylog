@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
+import com.dailylog.ui.components.SignupStatusPopup
 import com.dailylog.ui.components.SignupStepNavButton
 import com.dailylog.ui.components.fontScale
 
@@ -59,8 +60,9 @@ fun SignupStep6Screen(
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val availableWidth = this.maxWidth
                 SignupStep6Stage(
-                    stageWidth = maxWidth,
+                    stageWidth = availableWidth,
                     consentChecked = consentChecked,
                     isLoading = isLoading,
                     statusMessage = statusMessage,
@@ -204,7 +206,7 @@ private fun SignupStep6Stage(
                 .padding(horizontal = 12.dp, vertical = 14.dp),
         ) {
             Text(
-                text = "개인정보 수집 및 이용에 동의합니다.\n\n수집 항목: 이메일, 이름, 생년월일, 관심사\n이용 목적: 회원가입 및 맞춤형 서비스 제공\n보관 기간: 회원 탈퇴 시까지",
+                text = "개인정보 수집 및 이용에 동의합니다.\n\n수집 항목: 이메일, 닉네임, 생년월일, 관심사\n이용 목적: 회원가입 및 맞춤형 서비스 제공\n보관 기간: 회원 탈퇴 시까지",
                 color = Color(0xFF2B2B2B),
                 fontFamily = AppBodyFamily,
                 fontSize = bodySize,
@@ -212,18 +214,11 @@ private fun SignupStep6Stage(
             )
         }
 
-        if (statusMessage.isNotBlank()) {
-            Text(
-                text = statusMessage,
-                color = Color(0xFF6E4F2A),
-                fontFamily = AppBodyFamily,
-                fontSize = fontScale(14f, stageWidth),
-                modifier = Modifier
-                    .offset(x = sx(48f) + paperContentOffsetX, y = sy(410f) + paperContentOffsetY)
-                    .zIndex(1f)
-                    .width(sx(236f)),
-            )
-        }
+        SignupStatusPopup(
+            message = statusMessage,
+            width = sx(285f),
+            textSize = fontScale(20f, stageWidth),
+        )
 
         SignupStepNavButton(
             text = "이전",

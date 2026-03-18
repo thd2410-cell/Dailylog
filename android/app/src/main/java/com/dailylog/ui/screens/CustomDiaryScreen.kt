@@ -11,18 +11,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,10 +39,10 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -102,7 +99,7 @@ private data class CustomCurvedLine(
 
 private fun buildCustomCurvedLines(
     text: String,
-    measurer: androidx.compose.ui.text.TextMeasurer,
+    measurer: TextMeasurer,
     style: TextStyle,
     maxWidthPx: Float,
     curveHeightPx: Float,
@@ -161,75 +158,80 @@ fun CustomDiaryScreen(
     onArchive: () -> Unit,
     diaryEditState: DiaryEditState,
 ) {
-    val context = LocalContext.current
     var isMoreExpanded by remember { mutableIntStateOf(0) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showArchiveConfirm by remember { mutableStateOf(false) }
     var showGraphPopup by remember { mutableStateOf(false) }
+    val openEditDialog = { showEditDialog = true }
+    val closeEditDialog = { showEditDialog = false }
+    val openArchiveConfirm = { showArchiveConfirm = true }
+    val closeArchiveConfirm = { showArchiveConfirm = false }
+    val openGraphPopup = { showGraphPopup = true }
+    val closeGraphPopup = { showGraphPopup = false }
 
     val background = R.drawable.wood_table_background
     val book = remember {
-        resolveCustomDiaryDrawableId(context, "diary_book_open", R.drawable.signup1_page_sheet)
+        resolveCustomDiaryDrawableId("diary_book_open", R.drawable.diary_book_open)
     }
     val moreButton = remember {
-        resolveCustomDiaryDrawableId(context, "diary_more_collapsed_button", R.drawable.checkedbrownbox)
+        resolveCustomDiaryDrawableId("diary_more_collapsed_button", R.drawable.diary_more_collapsed_button)
     }
     val editButton = remember {
-        resolveCustomDiaryDrawableId(context, "diary_edit_button", moreButton)
+        resolveCustomDiaryDrawableId("diary_edit_button", moreButton)
     }
     val saveButton = remember {
-        resolveCustomDiaryDrawableId(context, "diary_save_button", moreButton)
+        resolveCustomDiaryDrawableId("diary_save_button", moreButton)
     }
     val shareButton = remember {
-        resolveCustomDiaryDrawableId(context, "diary_share_button", moreButton)
+        resolveCustomDiaryDrawableId("diary_share_button", moreButton)
     }
     val leftNavArrow = remember {
-        resolveCustomDiaryDrawableId(context, "diary_left_arrow", R.drawable.back_icon1)
+        resolveCustomDiaryDrawableId("diary_left_arrow", R.drawable.diary_left_arrow)
     }
     val navArrow = remember {
-        resolveCustomDiaryDrawableId(context, "diary_nav_arrow", R.drawable.arrow_down_button)
+        resolveCustomDiaryDrawableId("diary_nav_arrow", R.drawable.diary_nav_arrow)
     }
     val graphButton = remember {
-        resolveCustomDiaryDrawableId(context, "diary_graph_button", R.drawable.profile_menu_icon)
+        resolveCustomDiaryDrawableId("diary_graph_button", R.drawable.diary_graph_button)
     }
     val addButton = remember {
-        resolveCustomDiaryDrawableId(context, "calendar_add_button", R.drawable.profile_menu_icon)
+        resolveCustomDiaryDrawableId("calendar_add_button", R.drawable.calendar_add_button)
     }
     val scheduleCard = remember {
-        resolveCustomDiaryDrawableId(context, "calendar_schedule_card", R.drawable.wood_table_background)
+        resolveCustomDiaryDrawableId("calendar_schedule_card", R.drawable.calendar_schedule_card)
     }
     val graphPopupPaper = R.drawable.login_background2
     val graphFrame = remember {
-        resolveCustomDiaryDrawableId(context, "hexagon_chart_frame", R.drawable.profile_menu_icon)
+        resolveCustomDiaryDrawableId("hexagon_chart_frame", R.drawable.hexagon_chart_frame)
     }
 
     if (diaryEditState is DiaryEditState.Success) {
-        showEditDialog = false
+        closeEditDialog()
     }
 
     if (showEditDialog) {
         DiaryEditDialog(
             entry = entry,
             onSave = onEdit,
-            onDismiss = { showEditDialog = false },
+            onDismiss = closeEditDialog,
         )
     }
 
     if (showArchiveConfirm) {
         AlertDialog(
-            onDismissRequest = { showArchiveConfirm = false },
+            onDismissRequest = closeArchiveConfirm,
             title = { Text("일기 보관", fontFamily = AppBodyFamily) },
             text = { Text("이 일기를 보관함으로 이동할까요?", fontFamily = AppBodyFamily) },
             confirmButton = {
                 TextButton(onClick = {
-                    showArchiveConfirm = false
+                    closeArchiveConfirm()
                     onArchive()
                 }) {
                     Text("보관", fontFamily = AppBodyFamily)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showArchiveConfirm = false }) {
+                TextButton(onClick = closeArchiveConfirm) {
                     Text("취소", fontFamily = AppBodyFamily)
                 }
             },
@@ -241,8 +243,10 @@ fun CustomDiaryScreen(
             .fillMaxSize()
             .background(Color(0xFFFFFBF7)),
     ) {
-        fun sx(px: Float): Dp = (maxWidth.value * (px / customDiaryWidth)).dp
-        fun sy(px: Float): Dp = (maxHeight.value * (px / customDiaryHeight)).dp
+        val availableWidth = this.maxWidth
+        val availableHeight = this.maxHeight
+        fun sx(px: Float): Dp = (availableWidth.value * (px / customDiaryWidth)).dp
+        fun sy(px: Float): Dp = (availableHeight.value * (px / customDiaryHeight)).dp
 
         Image(
             painter = painterResource(id = background),
@@ -275,7 +279,7 @@ fun CustomDiaryScreen(
                 width = sx(94f),
                 height = sy(42f),
                 zIndex = 3f,
-                onClick = { showEditDialog = true },
+                onClick = openEditDialog,
             )
             CustomDiaryIconButton(
                 drawableId = saveButton,
@@ -285,7 +289,7 @@ fun CustomDiaryScreen(
                 width = sx(94f),
                 height = sy(42f),
                 zIndex = 3f,
-                onClick = { showArchiveConfirm = true },
+                onClick = openArchiveConfirm,
             )
             CustomDiaryIconButton(
                 drawableId = shareButton,
@@ -295,7 +299,7 @@ fun CustomDiaryScreen(
                 width = sx(94f),
                 height = sy(42f),
                 zIndex = 3f,
-                onClick = { showGraphPopup = true },
+                onClick = openGraphPopup,
             )
         }
 
@@ -362,7 +366,7 @@ fun CustomDiaryScreen(
         }
 
         Image(
-            painter = painterResource(id = emotionDrawableFor(entry.dominantEmotion, context)),
+            painter = painterResource(id = emotionDrawableFor(entry.dominantEmotion)),
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier
@@ -406,7 +410,7 @@ fun CustomDiaryScreen(
             y = sy(724f),
             width = sx(72f),
             height = sy(72f),
-            onClick = { showGraphPopup = true },
+            onClick = openGraphPopup,
         )
 
         CustomDiaryIconButton(
@@ -421,7 +425,7 @@ fun CustomDiaryScreen(
 
         if (showGraphPopup) {
             CustomDiaryGraphPopup(
-                emotionIcon = emotionDrawableFor(entry.dominantEmotion, context),
+                emotionIcon = emotionDrawableFor(entry.dominantEmotion),
                 paperDrawableId = graphPopupPaper,
                 graphFrameDrawableId = graphFrame,
                 metrics = entry.wellnessMetrics,
@@ -430,7 +434,7 @@ fun CustomDiaryScreen(
                     ?: "추천 할 일이 아직 없어요.",
                 sx = ::sx,
                 sy = ::sy,
-                onDismiss = { showGraphPopup = false },
+                onDismiss = closeGraphPopup,
             )
         }
     }
@@ -719,7 +723,7 @@ private fun CustomDiaryLinedContent(
             .clipToBounds()
             .verticalScroll(scrollState),
     ) {
-        androidx.compose.foundation.Canvas(
+        Canvas(
             modifier = Modifier
                 .width(width)
                 .height(contentHeight),
@@ -858,44 +862,42 @@ private fun CustomDiaryArrowButton(
 }
 
 private fun resolveCustomDiaryDrawableId(
-    _context: android.content.Context,
     name: String,
     fallback: Int,
 ): Int {
     return when (name) {
-        "diary_book_open" -> R.drawable.signup1_page_sheet
-        "diary_more_collapsed_button" -> R.drawable.checkedbrownbox
-        "diary_edit_button" -> R.drawable.checkedbrownbox
-        "diary_save_button" -> R.drawable.checkedbrownbox
-        "diary_share_button" -> R.drawable.checkedbrownbox
-        "diary_left_arrow" -> R.drawable.back_icon1
-        "diary_nav_arrow" -> R.drawable.arrow_down_button
-        "diary_graph_button" -> R.drawable.profile_menu_icon
-        "calendar_add_button" -> R.drawable.profile_menu_icon
-        "calendar_schedule_card" -> R.drawable.wood_table_background
-        "hexagon_chart_frame" -> R.drawable.profile_menu_icon
-        "emotion_happy" -> R.drawable.emotion1
-        "emotion_surprised" -> R.drawable.emotion1
-        "emotion_angry" -> R.drawable.emotion1
-        "emotion_sad" -> R.drawable.emotion1
-        "emotion_disgust" -> R.drawable.emotion1
-        "emotion_fearful" -> R.drawable.emotion1
+        "diary_book_open" -> R.drawable.diary_book_open
+        "diary_more_collapsed_button" -> R.drawable.diary_more_collapsed_button
+        "diary_edit_button" -> R.drawable.diary_edit_button
+        "diary_save_button" -> R.drawable.diary_save_button
+        "diary_share_button" -> R.drawable.diary_share_button
+        "diary_left_arrow" -> R.drawable.diary_left_arrow
+        "diary_nav_arrow" -> R.drawable.diary_nav_arrow
+        "diary_graph_button" -> R.drawable.diary_graph_button
+        "calendar_add_button" -> R.drawable.calendar_add_button
+        "calendar_schedule_card" -> R.drawable.calendar_schedule_card
+        "hexagon_chart_frame" -> R.drawable.hexagon_chart_frame
+        "emotion_happy" -> R.drawable.emotion_happy
+        "emotion_surprised" -> R.drawable.emotion_surprised
+        "emotion_angry" -> R.drawable.emotion_angry
+        "emotion_sad" -> R.drawable.emotion_sad
+        "emotion_disgust" -> R.drawable.emotion_disgust
+        "emotion_fearful" -> R.drawable.emotion_fearful
         else -> fallback
     }
 }
 
 private fun emotionDrawableFor(
     emotion: String,
-    context: android.content.Context,
 ): Int {
     return when (emotion) {
-        "happy", "happiness" -> resolveCustomDiaryDrawableId(context, "emotion_happy", R.drawable.emotion1)
-        "surprised", "surprise" -> resolveCustomDiaryDrawableId(context, "emotion_surprised", R.drawable.emotion1)
-        "angry", "anger" -> resolveCustomDiaryDrawableId(context, "emotion_angry", R.drawable.emotion1)
-        "sad", "sadness" -> resolveCustomDiaryDrawableId(context, "emotion_sad", R.drawable.emotion1)
-        "disgust" -> resolveCustomDiaryDrawableId(context, "emotion_disgust", R.drawable.emotion1)
-        "fearful", "fear" -> resolveCustomDiaryDrawableId(context, "emotion_fearful", R.drawable.emotion1)
-        else -> resolveCustomDiaryDrawableId(context, "emotion_happy", R.drawable.emotion1)
+        "happy", "happiness" -> resolveCustomDiaryDrawableId("emotion_happy", R.drawable.emotion_happy)
+        "surprised", "surprise" -> resolveCustomDiaryDrawableId("emotion_surprised", R.drawable.emotion_surprised)
+        "angry", "anger" -> resolveCustomDiaryDrawableId("emotion_angry", R.drawable.emotion_angry)
+        "sad", "sadness" -> resolveCustomDiaryDrawableId("emotion_sad", R.drawable.emotion_sad)
+        "disgust" -> resolveCustomDiaryDrawableId("emotion_disgust", R.drawable.emotion_disgust)
+        "fearful", "fear" -> resolveCustomDiaryDrawableId("emotion_fearful", R.drawable.emotion_fearful)
+        else -> resolveCustomDiaryDrawableId("emotion_happy", R.drawable.emotion_happy)
     }
 }
 

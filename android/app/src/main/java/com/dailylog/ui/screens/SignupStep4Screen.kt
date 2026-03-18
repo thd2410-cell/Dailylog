@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
+import com.dailylog.ui.components.SignupStatusPopup
 import com.dailylog.ui.components.SignupStepNavButton
 import com.dailylog.ui.components.fontScale
 
@@ -72,8 +72,9 @@ fun SignupStep4Screen(
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val availableWidth = this.maxWidth
                 SignupStep4Stage(
-                    stageWidth = maxWidth,
+                    stageWidth = availableWidth,
                     selectedInterests = selectedInterests,
                     onToggleInterest = onToggleInterest,
                     isLoading = isLoading,
@@ -98,7 +99,6 @@ private fun SignupStep4Stage(
     onNext: () -> Unit,
 ) {
     val baseStageHeight = stageWidth * (SignupStep4HeightPx / SignupStep4WidthPx)
-    val stageHeight = baseStageHeight
     val chipTextSize = fontScale(17f, stageWidth)
     val navTextSize = fontScale(22f, stageWidth)
     val statusTextSize = fontScale(14f, stageWidth)
@@ -110,7 +110,7 @@ private fun SignupStep4Stage(
     Box(
         modifier = Modifier
             .width(stageWidth)
-            .height(stageHeight),
+            .height(baseStageHeight),
     ) {
         Image(
             painter = painterResource(id = R.drawable.wood_table_background),
@@ -176,18 +176,11 @@ private fun SignupStep4Stage(
             }
         }
 
-        if (statusMessage.isNotBlank()) {
-            Text(
-                text = statusMessage,
-                color = Color(0xFF6E4F2A),
-                fontFamily = AppBodyFamily,
-                fontSize = statusTextSize,
-                modifier = Modifier
-                    .offset(x = sx(48f), y = sy(696f) - paperContentOffsetY)
-                    .zIndex(1f)
-                    .width(sx(255f)),
-            )
-        }
+        SignupStatusPopup(
+            message = statusMessage,
+            width = sx(285f),
+            textSize = fontScale(20f, stageWidth),
+        )
 
         if (isLoading) {
             CircularProgressIndicator(

@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -31,16 +30,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
-import android.content.Context
-
 private const val diaryWriteWidth = 390f
 private const val diaryWriteHeight = 845f
 
-private fun resolveDiaryWriteDrawableId(_context: Context, name: String, fallback: Int): Int {
+private fun resolveDiaryWriteDrawableId(name: String, fallback: Int): Int {
     return when (name) {
-        "diary_cat_face" -> R.drawable.cat
-        "diary_question_box" -> R.drawable.lightbrownbox
-        "diary_write_background" -> R.drawable.room_background
+        "diary_cat_face" -> R.drawable.diary_cat_face
+        "diary_question_box" -> R.drawable.diary_question_box
+        "diary_write_background" -> R.drawable.diary_write_background
         else -> fallback
     }
 }
@@ -59,20 +56,19 @@ fun DiaryWriteScreen(
     onBack: () -> Unit,
     onDone: () -> Unit,
 ) {
-    val context = LocalContext.current
     val maxSkips = 2
     val totalQuestions = questionTexts.size
     val requiredProgressCount = 5
     var progressCount by remember { mutableIntStateOf(0) }
     var skipRemaining by remember { mutableIntStateOf(maxSkips) }
     val catFace = androidx.compose.runtime.remember {
-        resolveDiaryWriteDrawableId(context, "diary_cat_face", R.drawable.cat)
+        resolveDiaryWriteDrawableId("diary_cat_face", R.drawable.diary_cat_face)
     }
     val questionBox = androidx.compose.runtime.remember {
-        resolveDiaryWriteDrawableId(context, "diary_question_box", R.drawable.lightbrownbox)
+        resolveDiaryWriteDrawableId("diary_question_box", R.drawable.diary_question_box)
     }
     val background = androidx.compose.runtime.remember {
-        resolveDiaryWriteDrawableId(context, "diary_write_background", R.drawable.room_background)
+        resolveDiaryWriteDrawableId("diary_write_background", R.drawable.diary_write_background)
     }
     val progressFraction = if (totalQuestions == 0) 0f else progressCount.toFloat() / totalQuestions.toFloat()
     val currentQuestionText = if (progressCount < totalQuestions) {
@@ -86,8 +82,10 @@ fun DiaryWriteScreen(
             .fillMaxSize()
             .background(Color(0xFFFFFBF7)),
     ) {
-        fun sx(px: Float): Dp = (maxWidth.value * (px / diaryWriteWidth)).dp
-        fun sy(px: Float): Dp = (maxHeight.value * (px / diaryWriteHeight)).dp
+        val availableWidth = this.maxWidth
+        val availableHeight = this.maxHeight
+        fun sx(px: Float): Dp = (availableWidth.value * (px / diaryWriteWidth)).dp
+        fun sy(px: Float): Dp = (availableHeight.value * (px / diaryWriteHeight)).dp
 
         Image(
             painter = painterResource(id = background),

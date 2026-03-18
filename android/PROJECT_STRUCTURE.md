@@ -1,10 +1,11 @@
 # Android Project Structure
 
-기준 경로: `C:\Users\SSAFY\Desktop\S14P21C108\daily_log\android`
+기준 경로: `C:\Users\SSAFY\Desktop\S14P21C108\android`
 
-최종 갱신: `2026-03-17`
+최종 갱신: `2026-03-18`
 
-이 문서는 전체 트리를 모두 나열하는 대신, 실제 유지보수할 때 바로 찾아야 하는 파일과 최근 기준 화면 구성을 정리한 문서입니다.
+이 문서는 현재 워크스페이스의 실제 파일 구조와 실행 흐름 기준으로 정리한 문서입니다.  
+이전 문서가 3월 17일 목업 구조 중심이었다면, 현재는 API 연동용 `repository` 계층과 `MainActivity`의 실제 앱 흐름을 함께 반영합니다.
 
 ## 최상위 구조
 
@@ -16,8 +17,10 @@ android/
 |-- gradle.properties
 |-- gradlew
 |-- gradlew.bat
-|-- local.properties
+|-- INTERNAL_TEST_CHECKLIST.md
+|-- MAIN_PAGE_CODE_EXPLANATION.md
 |-- PROJECT_STRUCTURE.md
+|-- REPOSITORY_REFACTOR_PLAN.md
 `-- settings.gradle.kts
 ```
 
@@ -28,207 +31,317 @@ android/
 `-- app/
     |-- build.gradle.kts
     |-- proguard-rules.pro
-    `-- src/
-        `-- main/
-            |-- AndroidManifest.xml
-            |-- java/com/dailylog/
-            |   |-- app/
-            |   |   |-- DailyLogApp.kt
-            |   |   `-- MainActivity.kt
-            |   |-- data/
-            |   |   |-- device/
-            |   |   |   `-- CalendarProviderStore.kt
-            |   |   |-- local/
-            |   |   |   `-- LocalRagStore.kt
-            |   |   |-- remote/
-            |   |   |   |-- SessionStore.kt
-            |   |   |   |-- api/
-            |   |   |   |   |-- ApiService.kt
-            |   |   |   |   `-- RetrofitProvider.kt
-            |   |   |   `-- dto/
-            |   |   |       `-- Dtos.kt
-            |   |   `-- worker/
-            |   |       |-- AppDatabase.kt
-            |   |       `-- OfflineQueue.kt
-            |   |-- ui/
-            |   |   |-- CalendarPopupPreview.kt
-            |   |   |-- CustomAuthFlow.kt
-            |   |   |-- ProfileModels.kt
-            |   |   |-- Screens.kt
-            |   |   |-- ViewModelFactories.kt
-            |   |   |-- ViewModels.kt
-            |   |   |-- components/
-            |   |   |   |-- AppBodyFamily.kt
-            |   |   |   `-- AuthUi.kt
-            |   |   `-- screens/
-            |   |       |-- CustomCalendarScreen.kt
-            |   |       |-- CustomDiaryScreen.kt
-            |   |       |-- CustomProfileEditScreen.kt
-            |   |       |-- CustomProfileScreen.kt
-            |   |       |-- DevHubScreen.kt
-            |   |       |-- DiaryResultScreen.kt
-            |   |       |-- DiaryWriteScreen.kt
-            |   |       |-- ForgotPasswordScreen.kt
-            |   |       |-- LoginScreen.kt
-            |   |       |-- MainRoomHomeScreen.kt
-            |   |       |-- MainRoomTutorialScreen.kt
-            |   |       |-- RecommendationRatingDialog.kt
-            |   |       |-- SignupCompleteScreen.kt
-            |   |       |-- SignupStep1Screen.kt
-            |   |       |-- SignupStep2Screen.kt
-            |   |       |-- SignupStep3Screen.kt
-            |   |       |-- SignupStep4Screen.kt
-            |   |       |-- SignupStep5Screen.kt
-            |   |       `-- SignupStep6Screen.kt
-            |   `-- util/
-            |       |-- SttManager.kt
-            |       `-- TtsManager.kt
-            `-- res/
-                |-- drawable/
-                |-- font/
-                |-- values/
-                |   |-- strings.xml
-                |   `-- themes.xml
-                `-- xml/
-                    |-- file_paths.xml
-                    `-- network_security_config.xml
+    `-- src/main/
+        |-- AndroidManifest.xml
+        |-- java/com/dailylog/
+        |   |-- app/
+        |   |   |-- DailyLogApp.kt
+        |   |   `-- MainActivity.kt
+        |   |-- data/
+        |   |   |-- device/
+        |   |   |   `-- CalendarProviderStore.kt
+        |   |   |-- local/
+        |   |   |   `-- LocalRagStore.kt
+        |   |   |-- remote/
+        |   |   |   |-- SessionStore.kt
+        |   |   |   |-- api/
+        |   |   |   |   |-- ApiService.kt
+        |   |   |   |   `-- RetrofitProvider.kt
+        |   |   |   `-- dto/
+        |   |   |       `-- Dtos.kt
+        |   |   |-- repository/
+        |   |   |   |-- AuthRepository.kt
+        |   |   |   |-- CalendarRepository.kt
+        |   |   |   |-- CheckinRepository.kt
+        |   |   |   |-- DiaryRepository.kt
+        |   |   |   |-- FeedbackRepository.kt
+        |   |   |   |-- InsightRepository.kt
+        |   |   |   |-- ProfileGraphRepository.kt
+        |   |   |   |-- ProfileRepository.kt
+        |   |   |   `-- SessionRepository.kt
+        |   |   `-- worker/
+        |   |       |-- AppDatabase.kt
+        |   |       `-- OfflineQueue.kt
+        |   |-- ui/
+        |   |   |-- CalendarPopupPreview.kt
+        |   |   |-- CustomAuthFlow.kt
+        |   |   |-- ProfileModels.kt
+        |   |   |-- Screens.kt
+        |   |   |-- ViewModelFactories.kt
+        |   |   |-- ViewModels.kt
+        |   |   |-- components/
+        |   |   |   `-- AuthUi.kt
+        |   |   `-- screens/
+        |   |       |-- CustomCalendarScreen.kt
+        |   |       |-- CustomDiaryScreen.kt
+        |   |       |-- CustomProfileEditScreen.kt
+        |   |       |-- CustomProfileScreen.kt
+        |   |       |-- DevHubScreen.kt
+        |   |       |-- DiaryResultScreen.kt
+        |   |       |-- DiaryWriteScreen.kt
+        |   |       |-- ForgotPasswordScreen.kt
+        |   |       |-- LoginScreen.kt
+        |   |       |-- MainRoomHomeScreen.kt
+        |   |       |-- MainRoomTutorialScreen.kt
+        |   |       |-- RecommendationRatingDialog.kt
+        |   |       |-- SignupCompleteScreen.kt
+        |   |       |-- SignupStep1Screen.kt
+        |   |       |-- SignupStep2Screen.kt
+        |   |       |-- SignupStep3Screen.kt
+        |   |       |-- SignupStep4Screen.kt
+        |   |       |-- SignupStep5Screen.kt
+        |   |       `-- SignupStep6Screen.kt
+        |   `-- util/
+        |       `-- SttTtsManager.kt
+        `-- res/
+            |-- drawable/
+            |-- font/
+            |-- values/
+            |   |-- strings.xml
+            |   `-- themes.xml
+            `-- xml/
+                |-- file_paths.xml
+                `-- network_security_config.xml
 ```
 
-## 앱 시작점 / 화면 연결
+## 이번 비교에서 확인된 주요 차이
+
+- 문서에 없던 `data/repository/` 계층이 현재 핵심 데이터 접근 레이어로 추가되어 있음
+- `SttManager.kt`, `TtsManager.kt` 두 파일이 아니라 실제로는 `util/SttTtsManager.kt` 한 파일에 함께 정의되어 있음
+- `MainActivity.kt` 기준 실제 흐름은 로그인/회원가입/온보딩/체크인/피드백/인사이트 그래프까지 포함함
+- 예전 문서의 인증 설명은 `SignupStep*` 중심이었지만, 현재 메인 진입 플로우는 `CustomLoginScreen`, `CustomRegisterScreen`, `OnboardingScreen` 조합이 우선임
+- 예전 문서에서 제거되었다고 적힌 일부 리소스가 현재는 다시 존재함
+  - `diary_result_background.png`
+  - `diary_graph_popup_paper.png`
+
+## 앱 시작점 / 실제 라우팅
 
 - `app/src/main/java/com/dailylog/app/MainActivity.kt`
-  - 현재 임시 시작 화면은 `DEV_HUB`
-  - `AppScreen` 라우팅 관리
-  - 메인 방, 튜토리얼, 캘린더, 프로필, 일기 결과, 개인정보 수정 연결
-  - 임시 추천 평가 팝업 `RecommendationRatingDialog`도 여기서 제어
-
-- `app/src/main/java/com/dailylog/ui/CustomAuthFlow.kt`
-  - 로그인/회원가입/비밀번호 찾기 흐름용 조합 화면
+  - 현재 시작 화면은 여전히 `DEV_HUB`
+  - 권한 요청 처리
+    - `RECORD_AUDIO`
+    - `READ_CALENDAR`
+    - `WRITE_CALENDAR`
+    - `POST_NOTIFICATIONS` (Android 13+)
+  - `SessionStore`, 각 `Repository`, 각 `ViewModelFactory`, `SttManager`, `TtsManager`를 이 파일에서 묶어서 주입
+  - 실제 라우팅 enum
+    - `DEV_HUB`
+    - `SPLASH`
+    - `LOGIN`
+    - `REGISTER`
+    - `FORGOT_PASSWORD`
+    - `ONBOARDING`
+    - `HOME`
+    - `HOME_TUTORIAL`
+    - `CHECKIN`
+    - `DIARY`
+    - `DIARY_PREVIEW`
+    - `DIARY_WRITE`
+    - `DIARY_RESULT`
+    - `FEEDBACK`
+    - `CALENDAR`
+    - `PROFILE`
+    - `PROFILE_PREVIEW`
+    - `PROFILE_EDIT`
+    - `PROFILE_EDIT_PREVIEW`
+    - `INSIGHT_GRAPH`
 
 ## 현재 기준 주요 화면
 
-### 메인 방 / 튜토리얼
+### 개발 진입 허브
+
+- `app/src/main/java/com/dailylog/ui/screens/DevHubScreen.kt`
+  - 현재 앱의 임시 시작 허브
+  - 로그인, 회원가입, 온보딩, 홈, 체크인, 캘린더, 프로필, 인사이트 그래프 등으로 이동
+
+### 인증 / 회원가입 / 온보딩
+
+- `app/src/main/java/com/dailylog/ui/Screens.kt`
+  - 실제 메인 플로우에서 사용되는 공용 인증/온보딩 화면 포함
+  - `CustomLoginScreen`
+  - `CustomRegisterScreen`
+  - `CustomForgotPasswordScreen`
+  - `OnboardingScreen`
+
+- `app/src/main/java/com/dailylog/ui/components/AuthUi.kt`
+  - 인증 화면용 폰트, 색상, 입력 필드, 버튼 공통 UI
+
+- `app/src/main/java/com/dailylog/ui/CustomAuthFlow.kt`
+  - 별도 인증 조합 화면 파일
+  - 현재 `MainActivity`의 주 라우팅에서는 직접 사용하지 않음
+
+- `app/src/main/java/com/dailylog/ui/screens/SignupStep1Screen.kt` ~ `SignupStep6Screen.kt`
+- `app/src/main/java/com/dailylog/ui/screens/SignupCompleteScreen.kt`
+  - 커스텀 회원가입 단계형 화면 자산
+  - 현재 메인 라우팅의 기본 회원가입 흐름과는 분리된 상태
+
+### 홈 / 튜토리얼
 
 - `app/src/main/java/com/dailylog/ui/screens/MainRoomHomeScreen.kt`
   - 메인 방 화면
-  - 우상단 메뉴 확장 버튼
-  - 캘린더, 고양이, 일기장 클릭 동작
-  - `추천 평가하기`, `임시 페이지` 진입 메뉴 포함
+  - 프로필, 튜토리얼, 일기, 캘린더, 추천 평가 팝업 진입
 
 - `app/src/main/java/com/dailylog/ui/screens/MainRoomTutorialScreen.kt`
   - 메인 방 튜토리얼 오버레이
-  - 반투명 오버레이 + 강조 요소 + 설명 박스
-  - 좌우 화면 터치로 이전/다음 페이지 이동
 
-### 프로필
-
-- `app/src/main/java/com/dailylog/ui/screens/CustomProfileScreen.kt`
-  - 프로필 메인 화면
-  - 최근 7일 대표 감정 이모지
-  - 연속 작성일
-  - 주간 막대 그래프 / 월간 꺾은선 그래프
-  - 12개 감정 필터, 최대 3개 선택
-
-- `app/src/main/java/com/dailylog/ui/screens/CustomProfileEditScreen.kt`
-  - 개인정보 수정 2페이지 화면
-  - 이름/직업/지역
-  - 비밀번호 변경
-  - 관심사 / 사용목적 / 알람 시간 팝업
-
-- `app/src/main/java/com/dailylog/ui/ProfileModels.kt`
-  - 프로필 그래프/필터 화면 모델
-
-### 달력
-
-- `app/src/main/java/com/dailylog/ui/screens/CustomCalendarScreen.kt`
-  - 커스텀 달력 메인 화면
-  - 5주/6주 내부 그리드 처리
-  - 일정 카드 / 하단 대화풍 안내 / 일정 추가 버튼
+### 체크인 / 전날 확인
 
 - `app/src/main/java/com/dailylog/ui/Screens.kt`
-  - 공용 `CalendarScreen`
-  - `AddCalendarEventDialog`
-  - `AddCalendarEventDialogContent`
-
-- `app/src/main/java/com/dailylog/ui/CalendarPopupPreview.kt`
-  - 일정 추가 팝업 전용 프리뷰 파일
+  - `CheckinScreen`
+  - `PrevDayCheckDialog`
+  - 체크인 질문 응답, STT/TTS 사용, 전날 할 일 확인 다이얼로그 포함
 
 ### 일기
+
+- `app/src/main/java/com/dailylog/ui/screens/CustomDiaryScreen.kt`
+  - 저장된 일기 조회 / 수정 / 보관
 
 - `app/src/main/java/com/dailylog/ui/screens/DiaryWriteScreen.kt`
   - 일기 작성 화면
 
 - `app/src/main/java/com/dailylog/ui/screens/DiaryResultScreen.kt`
   - 일기 결과 화면
-  - 책 배경, 감정 아이콘, 첨부사진, 그래프 팝업
+  - 홈 / 캘린더 / 인사이트 그래프 / 사진 첨부 액션 연결
 
-- `app/src/main/java/com/dailylog/ui/screens/CustomDiaryScreen.kt`
-  - 커스텀 일기 상세/결과 계열 화면
+- `app/src/main/java/com/dailylog/ui/Screens.kt`
+  - `DiaryScreen`
+  - `DiaryEditDialog`
+  - 일부 공용 일기 UI와 프리뷰가 여기에 존재
+
+### 추천 피드백 / 인사이트
+
+- `app/src/main/java/com/dailylog/ui/Screens.kt`
+  - `FeedbackScreen`
+  - `InsightGraphScreen`
 
 - `app/src/main/java/com/dailylog/ui/screens/RecommendationRatingDialog.kt`
-  - 추천 활동 평가 팝업
-  - 반별 포함 10점 만점
-  - 팝업 전용 안정 프리뷰 포함
+  - 메인 방에서 띄우는 임시 추천 평가 팝업
 
-### 인증 / 회원가입
+### 캘린더
 
-- `app/src/main/java/com/dailylog/ui/screens/LoginScreen.kt`
-- `app/src/main/java/com/dailylog/ui/screens/ForgotPasswordScreen.kt`
-- `app/src/main/java/com/dailylog/ui/screens/SignupStep1Screen.kt`
-- `app/src/main/java/com/dailylog/ui/screens/SignupStep2Screen.kt`
-- `app/src/main/java/com/dailylog/ui/screens/SignupStep3Screen.kt`
-- `app/src/main/java/com/dailylog/ui/screens/SignupStep4Screen.kt`
-- `app/src/main/java/com/dailylog/ui/screens/SignupStep5Screen.kt`
-- `app/src/main/java/com/dailylog/ui/screens/SignupStep6Screen.kt`
-- `app/src/main/java/com/dailylog/ui/screens/SignupCompleteScreen.kt`
+- `app/src/main/java/com/dailylog/ui/screens/CustomCalendarScreen.kt`
+  - 현재 메인 라우팅에서 실제 사용하는 캘린더 화면
+  - 월 이동, 날짜 선택, 일정 생성/삭제, 일기 연결
 
-### 기타
+- `app/src/main/java/com/dailylog/ui/Screens.kt`
+  - `CalendarScreen`
+  - `AddCalendarEventDialog`
+  - `AddCalendarEventDialogContent`
+  - 공용/기본형 캘린더 UI와 팝업 구현
 
-- `app/src/main/java/com/dailylog/ui/screens/DevHubScreen.kt`
-  - 개발용 임시 진입 화면
+- `app/src/main/java/com/dailylog/ui/CalendarPopupPreview.kt`
+  - 캘린더 팝업 프리뷰 분리 파일
+
+### 프로필
+
+- `app/src/main/java/com/dailylog/ui/screens/CustomProfileScreen.kt`
+  - 프로필 메인 화면
+  - 대표 감정, 연속 작성일, 주/월 그래프, 필터 토글
+
+- `app/src/main/java/com/dailylog/ui/screens/CustomProfileEditScreen.kt`
+  - 프로필 수정 화면
+  - 이름/직업/지역 수정
+  - 비밀번호 변경
+
+- `app/src/main/java/com/dailylog/ui/ProfileModels.kt`
+  - 프로필 대시보드/그래프 모델
 
 ## 상태 / 비즈니스 로직
 
 - `app/src/main/java/com/dailylog/ui/ViewModels.kt`
-  - 화면 상태
-  - 프로필 그래프 집계
-  - 주/월 이동 및 필터 상태
+  - `AuthViewModel`
+  - `OnboardingViewModel`
+  - `ProfileViewModel`
+  - `CheckinViewModel`
+  - `PrevDayCheckViewModel`
+  - `DiaryViewModel`
+  - `FeedbackViewModel`
+  - `InsightViewModel`
+  - `CalendarViewModel`
 
 - `app/src/main/java/com/dailylog/ui/ViewModelFactories.kt`
-  - ViewModel 생성 의존성 연결
-
-- `app/src/main/java/com/dailylog/ui/Screens.kt`
-  - 공용 Compose 화면
-  - 공용 차트 / 공용 다이얼로그 / 이전날 확인 / 일정 추가
+  - 위 ViewModel들의 Factory 모음
 
 ## 데이터 / 저장 / 동기화
 
-### 원격 API
+### 원격 API / 세션
 
 - `app/src/main/java/com/dailylog/data/remote/api/ApiService.kt`
-- `app/src/main/java/com/dailylog/data/remote/api/RetrofitProvider.kt`
-- `app/src/main/java/com/dailylog/data/remote/dto/Dtos.kt`
-- `app/src/main/java/com/dailylog/data/remote/SessionStore.kt`
+  - 서버 API 정의
 
-### 로컬 / 오프라인
+- `app/src/main/java/com/dailylog/data/remote/api/RetrofitProvider.kt`
+  - Retrofit / OkHttp 클라이언트 제공
+
+- `app/src/main/java/com/dailylog/data/remote/dto/Dtos.kt`
+  - 요청 / 응답 DTO
+
+- `app/src/main/java/com/dailylog/data/remote/SessionStore.kt`
+  - 단말 내 토큰/세션 저장
+
+### Repository 계층
+
+- `app/src/main/java/com/dailylog/data/repository/AuthRepository.kt`
+  - 로그인, 회원가입, 온보딩 저장, 세션 반영
+
+- `app/src/main/java/com/dailylog/data/repository/SessionRepository.kt`
+  - 세션 저장소 래핑 및 API 클라이언트 갱신
+
+- `app/src/main/java/com/dailylog/data/repository/CheckinRepository.kt`
+  - 체크인 세션 시작, 다음 질문, 답변 제출, 일기 생성, 전날 할 일 조회
+
+- `app/src/main/java/com/dailylog/data/repository/DiaryRepository.kt`
+  - 오늘 일기, 최신 일기, 단건 조회, 수정, 보관, 사진 업로드/삭제
+
+- `app/src/main/java/com/dailylog/data/repository/CalendarRepository.kt`
+  - 월/일 캘린더 조회, 일정 생성/수정/삭제, 공휴일 정보 처리
+
+- `app/src/main/java/com/dailylog/data/repository/ProfileRepository.kt`
+  - 프로필 조회, 수정, 비밀번호 변경, 탈퇴
+
+- `app/src/main/java/com/dailylog/data/repository/ProfileGraphRepository.kt`
+  - 프로필 주간/월간 그래프에 필요한 달력 데이터 로드
+
+- `app/src/main/java/com/dailylog/data/repository/FeedbackRepository.kt`
+  - 추천 항목 선택, 평점, 완료 처리
+
+- `app/src/main/java/com/dailylog/data/repository/InsightRepository.kt`
+  - 6축 웰니스 인사이트 그래프 조회
+
+### 로컬 / 디바이스 / 오프라인
+
+- `app/src/main/java/com/dailylog/data/device/CalendarProviderStore.kt`
+  - 안드로이드 캘린더 프로바이더 연동
 
 - `app/src/main/java/com/dailylog/data/local/LocalRagStore.kt`
-- `app/src/main/java/com/dailylog/data/worker/OfflineQueue.kt`
+  - 로컬 저장 기반 보조 데이터 처리
+
 - `app/src/main/java/com/dailylog/data/worker/AppDatabase.kt`
-- `app/src/main/java/com/dailylog/data/device/CalendarProviderStore.kt`
+  - Room DB 정의
+
+- `app/src/main/java/com/dailylog/data/worker/OfflineQueue.kt`
+  - 오프라인 작업 큐
+
+## 음성 유틸
+
+- `app/src/main/java/com/dailylog/util/SttTtsManager.kt`
+  - `SttManager`
+  - `TtsManager`
+  - 체크인과 일기 화면에서 사용하는 음성 입력/읽기 유틸
 
 ## 리소스 기준으로 자주 찾는 것
 
-### 공통 배경 / 종이 / 팝업
+### 공통 / 인증
 
-- `app/src/main/res/drawable/wood_table_background.png`
-- `app/src/main/res/drawable/calendar_schedule_card.png`
-- `app/src/main/res/drawable/calendar_background.png`
-- `app/src/main/res/drawable/calendar_add_event_popup_background.png`
-- `app/src/main/res/drawable/calendar_event_popup_paper.png`
 - `app/src/main/res/drawable/login_background2.png`
+- `app/src/main/res/drawable/signup1_bg_table.png`
+- `app/src/main/res/drawable/signup1_page_sheet.png`
+- `app/src/main/res/drawable/signup1_line.png`
+- `app/src/main/res/drawable/wood_left.png`
+- `app/src/main/res/drawable/wood_right.png`
+- `app/src/main/res/font/memoment_kkukkukk.ttf`
+- `app/src/main/res/font/cormorant_garamond_variable.ttf`
 
-### 메인 방 관련
+### 메인 방
 
 - `app/src/main/res/drawable/room_background.png`
 - `app/src/main/res/drawable/wall_calendar.png`
@@ -240,15 +353,27 @@ android/
 - `app/src/main/res/drawable/circular_sofa.png`
 - `app/src/main/res/drawable/profile_menu_icon.png`
 - `app/src/main/res/drawable/tutorial_menu_icon.png`
-- `app/src/main/res/drawable/arrow_down_button.png`
-- `app/src/main/res/drawable/arrow_up_button.png`
 - `app/src/main/res/drawable/exit_button.png`
 
-### 프로필 관련
+### 캘린더
 
-- `app/src/main/res/drawable/back_icon1.png`
-- `app/src/main/res/drawable/profile_settings_reference.png`
+- `app/src/main/res/drawable/calendar_background.png`
+- `app/src/main/res/drawable/calendar_schedule_card.png`
+- `app/src/main/res/drawable/calendar_add_event_popup_background.png`
+- `app/src/main/res/drawable/calendar_event_popup_paper.png`
+- `app/src/main/res/drawable/calendar_grid_five_rows.png`
+- `app/src/main/res/drawable/calendar_grid_six_rows.png`
+- `app/src/main/res/drawable/calendar_add_button.png`
+- `app/src/main/res/drawable/calendar_speech_bubble.png`
 - `app/src/main/res/drawable/calendar_nav_arrow.png`
+- `app/src/main/res/drawable/paw_stamp.png`
+
+### 프로필 / 감정
+
+- `app/src/main/res/drawable/profile_edit_page_one.png`
+- `app/src/main/res/drawable/profile_edit_page_two.png`
+- `app/src/main/res/drawable/profile_edit_back_button.png`
+- `app/src/main/res/drawable/profile_settings_reference.png`
 - `app/src/main/res/drawable/emotion_happy.png`
 - `app/src/main/res/drawable/emotion_sad.png`
 - `app/src/main/res/drawable/emotion_fearful.png`
@@ -256,17 +381,13 @@ android/
 - `app/src/main/res/drawable/emotion_disgust.png`
 - `app/src/main/res/drawable/emotion_surprised.png`
 
-### 캘린더 관련
+### 일기 / 결과 / 그래프
 
-- `app/src/main/res/drawable/calendar_back_button.png`
-- `app/src/main/res/drawable/calendar_grid_five_rows.png`
-- `app/src/main/res/drawable/calendar_grid_six_rows.png`
-- `app/src/main/res/drawable/calendar_add_button.png`
-- `app/src/main/res/drawable/paw_stamp.png`
-
-### 일기 결과 / 그래프 / 추천 평가
-
+- `app/src/main/res/drawable/diary_write_background.png`
+- `app/src/main/res/drawable/diary_question_box.png`
 - `app/src/main/res/drawable/diary_book_open.png`
+- `app/src/main/res/drawable/diary_result_background.png`
+- `app/src/main/res/drawable/diary_graph_popup_paper.png`
 - `app/src/main/res/drawable/diary_more_collapsed_button.png`
 - `app/src/main/res/drawable/diary_edit_button.png`
 - `app/src/main/res/drawable/diary_save_button.png`
@@ -281,46 +402,54 @@ android/
 - `app/src/main/res/drawable/star_empty.png`
 - `app/src/main/res/drawable/lightbrownbox.png`
 
-## 현재 구조에서 주의할 점
-
-- 앱 시작 화면은 현재 테스트용으로 `DEV_HUB`
-- 프로필 화면은 비로그인 상태에서도 목업 데이터로 열리도록 처리됨
-- 메인 방의 `추천 평가하기`는 현재 임시 팝업 연결
-- 팝업 프리뷰는 `Dialog` 직접 프리뷰보다 `...Content` 분리 방식 사용
-- 일부 예전 리소스명은 제거됨
-  - `diary_result_background`
-  - `diary_graph_popup_paper`
-  - 여러 reference 이미지 일부
-
 ## XML / 권한 관련
 
 - `app/src/main/AndroidManifest.xml`
-  - 권한, `FileProvider` 등록
+  - 앱 권한 선언
+  - `FileProvider` 등록
+
 - `app/src/main/res/xml/file_paths.xml`
-  - 카메라 임시 파일 공유 경로
+  - 카메라 첨부 파일 공유 경로
+
 - `app/src/main/res/xml/network_security_config.xml`
   - 네트워크 보안 설정
 
 ## 빌드 관련 메모
 
-- 루트 `build.gradle.kts`
-  - Kotlin / 플러그인 버전
 - `app/build.gradle.kts`
-  - Android 앱 모듈 설정
-- Room은 현재 `kapt` 사용
-- 경고로 남아 있는 항목
-  - 일부 deprecated Gradle 옵션
-  - Room schema export 미설정
-  - 일부 Compose material deprecated API
+  - `compileSdk = 35`
+  - `targetSdk = 35`
+  - `minSdk = 26`
+  - Java / Kotlin 17
+  - Compose 활성화
+  - `buildConfig` 활성화
+  - debug/release 별 `API_BASE_URL` 분기
+  - `kapt` 기반 Room compiler 사용
 
-## 새 화면 추가 시 최소 확인 순서
+- 주요 라이브러리
+  - Compose BOM
+  - Lifecycle Compose
+  - Retrofit + Jackson
+  - OkHttp + logging-interceptor
+  - Room
+  - WorkManager
+  - AndroidX Security Crypto
 
-1. `ui/screens/` 또는 `ui/`에 화면/팝업 파일 추가
-2. `MainActivity.kt`에 라우팅 연결
-3. 상태가 필요하면 `ViewModels.kt` / `ProfileModels.kt` 등 상태 모델 반영
-4. 공용 다이얼로그/차트면 `Screens.kt` 재사용 여부 확인
-5. 필요한 drawable/font 추가
-6. 프리뷰는 가능하면 `Dialog`가 아닌 content composable 기준으로 추가
+## 유지보수 시 먼저 볼 순서
+
+1. `MainActivity.kt`에서 현재 진입 화면과 실제 라우팅 확인
+2. 해당 기능의 `ViewModels.kt` 상태 흐름 확인
+3. 연결된 `data/repository/*`에서 API/로컬 처리 확인
+4. 개별 화면은 `ui/screens/` 또는 `ui/Screens.kt`에서 확인
+5. 인증 전용 공통 UI는 `ui/components/AuthUi.kt` 확인
+6. 이미지/폰트 문제는 `res/drawable`, `res/font` 확인
+
+## 참고 메모
+
+- 현재 앱 시작 화면은 여전히 테스트용 `DEV_HUB`
+- `local.properties`는 현재 수정된 상태이지만 구조 문서에는 반영 대상이 아님
+- `Screens.kt`는 단일 파일 안에 공용 화면, 다이얼로그, 프리뷰가 많이 모여 있으므로 실제 수정 시 검색으로 바로 찾는 편이 빠름
+- `CustomAuthFlow.kt`, `SignupStep*Screen.kt` 계열은 파일은 존재하지만 현재 메인 라우팅 기준 핵심 엔트리와는 분리되어 있으니 수정 전 사용 경로를 먼저 확인할 것
 
 ## 유지보수 때 자주 안 보는 경로
 

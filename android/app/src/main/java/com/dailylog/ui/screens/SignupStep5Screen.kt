@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.toColorInt
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
 import com.dailylog.ui.components.SignupStepNavButton
@@ -74,8 +75,9 @@ fun SignupStep5Screen(
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val availableWidth = this.maxWidth
                 SignupStep5Stage(
-                    stageWidth = maxWidth,
+                    stageWidth = availableWidth,
                     notificationsEnabled = notificationsEnabled,
                     meridiem = meridiem,
                     hour = hour,
@@ -107,7 +109,6 @@ private fun SignupStep5Stage(
     onNext: () -> Unit,
 ) {
     val baseStageHeight = stageWidth * (SignupStep5HeightPx / SignupStep5WidthPx)
-    val stageHeight = baseStageHeight
     val titleSize = fontScale(20f, stageWidth)
     val bodySize = fontScale(16f, stageWidth)
     val navTextSize = fontScale(22f, stageWidth)
@@ -121,7 +122,7 @@ private fun SignupStep5Stage(
     Box(
         modifier = Modifier
             .width(stageWidth)
-            .height(stageHeight),
+            .height(baseStageHeight),
     ) {
         Image(
             painter = painterResource(id = R.drawable.wood_table_background),
@@ -403,18 +404,11 @@ private fun buildNumberPicker(
             marginEnd = 8
         }
 
-        try {
-            val field = NumberPicker::class.java.getDeclaredField("mSelectionDividerHeight")
-            field.isAccessible = true
-            field.set(this, 2)
-        } catch (_: Exception) {
-        }
-
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             if (child is EditText) {
                 child.setBackgroundColor(AndroidColor.TRANSPARENT)
-                child.setTextColor(AndroidColor.parseColor("#120C08"))
+                child.setTextColor("#120C08".toColorInt())
                 child.textSize = 20f
                 child.typeface = pickerTypeface
                 child.isEnabled = enabled

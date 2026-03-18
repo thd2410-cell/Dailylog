@@ -601,7 +601,7 @@ private fun MainContent(
             onViewTutorial = { onScreen(AppScreen.HOME_TUTORIAL) },
             onOpenTempPage = { onScreen(AppScreen.DEV_HUB) },
             onOpenRecommendationRating = { showTempRecommendationRating = true },
-            onStartCheckin = { onScreen(AppScreen.DIARY_WRITE) },
+            onStartCheckIn = { onScreen(AppScreen.DIARY_WRITE) },
             onViewDiary = {
                 diaryVm.loadLatestEntry { entry ->
                     if (entry != null) onScreen(AppScreen.DIARY)
@@ -719,8 +719,8 @@ private fun MainContent(
         AppScreen.PROFILE_EDIT -> CustomProfileEditScreen(
             profileState = profileState,
             updating = updating,
-            onSaveProfile = { name, job, region ->
-                profileVm.updateProfile(null, null, name, job, region) { _ -> }
+            onSaveProfile = { nickname, job, region ->
+                profileVm.updateProfile(nickname, null, null, job, region) { _ -> }
             },
             onChangePassword = { cur, new, onDone ->
                 profileVm.changePassword(cur, new, onDone)
