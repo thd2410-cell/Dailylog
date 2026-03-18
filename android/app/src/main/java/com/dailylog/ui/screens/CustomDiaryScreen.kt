@@ -55,10 +55,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.data.remote.dto.CalendarEventReq
-import com.dailylog.data.remote.dto.DiaryEditReq
 import com.dailylog.data.remote.dto.DiaryEntryRes
 import com.dailylog.ui.AddCalendarEventDialog
-import com.dailylog.ui.DiaryEditDialog
 import com.dailylog.ui.DiaryEditState
 import com.dailylog.ui.components.AppBodyFamily
 import java.time.LocalDate
@@ -156,7 +154,7 @@ fun CustomDiaryScreen(
     entry: DiaryEntryRes,
     onBack: () -> Unit,
     onCreateEvent: (CalendarEventReq) -> Unit,
-    onEdit: (DiaryEditReq) -> Unit,
+    onEdit: () -> Unit,
     onArchive: () -> Unit,
     diaryEditState: DiaryEditState,
     hasPrevEntry: Boolean = false,
@@ -165,12 +163,9 @@ fun CustomDiaryScreen(
     onNextEntry: (() -> Unit)? = null,
 ) {
     var isMoreExpanded by remember { mutableIntStateOf(0) }
-    var showEditDialog by remember { mutableStateOf(false) }
     var showArchiveConfirm by remember { mutableStateOf(false) }
     var showGraphPopup by remember { mutableStateOf(false) }
     var showAddScheduleDialog by remember { mutableStateOf(false) }
-    val openEditDialog = { showEditDialog = true }
-    val closeEditDialog = { showEditDialog = false }
     val openArchiveConfirm = { showArchiveConfirm = true }
     val closeArchiveConfirm = { showArchiveConfirm = false }
     val openGraphPopup = { showGraphPopup = true }
@@ -215,18 +210,6 @@ fun CustomDiaryScreen(
     val graphPopupPaper = R.drawable.login_background2
     val graphFrame = remember {
         resolveCustomDiaryDrawableId("hexagon_chart_frame", R.drawable.hexagon_chart_frame)
-    }
-
-    if (diaryEditState is DiaryEditState.Success) {
-        closeEditDialog()
-    }
-
-    if (showEditDialog) {
-        DiaryEditDialog(
-            entry = entry,
-            onSave = onEdit,
-            onDismiss = closeEditDialog,
-        )
     }
 
     if (showAddScheduleDialog) {
@@ -302,7 +285,7 @@ fun CustomDiaryScreen(
                 width = sx(94f),
                 height = sy(42f),
                 zIndex = 3f,
-                onClick = openEditDialog,
+                onClick = onEdit,
             )
             CustomDiaryIconButton(
                 drawableId = saveButton,

@@ -83,6 +83,7 @@ import com.dailylog.ui.screens.CustomProfileEditScreen
 import com.dailylog.ui.screens.CustomProfileScreen
 import com.dailylog.ui.screens.DevHubDestination
 import com.dailylog.ui.screens.DevHubScreen
+import com.dailylog.ui.screens.DiaryEditScreen
 import com.dailylog.ui.screens.DiaryResultScreen
 import com.dailylog.ui.screens.DiaryWriteScreen
 import com.dailylog.ui.screens.MainRoomHomeScreen
@@ -170,7 +171,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class AppScreen {
     DEV_HUB, SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING,
-    HOME, HOME_TUTORIAL, CHECKIN, DIARY, DIARY_PREVIEW, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR,
+    HOME, HOME_TUTORIAL, CHECKIN, DIARY, DIARY_PREVIEW, DIARY_EDIT, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR,
     PROFILE, PROFILE_PREVIEW, PROFILE_EDIT, PROFILE_EDIT_PREVIEW, INSIGHT_GRAPH,
 }
 
@@ -994,23 +995,7 @@ private fun MainContent(
                             calendarVm.createEvent(req)
                         }
                     },
-                    onEdit = { req ->
-                        if (isMockDiaryMode) {
-                            mockEntries = mockEntries.map {
-                                if (it.entryId == entry.entryId) {
-                                    it.copy(
-                                        title = req.title ?: it.title,
-                                        content = req.body ?: req.content ?: it.content,
-                                        updatedAt = "${LocalDate.now()}T21:30:00",
-                                    )
-                                } else {
-                                    it
-                                }
-                            }
-                        } else {
-                            diaryVm.editDiary(entry.entryId, req)
-                        }
-                    },
+                    onEdit = { onScreen(AppScreen.DIARY_EDIT) },
                     onArchive = {
                         if (isMockDiaryMode) {
                             mockEntries = mockEntries.filterNot { it.entryId == entry.entryId }
@@ -1056,6 +1041,62 @@ private fun MainContent(
             onDone = { onScreen(AppScreen.DIARY_RESULT) },
         )
 
+        AppScreen.DIARY_EDIT -> {
+            val entry = if (isMockDiaryMode) mockCurrentEntry else currentDiaryEntry
+            if (entry != null) {
+                DiaryEditScreen(
+                    entry = entry,
+                    isSaving = !isMockDiaryMode && diaryEditState is DiaryEditState.Loading,
+                    onBack = { onScreen(AppScreen.DIARY) },
+                    onAttachPhoto = { file ->
+                        if (isMockDiaryMode) {
+                            mockEntries = mockEntries.map {
+                                if (it.entryId == entry.entryId) {
+                                    it.copy(
+                                        photos = it.photos + com.dailylog.data.remote.dto.DiaryPhotoRes(
+                                            photoId = "mock-photo-${System.currentTimeMillis()}",
+                                            url = file.absolutePath,
+                                            sortOrder = it.photos.size,
+                                            displayOrder = it.photos.size,
+                                            createdAt = "${LocalDate.now()}T21:40:00",
+                                        )
+                                    )
+                                } else {
+                                    it
+                                }
+                            }
+                        } else {
+                            diaryVm.uploadPhoto(entry.entryId, file)
+                        }
+                    },
+                    onSave = { content ->
+                        if (isMockDiaryMode) {
+                            mockEntries = mockEntries.map {
+                                if (it.entryId == entry.entryId) {
+                                    it.copy(
+                                        content = content,
+                                        updatedAt = "${LocalDate.now()}T21:35:00",
+                                    )
+                                } else {
+                                    it
+                                }
+                            }
+                        } else {
+                            diaryVm.editDiary(entry.entryId, com.dailylog.data.remote.dto.DiaryEditReq(
+                                title = entry.title,
+                                body = content,
+                            ))
+                        }
+                        onScreen(AppScreen.DIARY)
+                    },
+                )
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        }
+
         AppScreen.DIARY_RESULT -> DiaryResultScreen(
             onHome = { onScreen(AppScreen.HOME) },
             onCalendar = {
@@ -1073,6 +1114,20 @@ private fun MainContent(
                 val entry = currentDiaryEntry
                 if (entry != null) {
                     diaryVm.uploadPhoto(entry.entryId, file)
+                }
+            },
+            onEdit = {
+                if (isMockDiaryMode) {
+                    onScreen(AppScreen.DIARY_EDIT)
+                } else {
+                    val loadedEntry = currentDiaryEntry
+                    if (loadedEntry != null) {
+                        onScreen(AppScreen.DIARY_EDIT)
+                    } else {
+                        diaryVm.loadLatestEntry { entry ->
+                            if (entry != null) onScreen(AppScreen.DIARY_EDIT)
+                        }
+                    }
                 }
             },
         )

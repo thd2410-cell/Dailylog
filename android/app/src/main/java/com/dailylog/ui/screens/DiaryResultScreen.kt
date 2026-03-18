@@ -478,37 +478,37 @@ fun DiaryResultScreen(
         IconAssetButton(
             drawableId = photoButton,
             contentDescription = "사진",
-            x = sx(75f),
-            y = sy(599f),
-            width = sx(80.5f),
-            height = sy(79.35f),
+            x = sx(28f),
+            y = sy(664f),
+            width = sx(72.45f),
+            height = sy(71.42f),
             onClick = openPhotoSourceDialog,
         )
         IconAssetButton(
             drawableId = graphButton,
             contentDescription = "그래프",
-            x = sx(194f),
-            y = sy(599f),
-            width = sx(78.2f),
-            height = sy(77.05f),
+            x = sx(111f),
+            y = sy(664f),
+            width = sx(70.38f),
+            height = sy(69.35f),
             onClick = openGraphPopup,
         )
         IconAssetButton(
             drawableId = homeButton,
             contentDescription = "홈",
-            x = sx(75f),
-            y = sy(708f),
-            width = sx(78.2f),
-            height = sy(77.05f),
+            x = sx(194f),
+            y = sy(664f),
+            width = sx(70.38f),
+            height = sy(69.35f),
             onClick = onHome,
         )
         IconAssetButton(
             drawableId = calendarButton,
             contentDescription = "캘린더",
-            x = sx(196f),
-            y = sy(709f),
-            width = sx(75.9f),
-            height = sy(78.2f),
+            x = sx(275f),
+            y = sy(664f),
+            width = sx(68.31f),
+            height = sy(70.38f),
             onClick = onCalendar,
         )
 
