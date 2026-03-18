@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -400,7 +401,7 @@ fun DiaryResultScreen(
             modifier = Modifier
                 .offset(x = sx(10f), y = sy(94f))
                 .width(sx(412f))
-                .height(sy(468f)),
+                .height(sy(578.5f)),
         )
 
         if (isMoreExpanded == 1) {
@@ -440,7 +441,7 @@ fun DiaryResultScreen(
             drawableId = moreButton,
             contentDescription = "더보기",
             x = sx(257f),
-            y = sy(12f),
+            y = sy(37.35f),
             width = sx(94f),
             height = sy(38f),
             zIndex = 3f,
@@ -472,43 +473,55 @@ fun DiaryResultScreen(
             x = sx(68f),
             y = sy(160f),
             width = sx(232f),
-            height = sy(308f),
+            height = sy(434.65f),
         )
 
         IconAssetButton(
             drawableId = photoButton,
             contentDescription = "사진",
             x = sx(28f),
-            y = sy(664f),
+            y = 0.dp,
             width = sx(72.45f),
             height = sy(71.42f),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = sy(42f)),
             onClick = openPhotoSourceDialog,
         )
         IconAssetButton(
             drawableId = graphButton,
             contentDescription = "그래프",
             x = sx(111f),
-            y = sy(664f),
+            y = 0.dp,
             width = sx(70.38f),
             height = sy(69.35f),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = sy(42f)),
             onClick = openGraphPopup,
         )
         IconAssetButton(
             drawableId = homeButton,
             contentDescription = "홈",
             x = sx(194f),
-            y = sy(664f),
+            y = 0.dp,
             width = sx(70.38f),
             height = sy(69.35f),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = sy(42f)),
             onClick = onHome,
         )
         IconAssetButton(
             drawableId = calendarButton,
             contentDescription = "캘린더",
             x = sx(275f),
-            y = sy(664f),
+            y = 0.dp,
             width = sx(68.31f),
             height = sy(70.38f),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = sy(42f)),
             onClick = onCalendar,
         )
 
@@ -853,6 +866,7 @@ private fun IconAssetButton(
     y: Dp,
     width: Dp,
     height: Dp,
+    modifier: Modifier = Modifier,
     rotation: Float = 0f,
     zIndex: Float = 0f,
     onClick: () -> Unit,
@@ -861,7 +875,7 @@ private fun IconAssetButton(
         painter = painterResource(id = drawableId),
         contentDescription = contentDescription,
         contentScale = ContentScale.FillBounds,
-        modifier = Modifier
+        modifier = modifier
             .offset(x = x, y = y)
             .width(width)
             .height(height)

@@ -738,7 +738,6 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
             onCreateEvent = {},
             onEdit = {},
             onArchive = {},
-            diaryEditState = DiaryEditState.Idle,
         )
 
         AppScreen.PROFILE_PREVIEW -> ProfilePreviewRoute(
@@ -1007,7 +1006,6 @@ private fun MainContent(
                             }
                         }
                     },
-                    diaryEditState = if (isMockDiaryMode) DiaryEditState.Idle else diaryEditState,
                     hasPrevEntry = if (isMockDiaryMode) mockHasPrevEntry else false,
                     hasNextEntry = if (isMockDiaryMode) mockHasNextEntry else false,
                     onPrevEntry = if (isMockDiaryMode && mockHasPrevEntry) {

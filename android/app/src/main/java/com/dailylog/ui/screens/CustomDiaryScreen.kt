@@ -1,4 +1,4 @@
-package com.dailylog.ui.screens
+﻿package com.dailylog.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -57,7 +58,6 @@ import com.dailylog.R
 import com.dailylog.data.remote.dto.CalendarEventReq
 import com.dailylog.data.remote.dto.DiaryEntryRes
 import com.dailylog.ui.AddCalendarEventDialog
-import com.dailylog.ui.DiaryEditState
 import com.dailylog.ui.components.AppBodyFamily
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -156,7 +156,6 @@ fun CustomDiaryScreen(
     onCreateEvent: (CalendarEventReq) -> Unit,
     onEdit: () -> Unit,
     onArchive: () -> Unit,
-    diaryEditState: DiaryEditState,
     hasPrevEntry: Boolean = false,
     hasNextEntry: Boolean = false,
     onPrevEntry: (() -> Unit)? = null,
@@ -204,6 +203,8 @@ fun CustomDiaryScreen(
     val addButton = remember {
         resolveCustomDiaryDrawableId("calendar_add_button", R.drawable.calendar_add_button)
     }
+    val scheduleUpButton = R.drawable.arrow_up_button
+    val scheduleDownButton = R.drawable.arrow_down_button
     val scheduleCard = remember {
         resolveCustomDiaryDrawableId("calendar_schedule_card", R.drawable.calendar_schedule_card)
     }
@@ -313,7 +314,7 @@ fun CustomDiaryScreen(
             drawableId = moreButton,
             contentDescription = "더보기",
             x = sx(257f),
-            y = sy(12f),
+            y = sy(37.35f),
             width = sx(94f),
             height = sy(38f),
             zIndex = 3f,
@@ -325,14 +326,14 @@ fun CustomDiaryScreen(
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
-                .offset(x = sx(10f), y = sy(72f))
+                .offset(x = sx(10f), y = sy(97.35f))
                 .width(sx(412f))
-                .height(sy(465f)),
+                .height(sy(558f)),
         )
 
         Row(
             modifier = Modifier
-                .offset(x = sx(96f), y = sy(106f))
+                .offset(x = sx(96f), y = sy(117f))
                 .width(sx(182f)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -393,31 +394,61 @@ fun CustomDiaryScreen(
 
         val scheduleTitles = remember(entry) {
             when {
-                entry.highlights.isNotEmpty() -> entry.highlights.take(2)
-                entry.tags.isNotEmpty() -> entry.tags.take(2).map { "#$it" }
-                else -> listOf("일정 제목", "일정 제목")
+                entry.highlights.isNotEmpty() -> entry.highlights
+                entry.tags.isNotEmpty() -> entry.tags.map { "#$it" }
+                else -> listOf("일정 제목")
             }
         }
 
-        scheduleTitles.forEachIndexed { index, title ->
-            DiaryScheduleCard(
-                backgroundDrawableId = scheduleCard,
-                timeText = "00:00",
-                titleText = title,
-                x = sx(28f),
-                y = sy(536f + (index * 95f)),
-                width = sx(334f),
-                height = sy(74f),
-            )
-        }
+        var scheduleIndex by remember(entry.entryId) { mutableIntStateOf(0) }
+        val currentScheduleTitle = scheduleTitles.getOrElse(scheduleIndex) { "일정 제목" }
+        val hasPrevSchedule = scheduleIndex > 0
+        val hasNextSchedule = scheduleIndex < scheduleTitles.lastIndex
+
+        DiaryScheduleCard(
+            backgroundDrawableId = scheduleCard,
+            timeText = "00:00",
+            titleText = currentScheduleTitle,
+            x = sx(28f),
+            y = sy(651.05f),
+            width = sx(334f),
+            height = sy(74f),
+        )
+
+        ScheduleArrowButton(
+            drawableId = scheduleUpButton,
+            x = sx(286f),
+            y = sy(674.05f),
+            width = sx(24f),
+            height = sy(24f),
+            enabled = hasPrevSchedule,
+            onClick = {
+                if (hasPrevSchedule) scheduleIndex -= 1
+            },
+        )
+
+        ScheduleArrowButton(
+            drawableId = scheduleDownButton,
+            x = sx(317f),
+            y = sy(674.05f),
+            width = sx(24f),
+            height = sy(24f),
+            enabled = hasNextSchedule,
+            onClick = {
+                if (hasNextSchedule) scheduleIndex += 1
+            },
+        )
 
         CustomDiaryIconButton(
             drawableId = graphButton,
             contentDescription = "그래프",
             x = sx(110f),
-            y = sy(724f),
+            y = 0.dp,
             width = sx(72f),
             height = sy(72f),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = sy(42f)),
             onClick = openGraphPopup,
         )
 
@@ -425,9 +456,12 @@ fun CustomDiaryScreen(
             drawableId = addButton,
             contentDescription = "추가",
             x = sx(236f),
-            y = sy(724f),
+            y = 0.dp,
             width = sx(72f),
             height = sy(72f),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = sy(42f)),
             onClick = openAddScheduleDialog,
         )
 
@@ -439,7 +473,7 @@ fun CustomDiaryScreen(
                 metrics = entry.wellnessMetrics,
                 recommendation = entry.tomorrowAction["text"]?.toString()
                     ?: entry.tomorrowAction["todo"]?.toString()
-                    ?: "추천 할 일이 아직 없어요.",
+                    ?: "추천할 일이 아직 없어요.",
                 sx = ::sx,
                 sy = ::sy,
                 onDismiss = closeGraphPopup,
@@ -818,6 +852,34 @@ private fun DiaryScheduleCard(
 }
 
 @Composable
+private fun ScheduleArrowButton(
+    drawableId: Int,
+    x: Dp,
+    y: Dp,
+    width: Dp,
+    height: Dp,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Image(
+        painter = painterResource(id = drawableId),
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier = Modifier
+            .offset(x = x, y = y)
+            .width(width)
+            .height(height)
+            .alpha(if (enabled) 1f else 0.35f)
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+    )
+}
+
+@Composable
 private fun CustomDiaryIconButton(
     drawableId: Int,
     contentDescription: String?,
@@ -825,6 +887,7 @@ private fun CustomDiaryIconButton(
     y: Dp,
     width: Dp,
     height: Dp,
+    modifier: Modifier = Modifier,
     zIndex: Float = 0f,
     onClick: () -> Unit,
 ) {
@@ -832,7 +895,7 @@ private fun CustomDiaryIconButton(
         painter = painterResource(id = drawableId),
         contentDescription = contentDescription,
         contentScale = ContentScale.FillBounds,
-        modifier = Modifier
+        modifier = modifier
             .zIndex(zIndex)
             .offset(x = x, y = y)
             .width(width)
@@ -928,6 +991,5 @@ private fun CustomDiaryScreenPreview() {
         onCreateEvent = {},
         onEdit = {},
         onArchive = {},
-        diaryEditState = DiaryEditState.Idle,
     )
 }

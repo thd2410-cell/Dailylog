@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -27,11 +26,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -55,6 +52,8 @@ import java.util.Locale
 
 private const val diaryEditWidth = 390f
 private const val diaryEditHeight = 845f
+private const val diaryEditBookTop = 90f
+private const val diaryEditBookHeight = 580.92f
 
 @Composable
 fun DiaryEditScreen(
@@ -66,11 +65,11 @@ fun DiaryEditScreen(
     onSave: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    var content by rememberSaveable(entry.entryId, entry.updatedAt, entry.content) {
+    val content = rememberSaveable(entry.entryId, entry.updatedAt, entry.content) {
         mutableStateOf(entry.content)
     }
-    var showPhotoSourceDialog by remember { mutableStateOf(false) }
-    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    val showPhotoSourceDialog = remember { mutableStateOf(false) }
+    val pendingCameraUri = remember { mutableStateOf<Uri?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
@@ -83,28 +82,28 @@ fun DiaryEditScreen(
         contract = ActivityResultContracts.TakePicture(),
     ) { success ->
         if (success) {
-            pendingCameraUri?.let { uri ->
+            pendingCameraUri.value?.let { uri ->
                 copyDiaryEditUriToTempFile(context, uri)?.let(onAttachPhoto)
             }
         }
-        pendingCameraUri = null
+        pendingCameraUri.value = null
     }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
             val uri = createDiaryEditPhotoTempUri(context)
-            pendingCameraUri = uri
+            pendingCameraUri.value = uri
             cameraLauncher.launch(uri)
         }
     }
 
-    if (showPhotoSourceDialog) {
+    if (showPhotoSourceDialog.value) {
         AlertDialog(
-            onDismissRequest = { showPhotoSourceDialog = false },
+            onDismissRequest = { showPhotoSourceDialog.value = false },
             confirmButton = {
                 TextButton(onClick = {
-                    showPhotoSourceDialog = false
+                    showPhotoSourceDialog.value = false
                     galleryLauncher.launch("image/*")
                 }) {
                     Text("갤러리", fontFamily = AppBodyFamily)
@@ -112,9 +111,9 @@ fun DiaryEditScreen(
             },
             dismissButton = {
                 TextButton(onClick = {
-                    showPhotoSourceDialog = false
+                    showPhotoSourceDialog.value = false
                     val uri = createDiaryEditPhotoTempUri(context)
-                    pendingCameraUri = uri
+                    pendingCameraUri.value = uri
                     cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }) {
                     Text("카메라", fontFamily = AppBodyFamily)
@@ -162,9 +161,9 @@ fun DiaryEditScreen(
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
-                .offset(x = sx(10f), y = sy(90f))
+                .offset(x = sx(10f), y = sy(diaryEditBookTop))
                 .width(sx(412f))
-                .height(sy(470f)),
+                .height(sy(diaryEditBookHeight)),
         )
 
         Text(
@@ -196,13 +195,13 @@ fun DiaryEditScreen(
             modifier = Modifier
                 .offset(x = sx(56f), y = sy(198f))
                 .width(sx(275f))
-                .height(sy(275f)),
+                .height(sy(381f)),
         ) {
             val scrollState = rememberScrollState()
 
             BasicTextField(
-                value = content,
-                onValueChange = { content = it },
+                value = content.value,
+                onValueChange = { content.value = it },
                 textStyle = TextStyle(
                     color = Color(0xFF6F503D),
                     fontSize = 16.sp,
@@ -219,7 +218,7 @@ fun DiaryEditScreen(
                             .fillMaxSize()
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
-                        if (content.isBlank()) {
+                        if (content.value.isBlank()) {
                             Text(
                                 text = "오늘의 감정과 기억을 적어보세요.",
                                 color = Color(0xFFA8907E),
@@ -244,26 +243,35 @@ fun DiaryEditScreen(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
             ),
-            modifier = Modifier.offset(x = sx(61f), y = sy(500f)),
+            modifier = Modifier.offset(
+                x = sx(61f),
+                y = sy(diaryEditBookTop + diaryEditBookHeight - (diaryEditBookHeight * 0.15f)),
+            ),
         )
 
         DiaryEditIconButton(
             drawableId = R.drawable.diary_photo_button,
             contentDescription = "사진 추가",
             x = sx(68f),
-            y = sy(655f),
+            y = 0.dp,
             width = sx(78f),
             height = sy(78f),
-            onClick = { showPhotoSourceDialog = true },
+            modifier = Modifier
+                .align(androidx.compose.ui.Alignment.BottomStart)
+                .padding(bottom = sy(42f)),
+            onClick = { showPhotoSourceDialog.value = true },
         )
 
         DiaryEditIconButton(
             drawableId = R.drawable.diary_edit_mic_button,
             contentDescription = "마이크",
             x = sx(157f),
-            y = sy(655f),
+            y = 0.dp,
             width = sx(78f),
             height = sy(78f),
+            modifier = Modifier
+                .align(androidx.compose.ui.Alignment.BottomStart)
+                .padding(bottom = sy(42f)),
             onClick = onMicTap,
         )
 
@@ -271,10 +279,13 @@ fun DiaryEditScreen(
             drawableId = R.drawable.diary_edit_save_action_button,
             contentDescription = "저장",
             x = sx(247f),
-            y = sy(655f),
+            y = 0.dp,
             width = sx(78f),
             height = sy(78f),
-            onClick = { onSave(content.trimEnd()) },
+            modifier = Modifier
+                .align(androidx.compose.ui.Alignment.BottomStart)
+                .padding(bottom = sy(42f)),
+            onClick = { onSave(content.value.trimEnd()) },
         )
 
         if (isSaving) {
@@ -293,6 +304,7 @@ private fun createDiaryEditPhotoTempFile(context: Context): File {
     return File.createTempFile("diary_edit_photo_", ".jpg", dir)
 }
 
+@Suppress("SpellCheckingInspection")
 private fun createDiaryEditPhotoTempUri(context: Context): Uri {
     val file = createDiaryEditPhotoTempFile(context)
     return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -314,13 +326,14 @@ private fun DiaryEditIconButton(
     y: Dp,
     width: Dp,
     height: Dp,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Image(
         painter = painterResource(id = drawableId),
         contentDescription = contentDescription,
         contentScale = ContentScale.FillBounds,
-        modifier = Modifier
+        modifier = modifier
             .offset(x = x, y = y)
             .width(width)
             .height(height)
