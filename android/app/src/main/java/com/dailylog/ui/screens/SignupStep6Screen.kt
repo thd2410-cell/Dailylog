@@ -225,7 +225,7 @@ private fun SignupStep6Stage(
             textSize = navTextSize,
             isLoading = isLoading,
             modifier = Modifier
-                .offset(x = sx(11f) + paperContentOffsetX, y = sy(714f))
+                .offset(x = sx(30f), y = sy(714f))
                 .zIndex(1f)
                 .width(sx(118f))
                 .height(56.dp),
@@ -237,7 +237,7 @@ private fun SignupStep6Stage(
             textSize = navTextSize,
             isLoading = isLoading,
             modifier = Modifier
-                .offset(x = sx(211f) + paperContentOffsetX, y = sy(714f))
+                .offset(x = sx(230f), y = sy(714f))
                 .zIndex(1f)
                 .width(sx(118f))
                 .height(56.dp),

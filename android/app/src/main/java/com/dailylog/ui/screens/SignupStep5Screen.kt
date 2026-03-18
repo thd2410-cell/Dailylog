@@ -265,7 +265,7 @@ private fun SignupStep5Stage(
             textSize = navTextSize,
             isLoading = false,
             modifier = Modifier
-                .offset(x = sx(30f) + paperContentOffsetX, y = sy(714f) + paperContentOffsetY)
+                .offset(x = sx(30f), y = sy(714f))
                 .zIndex(1f)
                 .width(sx(118f))
                 .height(56.dp),
@@ -277,7 +277,7 @@ private fun SignupStep5Stage(
             textSize = navTextSize,
             isLoading = false,
             modifier = Modifier
-                .offset(x = sx(230f) + paperContentOffsetX, y = sy(714f) + paperContentOffsetY)
+                .offset(x = sx(230f), y = sy(714f))
                 .zIndex(1f)
                 .width(sx(118f))
                 .height(56.dp),
@@ -370,7 +370,10 @@ private fun NotificationWheelPicker(
         update = { container ->
             container.isEnabled = enabled
             repeat(container.childCount) { index ->
-                (container.getChildAt(index) as? NumberPicker)?.isEnabled = enabled
+                (container.getChildAt(index) as? NumberPicker)?.let { picker ->
+                    picker.isEnabled = enabled
+                    applyPickerTextStyle(picker, enabled)
+                }
             }
             (container.getChildAt(0) as? NumberPicker)?.value = if (meridiem == "오전") 0 else 1
             (container.getChildAt(1) as? NumberPicker)?.value = hour - 1
@@ -386,8 +389,6 @@ private fun buildNumberPicker(
     initialValue: Int,
     onValueChanged: (Int) -> Unit,
 ): NumberPicker {
-    val pickerTypeface = ResourcesCompat.getFont(context, R.font.memoment_kkukkukk) ?: Typeface.DEFAULT
-
     return NumberPicker(context).apply {
         minValue = 0
         maxValue = displayedValues.lastIndex
@@ -395,7 +396,10 @@ private fun buildNumberPicker(
         wrapSelectorWheel = true
         descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
         setDisplayedValues(displayedValues)
-        setOnValueChangedListener { _, _, newVal -> onValueChanged(newVal) }
+        setOnValueChangedListener { picker, _, newVal ->
+            picker.post { applyPickerTextStyle(picker, enabled) }
+            onValueChanged(newVal)
+        }
         setBackgroundColor(AndroidColor.TRANSPARENT)
         isEnabled = enabled
 
@@ -404,17 +408,25 @@ private fun buildNumberPicker(
             marginEnd = 8
         }
 
-        for (i in 0 until childCount) {
-            val child = getChildAt(i)
-            if (child is EditText) {
-                child.setBackgroundColor(AndroidColor.TRANSPARENT)
-                child.setTextColor("#120C08".toColorInt())
-                child.textSize = 20f
-                child.typeface = pickerTypeface
-                child.isEnabled = enabled
-            }
+        post { applyPickerTextStyle(this, enabled) }
+    }
+}
+
+private fun applyPickerTextStyle(
+    picker: NumberPicker,
+    enabled: Boolean,
+) {
+    for (i in 0 until picker.childCount) {
+        val child = picker.getChildAt(i)
+        if (child is EditText) {
+            child.setBackgroundColor(AndroidColor.TRANSPARENT)
+            child.setTextColor("#120C08".toColorInt())
+            child.textSize = 20f
+            child.typeface = Typeface.DEFAULT
+            child.isEnabled = enabled
         }
     }
+    picker.invalidate()
 }
 
 @Preview(name = "Signup Step5 Preview (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")

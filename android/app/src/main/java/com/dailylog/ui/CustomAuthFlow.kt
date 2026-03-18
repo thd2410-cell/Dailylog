@@ -17,6 +17,12 @@ import com.dailylog.ui.screens.SignupStep4Screen
 import com.dailylog.ui.screens.SignupStep5Screen
 import com.dailylog.ui.screens.SignupStep6Screen
 
+private fun displayGenderToServer(value: String): String = when (value) {
+    "남" -> "man"
+    "여" -> "woman"
+    else -> ""
+}
+
 @Composable
 fun CustomLoginScreen(
     state: AuthUiState,
@@ -177,6 +183,7 @@ fun CustomRegisterScreen(
                 localErrorState.value = when {
                     emailState.value.isBlank() -> "이메일을 입력해주세요."
                     birthDateState.value.isBlank() -> "생년월일을 입력해주세요."
+                    !birthDateState.value.matches(Regex("\\d{8}")) -> "생년월일이 유효하지 않습니다."
                     genderState.value.isBlank() -> "성별을 선택해주세요."
                     else -> ""
                 }
@@ -260,11 +267,7 @@ fun CustomRegisterScreen(
                             name = nicknameState.value.trim(),
                             nickname = nicknameState.value.trim(),
                             birthDate = birthDateState.value.trim().ifBlank { null },
-                            gender = when (genderState.value) {
-                                "남" -> "MALE"
-                                "여" -> "FEMALE"
-                                else -> "OTHER"
-                            },
+                            gender = displayGenderToServer(genderState.value),
                             job = jobState.value.trim().ifBlank { null },
                             region = regionState.value.trim().ifBlank { null },
                         ),

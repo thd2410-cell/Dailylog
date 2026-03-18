@@ -99,6 +99,12 @@ private fun ekmanEmoji(emotion: String) = when (emotion) {
     else        -> "😐"
 }
 
+private fun genderToDisplay(value: String) = when (value.lowercase()) {
+    "man", "male", "남", "남성" -> "남"
+    "woman", "female", "여", "여성" -> "여"
+    else -> value
+}
+
 // ── LoginScreen ───────────────────────────────────────────────────────────────
 
 @Composable
@@ -1424,7 +1430,7 @@ fun ProfileScreen(
                                 if (!profile.username.isNullOrBlank()) ProfileInfoRow("아이디", profile.username)
                                 if (profile.nickname.isNotBlank()) ProfileInfoRow("닉네임", profile.nickname)
                                 if (!profile.birthDate.isNullOrBlank()) ProfileInfoRow("생년월일", profile.birthDate)
-                                if (!profile.gender.isNullOrBlank()) ProfileInfoRow("성별", profile.gender)
+                                if (!profile.gender.isNullOrBlank()) ProfileInfoRow("성별", genderToDisplay(profile.gender))
                                 if (!profile.job.isNullOrBlank()) ProfileInfoRow("직업", profile.job)
                                 if (!profile.region.isNullOrBlank()) ProfileInfoRow("지역", profile.region)
                             }

@@ -260,7 +260,7 @@ private fun SignupStep1Stage(
                 .offset(x = sx(30f), y = sy(714f))
                 .zIndex(1f)
                 .width(sx(118f))
-                .height(sy(52f)),
+                .height(56.dp),
             onClick = onPrev,
         )
 
@@ -272,7 +272,7 @@ private fun SignupStep1Stage(
                 .offset(x = sx(230f), y = sy(714f))
                 .zIndex(1f)
                 .width(sx(118f))
-                .height(sy(52f)),
+                .height(56.dp),
             onClick = onNext,
         )
     }
