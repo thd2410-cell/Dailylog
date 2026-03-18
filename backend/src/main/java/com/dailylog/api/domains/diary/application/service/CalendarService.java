@@ -2,18 +2,13 @@ package com.dailylog.api.domains.diary.application.service;
 
 import com.dailylog.api.domains.checkin.application.port.out.ConversationSessionPort;
 import com.dailylog.api.domains.checkin.domain.model.ConversationSession;
-import com.dailylog.api.domains.diary.adapter.in.web.dto.DiaryRequest;
 import com.dailylog.api.domains.diary.adapter.in.web.dto.DiaryResponse;
 import com.dailylog.api.domains.diary.application.port.in.CalendarUseCase;
 import com.dailylog.api.domains.diary.application.port.out.DiaryPhotoPort;
 import com.dailylog.api.domains.diary.application.port.out.DiaryPort;
-import com.dailylog.api.domains.diary.application.port.out.TodoItemPort;
 import com.dailylog.api.domains.diary.domain.model.Diary;
-import com.dailylog.api.domains.diary.domain.model.TodoItem;
 import com.dailylog.api.domains.recommendation.application.port.out.DailyInsightPort;
 import com.dailylog.api.domains.recommendation.domain.model.DailyInsight;
-import com.dailylog.api.global.common.exception.BusinessException;
-import com.dailylog.api.global.common.exception.ErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,7 +29,6 @@ public class CalendarService implements CalendarUseCase {
 
     private final DiaryPort diaryPort;
     private final DiaryPhotoPort diaryPhotoPort;
-    private final TodoItemPort todoItemPort;
     private final ConversationSessionPort sessionPort;
     private final DailyInsightPort dailyInsightPort;
     private final ObjectMapper objectMapper;
@@ -83,7 +77,6 @@ public class CalendarService implements CalendarUseCase {
 
         DiaryResponse.Detail diaryDetail = null;
         List<DiaryResponse.PhotoInfo> photos = List.of();
-        List<TodoItem> todos = List.of();
         Map<String, Double> wellness = null;
         Map<String, Double> ekman = null;
 
@@ -114,8 +107,6 @@ public class CalendarService implements CalendarUseCase {
                         .toList();
             }
 
-            todos = todoItemPort.findByUserIdAndSessionId(userId, session.getSessionId());
-
             DailyInsight insight = dailyInsightPort.findBySessionId(session.getSessionId()).orElse(null);
             if (insight != null) {
                 wellness = parseJsonMap(insight.getWellnessScoresJson());
@@ -127,45 +118,9 @@ public class CalendarService implements CalendarUseCase {
                 .date(date.toString())
                 .diary(diaryDetail)
                 .photos(photos)
-                .todos(todos)
                 .wellnessScores(wellness)
                 .ekmanEmotions(ekman)
                 .build();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<TodoItem> listTodos(UUID userId, LocalDate from, LocalDate to) {
-        return todoItemPort.findByUserIdAndDateRange(userId, from, to);
-    }
-
-    @Override
-    @Transactional
-    public TodoItem createTodo(UUID userId, DiaryRequest.CreateTodo request) {
-        TodoItem todo = new TodoItem();
-        todo.setUserId(userId);
-        todo.setContent(request.getContent());
-        todo.setDueDate(request.getDueDate() != null ? request.getDueDate().atStartOfDay() : null);
-        todoItemPort.save(todo);
-        return todo;
-    }
-
-    @Override
-    @Transactional
-    public void updateTodo(UUID userId, Integer todoId, DiaryRequest.UpdateTodo request) {
-        TodoItem todo = todoItemPort.findById(todoId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT));
-        todo.setContent(request.getContent());
-        todo.setDueDate(request.getDueDate() != null ? request.getDueDate().atStartOfDay() : null);
-        todoItemPort.update(todo);
-    }
-
-    @Override
-    @Transactional
-    public void deleteTodo(UUID userId, Integer todoId) {
-        todoItemPort.findById(todoId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT));
-        todoItemPort.deleteById(todoId);
     }
 
     private Map<String, Double> parseJsonMap(String json) {

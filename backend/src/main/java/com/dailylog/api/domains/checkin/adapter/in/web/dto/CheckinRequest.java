@@ -21,4 +21,9 @@ public class CheckinRequest {
     public static class Finish {
         private Integer sessionId;
     }
+
+    @Getter @Setter
+    public static class TodoDecision {
+        private Boolean registered;
+    }
 }
