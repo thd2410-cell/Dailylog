@@ -54,8 +54,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.dailylog.R
+import com.dailylog.data.remote.dto.CalendarEventReq
 import com.dailylog.data.remote.dto.DiaryEditReq
 import com.dailylog.data.remote.dto.DiaryEntryRes
+import com.dailylog.ui.AddCalendarEventDialog
 import com.dailylog.ui.DiaryEditDialog
 import com.dailylog.ui.DiaryEditState
 import com.dailylog.ui.components.AppBodyFamily
@@ -153,21 +155,31 @@ private fun buildCustomCurvedLines(
 fun CustomDiaryScreen(
     entry: DiaryEntryRes,
     onBack: () -> Unit,
-    onAddSchedule: () -> Unit,
+    onCreateEvent: (CalendarEventReq) -> Unit,
     onEdit: (DiaryEditReq) -> Unit,
     onArchive: () -> Unit,
     diaryEditState: DiaryEditState,
+    hasPrevEntry: Boolean = false,
+    hasNextEntry: Boolean = false,
+    onPrevEntry: (() -> Unit)? = null,
+    onNextEntry: (() -> Unit)? = null,
 ) {
     var isMoreExpanded by remember { mutableIntStateOf(0) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showArchiveConfirm by remember { mutableStateOf(false) }
     var showGraphPopup by remember { mutableStateOf(false) }
+    var showAddScheduleDialog by remember { mutableStateOf(false) }
     val openEditDialog = { showEditDialog = true }
     val closeEditDialog = { showEditDialog = false }
     val openArchiveConfirm = { showArchiveConfirm = true }
     val closeArchiveConfirm = { showArchiveConfirm = false }
     val openGraphPopup = { showGraphPopup = true }
     val closeGraphPopup = { showGraphPopup = false }
+    val openAddScheduleDialog = { showAddScheduleDialog = true }
+    val closeAddScheduleDialog = { showAddScheduleDialog = false }
+    val diaryDate = remember(entry.createdAt) {
+        entry.createdAt.take(10).takeIf { it.length == 10 } ?: LocalDate.now().toString()
+    }
 
     val background = R.drawable.wood_table_background
     val book = remember {
@@ -214,6 +226,17 @@ fun CustomDiaryScreen(
             entry = entry,
             onSave = onEdit,
             onDismiss = closeEditDialog,
+        )
+    }
+
+    if (showAddScheduleDialog) {
+        AddCalendarEventDialog(
+            initialDate = diaryDate,
+            onSave = {
+                onCreateEvent(it)
+                closeAddScheduleDialog()
+            },
+            onDismiss = closeAddScheduleDialog,
         )
     }
 
@@ -335,7 +358,8 @@ fun CustomDiaryScreen(
                 rotateDegrees = 0f,
                 width = sx(18f),
                 height = sy(18f),
-                onClick = {},
+                onClick = { onPrevEntry?.invoke() },
+                enabled = hasPrevEntry,
             )
             Text(
                 text = runCatching {
@@ -361,7 +385,8 @@ fun CustomDiaryScreen(
                 rotateDegrees = 0f,
                 width = sx(18f),
                 height = sy(18f),
-                onClick = {},
+                onClick = { onNextEntry?.invoke() },
+                enabled = hasNextEntry,
             )
         }
 
@@ -420,7 +445,7 @@ fun CustomDiaryScreen(
             y = sy(724f),
             width = sx(72f),
             height = sy(72f),
-            onClick = onAddSchedule,
+            onClick = openAddScheduleDialog,
         )
 
         if (showGraphPopup) {
@@ -843,6 +868,7 @@ private fun CustomDiaryArrowButton(
     rotateDegrees: Float,
     width: Dp,
     height: Dp,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Image(
@@ -854,6 +880,7 @@ private fun CustomDiaryArrowButton(
             .width(width)
             .height(height)
             .clickable(
+                enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
@@ -915,7 +942,7 @@ private fun CustomDiaryScreenPreview() {
             createdAt = "2026-03-16T09:00:00",
         ),
         onBack = {},
-        onAddSchedule = {},
+        onCreateEvent = {},
         onEdit = {},
         onArchive = {},
         diaryEditState = DiaryEditState.Idle,

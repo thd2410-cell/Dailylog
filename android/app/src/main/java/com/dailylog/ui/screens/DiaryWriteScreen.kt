@@ -133,6 +133,7 @@ fun DiaryWriteScreen(
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.SemiBold,
+                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.8f,
                 ),
                 modifier = Modifier
                     .offset(x = sx(16f), y = sy(66f))

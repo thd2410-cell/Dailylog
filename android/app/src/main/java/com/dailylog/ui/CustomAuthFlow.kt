@@ -29,6 +29,7 @@ fun CustomLoginScreen(
     onLogin: (String, String) -> Unit,
     onRegister: () -> Unit,
     onForgotPassword: () -> Unit,
+    onOpenDevHub: () -> Unit,
 ) {
     val usernameState = rememberSaveable { mutableStateOf("") }
     val passwordState = rememberSaveable { mutableStateOf("") }
@@ -58,6 +59,7 @@ fun CustomLoginScreen(
         onLogin = { onLogin(usernameState.value.trim(), passwordState.value) },
         onGoSignup = onRegister,
         onForgotPassword = onForgotPassword,
+        onOpenDevHub = onOpenDevHub,
     )
 }
 
