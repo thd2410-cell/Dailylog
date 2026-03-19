@@ -22,8 +22,14 @@ public class CheckinResponse {
 
     @Getter @Builder
     public static class NextQuestion {
-        private String question;
+        private String type;
         private String slot;
+        private String question;
+        private String inputType;
+        private List<String> choices;
+        private Map<String, Integer> scale;
+        private String reason;
+        private String modelVersion;
     }
 
     @Getter @Builder

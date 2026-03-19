@@ -12,6 +12,12 @@ public class AiResponse {
     public static class CheckinNext {
         private String question;
         private String slot;
+        private String type;
+        private String inputType;
+        private List<String> choices;
+        private Map<String, Integer> scale;
+        private String reason;
+        private String modelVersion;
     }
 
     @Getter @Setter

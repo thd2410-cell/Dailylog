@@ -152,17 +152,36 @@ public class CheckinService implements CheckinUseCase {
 
         String question;
         String slot;
+        String type = "text";
+        String inputType = null;
+        List<String> choices = null;
+        Map<String, Integer> scale = null;
+        String reason = null;
+        String modelVersion = null;
+
         if (aiResponse != null && aiResponse.getQuestion() != null) {
             question = aiResponse.getQuestion();
             slot = aiResponse.getSlot() != null ? aiResponse.getSlot() : nextSlot;
+            type = aiResponse.getType() != null ? aiResponse.getType() : "text";
+            inputType = aiResponse.getInputType();
+            choices = aiResponse.getChoices();
+            scale = aiResponse.getScale();
+            reason = aiResponse.getReason();
+            modelVersion = aiResponse.getModelVersion();
         } else {
             question = FALLBACK_QUESTIONS.getOrDefault(nextSlot, "How was your day?");
             slot = nextSlot;
         }
 
         return CheckinResponse.NextQuestion.builder()
-                .question(question)
+                .type(type)
                 .slot(slot)
+                .question(question)
+                .inputType(inputType)
+                .choices(choices)
+                .scale(scale)
+                .reason(reason)
+                .modelVersion(modelVersion)
                 .build();
     }
 
