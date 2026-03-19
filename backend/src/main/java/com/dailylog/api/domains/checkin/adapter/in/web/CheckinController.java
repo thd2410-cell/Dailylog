@@ -9,8 +9,15 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
 import java.util.UUID;
 
 @Tag(name = "Checkin", description = "체크인 대화 API")
@@ -21,12 +28,14 @@ public class CheckinController {
 
     private final CheckinUseCase checkinUseCase;
 
-    @Operation(summary = "체크인 세션 시작/재개")
+    @Operation(summary = "체크인 세션 시작 또는 재개")
     @PostMapping("/start")
     public ResponseEntity<ApiResponse<CheckinResponse.Start>> start(
             @RequestBody(required = false) CheckinRequest.Start request) {
         UUID userId = SecurityUtils.currentUserId();
-        if (request == null) request = new CheckinRequest.Start();
+        if (request == null) {
+            request = new CheckinRequest.Start();
+        }
         CheckinResponse.Start result = checkinUseCase.start(userId, request);
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
@@ -49,7 +58,7 @@ public class CheckinController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
-    @Operation(summary = "체크인 완료 및 일기 생성")
+    @Operation(summary = "체크인 종료 및 일기 생성")
     @PostMapping("/finish")
     public ResponseEntity<ApiResponse<CheckinResponse.Finish>> finish(
             @RequestBody CheckinRequest.Finish request) {
@@ -58,11 +67,13 @@ public class CheckinController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
-    @Operation(summary = "어제 투두 조회")
-    @GetMapping("/yesterday-todos")
-    public ResponseEntity<ApiResponse<CheckinResponse.YesterdayTodos>> yesterdayTodos() {
+    @Operation(summary = "추출 일정 등록 여부 저장")
+    @PostMapping("/todos/{todoId}/decision")
+    public ResponseEntity<ApiResponse<Map<String, Boolean>>> recordTodoDecision(
+            @PathVariable Integer todoId,
+            @RequestBody CheckinRequest.TodoDecision request) {
         UUID userId = SecurityUtils.currentUserId();
-        CheckinResponse.YesterdayTodos result = checkinUseCase.yesterdayTodos(userId);
-        return ResponseEntity.ok(ApiResponse.ok(result));
+        checkinUseCase.recordTodoDecision(userId, todoId, request);
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("ok", true)));
     }
 }

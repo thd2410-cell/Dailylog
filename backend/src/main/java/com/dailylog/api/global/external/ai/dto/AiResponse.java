@@ -30,6 +30,7 @@ public class AiResponse {
     @Getter @Setter
     public static class TomorrowAction {
         private String content;
+        private String scheduledAt;
         private boolean hasSchedule;
     }
 

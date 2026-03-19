@@ -1,10 +1,10 @@
 package com.dailylog.api.domains.checkin.adapter.in.web.dto;
 
-import com.dailylog.api.domains.diary.domain.model.TodoItem;
 import lombok.Builder;
 import lombok.Getter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -39,10 +39,14 @@ public class CheckinResponse {
         private String title;
         private String body;
         private List<String> tags;
+        private ExtractedTodo extractedTodo;
     }
 
     @Getter @Builder
-    public static class YesterdayTodos {
-        private List<TodoItem> todos;
+    public static class ExtractedTodo {
+        private Integer todoId;
+        private String content;
+        private LocalDateTime dueDate;
+        private String status;
     }
 }

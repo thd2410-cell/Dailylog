@@ -32,6 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,6 +46,9 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class CheckinService implements CheckinUseCase {
+
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    private static final LocalTime BUSINESS_DAY_START = LocalTime.of(5, 0);
 
     private final ConversationSessionPort sessionPort;
     private final ConversationMessagePort messagePort;
@@ -69,13 +75,15 @@ public class CheckinService implements CheckinUseCase {
             "tomorrow", "How would you like tomorrow to feel?",
             "reflection", "If you reflect on today in one sentence, what would you say?"
     );
+    private static final Map<String, String> QUESTION_TO_SLOT = FALLBACK_QUESTIONS.entrySet().stream()
+            .collect(java.util.stream.Collectors.toMap(Map.Entry::getValue, Map.Entry::getKey));
 
     @Override
     @Transactional
     public CheckinResponse.Start start(UUID userId, CheckinRequest.Start request) {
         LocalDate date = (request.getDateLocal() != null)
                 ? LocalDate.parse(request.getDateLocal())
-                : LocalDate.now();
+                : currentBusinessDate();
 
         Optional<ConversationSession> existing = sessionPort.findByUserIdAndSessionDate(userId, date);
 
@@ -225,7 +233,7 @@ public class CheckinService implements CheckinUseCase {
         session.setIsCompleted(true);
         sessionPort.update(session);
 
-        Map<String, Object> slotsData = new HashMap<>(slotStatus);
+        Map<String, Object> slotsData = buildSlotsData(session.getSessionId());
         AiResponse.DiaryGenerate aiResult = aiServerClient.diaryGenerate(
                 AiRequest.DiaryGenerate.builder().slots(slotsData).build()
         );
@@ -252,6 +260,7 @@ public class CheckinService implements CheckinUseCase {
                     .map(Map.Entry::getKey)
                     .orElse("AXIS_EMOTIONAL");
         }
+        selectedAxis = normalizeAxisCode(selectedAxis);
 
         DailyInsight insight = new DailyInsight();
         insight.setSessionId(session.getSessionId());
@@ -264,13 +273,15 @@ public class CheckinService implements CheckinUseCase {
 
         feedbackUseCase.generateRecommendation(userId, session.getSessionId());
 
+        TodoItem extractedTodo = null;
         if (aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().isHasSchedule()) {
-            TodoItem todo = new TodoItem();
-            todo.setUserId(userId);
-            todo.setSessionId(session.getSessionId());
-            todo.setContent(aiResult.getTomorrowAction().getContent());
-            todo.setDueDate(LocalDateTime.from(session.getSessionDate().plusDays(1).atStartOfDay()));
-            todoItemPort.save(todo);
+            extractedTodo = new TodoItem();
+            extractedTodo.setUserId(userId);
+            extractedTodo.setSessionId(session.getSessionId());
+            extractedTodo.setContent(aiResult.getTomorrowAction().getContent());
+            extractedTodo.setDueDate(resolveTodoDueDate(session.getSessionDate(), aiResult.getTomorrowAction()));
+            extractedTodo.setStatus("pending");
+            todoItemPort.save(extractedTodo);
         }
 
         triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
@@ -280,21 +291,27 @@ public class CheckinService implements CheckinUseCase {
                 .title(diary.getTitle())
                 .body(diary.getBody())
                 .tags(aiResult.getTags())
+                .extractedTodo(toExtractedTodo(extractedTodo))
                 .build();
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public CheckinResponse.YesterdayTodos yesterdayTodos(UUID userId) {
-        LocalDate yesterday = LocalDate.now().minusDays(1);
-        Optional<ConversationSession> session = sessionPort.findByUserIdAndSessionDate(userId, yesterday);
-
-        if (session.isEmpty()) {
-            return CheckinResponse.YesterdayTodos.builder().todos(List.of()).build();
+    @Transactional
+    public void recordTodoDecision(UUID userId, Integer todoId, CheckinRequest.TodoDecision request) {
+        if (request == null || request.getRegistered() == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
 
-        List<TodoItem> todos = todoItemPort.findByUserIdAndSessionId(userId, session.get().getSessionId());
-        return CheckinResponse.YesterdayTodos.builder().todos(todos).build();
+        TodoItem todo = todoItemPort.findById(todoId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT));
+
+        if (!userId.equals(todo.getUserId())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+
+        todo.setStatus(request.getRegistered() ? "accepted" : "rejected");
+        todo.setDecisionAt(LocalDateTime.now(KST));
+        todoItemPort.update(todo);
     }
 
     @Async
@@ -328,6 +345,75 @@ public class CheckinService implements CheckinUseCase {
         } catch (JsonProcessingException e) {
             return new LinkedHashMap<>();
         }
+    }
+
+    private Map<String, Object> buildSlotsData(Integer sessionId) {
+        List<ConversationMessage> messages = messagePort.findBySessionIdOrderByCreatedAt(sessionId);
+        Map<String, Object> slotsData = new LinkedHashMap<>();
+        String currentSlot = null;
+
+        for (ConversationMessage message : messages) {
+            if ("assistant".equals(message.getRole())) {
+                currentSlot = QUESTION_TO_SLOT.get(message.getContent());
+                continue;
+            }
+
+            if ("user".equals(message.getRole()) && currentSlot != null) {
+                slotsData.put(currentSlot, message.getContent());
+                currentSlot = null;
+            }
+        }
+
+        return slotsData;
+    }
+
+    private LocalDate currentBusinessDate() {
+        LocalDateTime now = LocalDateTime.now(KST);
+        return now.toLocalTime().isBefore(BUSINESS_DAY_START)
+                ? now.toLocalDate().minusDays(1)
+                : now.toLocalDate();
+    }
+
+    private LocalDateTime resolveTodoDueDate(LocalDate sessionDate, AiResponse.TomorrowAction tomorrowAction) {
+        if (tomorrowAction.getScheduledAt() == null || tomorrowAction.getScheduledAt().isBlank()) {
+            return sessionDate.plusDays(1).atStartOfDay();
+        }
+
+        try {
+            return LocalDateTime.parse(tomorrowAction.getScheduledAt());
+        } catch (DateTimeParseException e) {
+            return sessionDate.plusDays(1).atStartOfDay();
+        }
+    }
+
+    private CheckinResponse.ExtractedTodo toExtractedTodo(TodoItem todo) {
+        if (todo == null) {
+            return null;
+        }
+
+        return CheckinResponse.ExtractedTodo.builder()
+                .todoId(todo.getTodoId())
+                .content(todo.getContent())
+                .dueDate(todo.getDueDate())
+                .status(todo.getStatus())
+                .build();
+    }
+
+    private String normalizeAxisCode(String axis) {
+        if (axis == null || axis.isBlank()) {
+            return "AXIS_EMOTIONAL";
+        }
+
+        String normalized = axis.trim().toUpperCase().replace('-', '_');
+        return switch (normalized) {
+            case "AXIS_PHYSICAL", "PHYSICAL", "VITALITY" -> "AXIS_PHYSICAL";
+            case "AXIS_EMOTIONAL", "EMOTIONAL", "STABILITY" -> "AXIS_EMOTIONAL";
+            case "AXIS_SOCIAL", "SOCIAL", "CONNECTION" -> "AXIS_SOCIAL";
+            case "AXIS_INTELLECTUAL", "INTELLECTUAL", "ACHIEVEMENT" -> "AXIS_INTELLECTUAL";
+            case "AXIS_SPIRITUAL", "SPIRITUAL", "EASE" -> "AXIS_SPIRITUAL";
+            case "AXIS_OCCUPATIONAL", "OCCUPATIONAL", "JOY" -> "AXIS_OCCUPATIONAL";
+            default -> "AXIS_EMOTIONAL";
+        };
     }
 
     private String toJson(Object obj) {

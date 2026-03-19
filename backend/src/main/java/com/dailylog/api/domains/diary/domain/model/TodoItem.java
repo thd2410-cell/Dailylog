@@ -15,4 +15,6 @@ public class TodoItem {
     private String content;
     private LocalDateTime dueDate;
     private String googleEventId;
+    private String status;
+    private LocalDateTime decisionAt;
 }

@@ -175,12 +175,13 @@ public class FeedbackService implements FeedbackUseCase {
 
     private String resolveSelectedAxis(DailyInsight insight, Map<String, Double> sixStateScores) {
         if (insight.getSelectedAxis() != null && !insight.getSelectedAxis().isBlank()) {
-            return insight.getSelectedAxis();
+            return normalizeAxisCode(insight.getSelectedAxis());
         }
-        return sixStateScores.entrySet().stream()
+        String fallbackAxis = sixStateScores.entrySet().stream()
                 .min(Map.Entry.comparingByValue())
                 .map(Map.Entry::getKey)
                 .orElse("AXIS_EMOTIONAL");
+        return normalizeAxisCode(fallbackAxis);
     }
 
     private String resolveSourceType(UUID userId, DailyInsight insight) {
@@ -283,6 +284,23 @@ public class FeedbackService implements FeedbackUseCase {
         return now.toLocalTime().isBefore(BUSINESS_DAY_START)
                 ? now.toLocalDate().minusDays(1)
                 : now.toLocalDate();
+    }
+
+    private String normalizeAxisCode(String axis) {
+        if (axis == null || axis.isBlank()) {
+            return "AXIS_EMOTIONAL";
+        }
+
+        String normalized = axis.trim().toUpperCase().replace('-', '_');
+        return switch (normalized) {
+            case "AXIS_PHYSICAL", "PHYSICAL", "VITALITY" -> "AXIS_PHYSICAL";
+            case "AXIS_EMOTIONAL", "EMOTIONAL", "STABILITY" -> "AXIS_EMOTIONAL";
+            case "AXIS_SOCIAL", "SOCIAL", "CONNECTION" -> "AXIS_SOCIAL";
+            case "AXIS_INTELLECTUAL", "INTELLECTUAL", "ACHIEVEMENT" -> "AXIS_INTELLECTUAL";
+            case "AXIS_SPIRITUAL", "SPIRITUAL", "EASE" -> "AXIS_SPIRITUAL";
+            case "AXIS_OCCUPATIONAL", "OCCUPATIONAL", "JOY" -> "AXIS_OCCUPATIONAL";
+            default -> "AXIS_EMOTIONAL";
+        };
     }
 
     private double sampleBeta(double alpha, double beta) {
