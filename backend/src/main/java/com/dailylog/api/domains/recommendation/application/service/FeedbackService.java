@@ -135,7 +135,7 @@ public class FeedbackService implements FeedbackUseCase {
 
     @Override
     @Transactional
-    public void generateRecommendation(UUID userId, Integer sessionId) {
+    public void generateRecommendation(UUID userId, UUID sessionId) {
         if (!recommendationPort.findByUserIdAndSessionId(userId, sessionId).isEmpty()) {
             return;
         }

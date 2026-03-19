@@ -11,7 +11,7 @@ import java.util.UUID;
 public class Recommendation {
     private Integer recId;
     private UUID userId;
-    private Integer sessionId;
+    private UUID sessionId;
     private String selectedAxis;
     private String sourceType;
     private String candidateIdsJson;

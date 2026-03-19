@@ -11,7 +11,7 @@ import java.util.UUID;
 public class TodoItem {
     private Integer todoId;
     private UUID userId;
-    private Integer sessionId;
+    private UUID sessionId;
     private String content;
     private LocalDateTime dueDate;
     private String googleEventId;

@@ -6,13 +6,14 @@ import lombok.Getter;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public class DiaryResponse {
 
     @Getter @Builder
     public static class Detail {
         private Integer diaryId;
-        private Integer sessionId;
+        private UUID sessionId;
         private String title;
         private String body;
         private List<String> tags;

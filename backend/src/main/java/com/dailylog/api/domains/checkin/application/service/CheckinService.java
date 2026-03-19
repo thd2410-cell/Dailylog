@@ -121,7 +121,7 @@ public class CheckinService implements CheckinUseCase {
 
     @Override
     @Transactional
-    public CheckinResponse.NextQuestion next(UUID userId, Integer sessionId) {
+    public CheckinResponse.NextQuestion next(UUID userId, UUID sessionId) {
         ConversationSession session = sessionPort.findById(sessionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CHECKIN_SESSION_NOT_FOUND));
 
@@ -347,7 +347,7 @@ public class CheckinService implements CheckinUseCase {
         }
     }
 
-    private Map<String, Object> buildSlotsData(Integer sessionId) {
+    private Map<String, Object> buildSlotsData(UUID sessionId) {
         List<ConversationMessage> messages = messagePort.findBySessionIdOrderByCreatedAt(sessionId);
         Map<String, Object> slotsData = new LinkedHashMap<>();
         String currentSlot = null;

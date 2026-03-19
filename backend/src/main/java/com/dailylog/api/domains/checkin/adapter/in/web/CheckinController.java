@@ -43,7 +43,7 @@ public class CheckinController {
     @Operation(summary = "다음 AI 질문 요청")
     @GetMapping("/next")
     public ResponseEntity<ApiResponse<CheckinResponse.NextQuestion>> next(
-            @RequestParam Integer sessionId) {
+            @RequestParam UUID sessionId) {
         UUID userId = SecurityUtils.currentUserId();
         CheckinResponse.NextQuestion result = checkinUseCase.next(userId, sessionId);
         return ResponseEntity.ok(ApiResponse.ok(result));

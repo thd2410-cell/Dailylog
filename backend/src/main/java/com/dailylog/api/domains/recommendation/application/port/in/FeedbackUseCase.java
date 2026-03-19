@@ -9,5 +9,5 @@ public interface FeedbackUseCase {
     FeedbackResponse.TodayRecommendation getToday(UUID userId, String dateLocal);
     FeedbackResponse.PendingStatus getPending(UUID userId);
     void rate(UUID userId, FeedbackRequest.Rate request);
-    void generateRecommendation(UUID userId, Integer sessionId);
+    void generateRecommendation(UUID userId, UUID sessionId);
 }

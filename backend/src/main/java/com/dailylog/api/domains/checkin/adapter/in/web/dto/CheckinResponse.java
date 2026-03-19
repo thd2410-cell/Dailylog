@@ -7,12 +7,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public class CheckinResponse {
 
     @Getter @Builder
     public static class Start {
-        private Integer sessionId;
+        private UUID sessionId;
         private LocalDate sessionDate;
         private String status; // active, finished, generated
         private int turnCount;

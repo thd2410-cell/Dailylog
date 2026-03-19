@@ -10,7 +10,7 @@ import java.util.UUID;
 @Setter
 public class DailyInsight {
     private Integer insightId;
-    private Integer sessionId;
+    private UUID sessionId;
     private UUID userId;
     private String ekmanEmotionsJson;
     private String wellnessScoresJson;
