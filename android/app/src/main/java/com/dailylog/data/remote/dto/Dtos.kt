@@ -1,5 +1,29 @@
 package com.dailylog.data.remote.dto
 
+data class ApiEnvelope<T>(
+    val success: Boolean,
+    val data: T? = null,
+    val error: ApiError? = null,
+)
+
+data class ApiError(
+    val code: String = "",
+    val message: String = "",
+)
+
+fun <T> ApiEnvelope<T>.requireData(): T {
+    if (!success) {
+        throw IllegalStateException(error?.message?.ifBlank { null } ?: "Request failed")
+    }
+    return data ?: throw IllegalStateException("Response data is missing")
+}
+
+fun ApiEnvelope<*>.requireSuccess() {
+    if (!success) {
+        throw IllegalStateException(error?.message?.ifBlank { null } ?: "Request failed")
+    }
+}
+
 // ── Auth ──────────────────────────────────────────────────────────────────────
 data class RegisterReq(
     val username: String,
@@ -52,7 +76,7 @@ data class StartCheckinReq(val dateLocal: String, val mode: String = "default")
 data class StartCheckinRes(val sessionId: String, val status: String, val turnCount: Int, val turnLimit: Int)
 data class AnswerReq(val sessionId: String, val slot: String, val questionText: String, val answerPayload: Map<String, Any>)
 data class AnswerRes(val ok: Boolean, val turnCount: Int, val status: String, val filledCount: Int = 0)
-data class FinishReq(val sessionId: String, val ragSnippets: List<String> = emptyList(), val stylePrefs: Map<String, String> = mapOf("tone" to "warm"))
+data class FinishReq(val sessionId: Int, val ragSnippets: List<String> = emptyList(), val stylePrefs: Map<String, String> = mapOf("tone" to "warm"))
 
 data class NextQuestionRes(
     val type: String,
@@ -63,6 +87,47 @@ data class NextQuestionRes(
     val scale: Map<String, Int>?,
     val reason: String?,
     val modelVersion: String?,
+)
+
+data class CheckinStartPayload(
+    val sessionId: Int,
+    val sessionDate: String? = null,
+    val status: String,
+    val turnCount: Int,
+    val turnLimit: Int,
+)
+
+data class CheckinAnswerRequest(
+    val sessionId: Int,
+    val slot: String,
+    val content: String,
+)
+
+data class CheckinNextPayload(
+    val question: String?,
+    val slot: String?,
+)
+
+data class CheckinAnswerPayload(
+    val nextSlot: String? = null,
+    val slotStatus: Map<String, String> = emptyMap(),
+    val filledSlots: Int = 0,
+    val sessionCompleted: Boolean = false,
+)
+
+data class CheckinExtractedTodoPayload(
+    val todoId: Int,
+    val content: String,
+    val dueDate: String? = null,
+    val status: String = "",
+)
+
+data class CheckinFinishPayload(
+    val diaryId: Int,
+    val title: String,
+    val body: String,
+    val tags: List<String> = emptyList(),
+    val extractedTodo: CheckinExtractedTodoPayload? = null,
 )
 
 // 전날 할 일

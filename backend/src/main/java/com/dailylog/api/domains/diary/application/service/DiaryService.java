@@ -9,6 +9,8 @@ import com.dailylog.api.domains.diary.application.port.out.DiaryPhotoPort;
 import com.dailylog.api.domains.diary.application.port.out.DiaryPort;
 import com.dailylog.api.domains.diary.domain.model.Diary;
 import com.dailylog.api.domains.diary.domain.model.DiaryPhoto;
+import com.dailylog.api.domains.recommendation.application.port.out.DailyInsightPort;
+import com.dailylog.api.domains.recommendation.domain.model.DailyInsight;
 import com.dailylog.api.global.common.exception.BusinessException;
 import com.dailylog.api.global.common.exception.ErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -26,7 +28,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -37,6 +41,7 @@ public class DiaryService implements DiaryUseCase {
     private final DiaryPort diaryPort;
     private final DiaryPhotoPort diaryPhotoPort;
     private final ConversationSessionPort sessionPort;
+    private final DailyInsightPort dailyInsightPort;
     private final ObjectMapper objectMapper;
 
     @Value("${file.upload-dir:uploads}")
@@ -72,13 +77,27 @@ public class DiaryService implements DiaryUseCase {
 
     @Override
     @Transactional
-    public void update(UUID userId, Integer diaryId, DiaryRequest.Update request) {
+    public DiaryResponse.Detail update(UUID userId, Integer diaryId, DiaryRequest.Update request) {
         Diary diary = diaryPort.findById(diaryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DIARY_NOT_FOUND));
 
-        diary.setTitle(request.getTitle());
-        diary.setBody(request.getBody());
+        if (request.getTitle() != null) {
+            diary.setTitle(request.getTitle());
+        }
+        if (request.getBody() != null) {
+            diary.setBody(request.getBody());
+        }
+        if (request.getTags() != null) {
+            diary.setTagsJson(toJson(request.getTags()));
+        }
+        if (request.getHighlights() != null) {
+            diary.setHighlightsJson(toJson(request.getHighlights()));
+        }
+        if (request.getChallenges() != null) {
+            diary.setChallengesJson(toJson(request.getChallenges()));
+        }
         diaryPort.update(diary);
+        return toDetail(diary);
     }
 
     @Override
@@ -136,14 +155,37 @@ public class DiaryService implements DiaryUseCase {
     }
 
     private DiaryResponse.Detail toDetail(Diary diary) {
+        DailyInsight insight = dailyInsightPort.findBySessionId(diary.getSessionId()).orElse(null);
+        Map<String, Double> ekmanEmotions = insight != null ? parseJsonMap(insight.getEkmanEmotionsJson()) : Map.of();
+        Map<String, Double> wellnessMetrics = insight != null ? parseJsonMap(insight.getWellnessScoresJson()) : Map.of();
+        String dominantEmotion = ekmanEmotions.isEmpty()
+                ? "neutral"
+                : ekmanEmotions.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .orElse("neutral");
+        List<DiaryResponse.PhotoInfo> photos = diaryPhotoPort.findByDiaryIdOrderByDisplayOrder(diary.getDiaryId()).stream()
+                .map(this::toPhotoInfo)
+                .toList();
+
         return DiaryResponse.Detail.builder()
                 .diaryId(diary.getDiaryId())
+                .entryId(String.valueOf(diary.getDiaryId()))
                 .sessionId(diary.getSessionId())
                 .title(diary.getTitle())
                 .body(diary.getBody())
+                .content(diary.getBody())
                 .tags(parseJsonList(diary.getTagsJson()))
+                .moodVector(ekmanEmotions)
+                .dominantEmotion(dominantEmotion)
+                .ekmanEmotions(ekmanEmotions)
+                .wellnessMetrics(wellnessMetrics)
+                .selectedAxis(insight != null ? insight.getSelectedAxis() : null)
                 .highlights(parseJsonList(diary.getHighlightsJson()))
                 .challenges(parseJsonList(diary.getChallengesJson()))
+                .tomorrowAction(Map.of())
+                .isArchived(false)
+                .photos(photos)
                 .createdAt(diary.getCreatedAt())
                 .updatedAt(diary.getUpdatedAt())
                 .build();
@@ -153,10 +195,14 @@ public class DiaryService implements DiaryUseCase {
         return DiaryResponse.PhotoInfo.builder()
                 .photoId(photo.getPhotoId())
                 .imageUrl(photo.getImageUrl())
+                .url(photo.getImageUrl())
                 .displayOrder(photo.getDisplayOrder())
+                .sortOrder(photo.getDisplayOrder())
                 .width(photo.getWidth())
                 .height(photo.getHeight())
                 .fileSize(photo.getFileSize())
+                .uploadedAt(photo.getUploadedAt())
+                .createdAt(photo.getUploadedAt())
                 .build();
     }
 
@@ -166,6 +212,24 @@ public class DiaryService implements DiaryUseCase {
             return objectMapper.readValue(json, new TypeReference<>() {});
         } catch (JsonProcessingException e) {
             return List.of();
+        }
+    }
+
+    private Map<String, Double> parseJsonMap(String json) {
+        if (json == null || json.isBlank()) return Map.of();
+        try {
+            return objectMapper.readValue(json, new TypeReference<>() {});
+        } catch (JsonProcessingException e) {
+            return new LinkedHashMap<>();
+        }
+    }
+
+    private String toJson(Object value) {
+        if (value == null) return null;
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR);
         }
     }
 }

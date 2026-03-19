@@ -43,12 +43,12 @@ public class DiaryController {
 
     @Operation(summary = "일기 수정")
     @PutMapping("/entries/{entryId}")
-    public ResponseEntity<ApiResponse<Map<String, Boolean>>> update(
+    public ResponseEntity<ApiResponse<DiaryResponse.Detail>> update(
             @PathVariable Integer entryId,
             @RequestBody DiaryRequest.Update request) {
         UUID userId = SecurityUtils.currentUserId();
-        diaryUseCase.update(userId, entryId, request);
-        return ResponseEntity.ok(ApiResponse.ok(Map.of("ok", true)));
+        DiaryResponse.Detail result = diaryUseCase.update(userId, entryId, request);
+        return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
     @Operation(summary = "사진 목록 조회")

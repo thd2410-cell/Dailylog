@@ -7,6 +7,8 @@ import com.dailylog.data.remote.dto.CalendarDayRes
 import com.dailylog.data.remote.dto.CalendarEventReq
 import com.dailylog.data.remote.dto.CalendarEventRes
 import com.dailylog.data.remote.dto.CalendarItem
+import com.dailylog.data.remote.dto.requireData
+import com.dailylog.data.remote.dto.requireSuccess
 import java.time.YearMonth
 
 data class CalendarMonthData(
@@ -21,13 +23,13 @@ class CalendarRepository(
     private val calendarProviderStore = CalendarProviderStore(context.applicationContext)
 
     suspend fun loadMonth(month: YearMonth): CalendarMonthData {
-        val entries = runCatching { api.calendarMonth(month.toString()) }.getOrDefault(emptyList())
+        val entries = runCatching { api.calendarMonth(month.toString()).requireData() }.getOrDefault(emptyList())
         val holidayNames = buildBaseHolidayInfo(month) + calendarProviderStore.getHolidayInfoForMonth(month)
         return CalendarMonthData(entries = entries, holidayNames = holidayNames)
     }
 
     suspend fun loadDay(date: String): CalendarDayRes {
-        val remoteDay = api.calendarDay(date)
+        val remoteDay = api.calendarDay(date).requireData()
         val deviceEvents = calendarProviderStore.getEventsForDay(date)
         return remoteDay.copy(events = mergeEvents(remoteDay.events, deviceEvents))
     }
@@ -35,7 +37,7 @@ class CalendarRepository(
     suspend fun createEvent(req: CalendarEventReq): Boolean {
         var success = false
 
-        runCatching { api.createCalendarEvent(req) }
+        runCatching { api.createCalendarEvent(req).requireData() }
             .onSuccess { success = true }
 
         if (calendarProviderStore.insertEvent(req) != null) {
@@ -46,14 +48,14 @@ class CalendarRepository(
     }
 
     suspend fun updateEvent(eventId: String, req: CalendarEventReq): Result<CalendarEventRes> {
-        return runCatching { api.updateCalendarEvent(eventId, req) }
+        return runCatching { api.updateCalendarEvent(eventId, req).requireData() }
     }
 
     suspend fun deleteEvent(eventId: String): Boolean {
         return if (eventId.startsWith("device:")) {
             calendarProviderStore.deleteEvent(eventId)
         } else {
-            runCatching { api.deleteCalendarEvent(eventId) }.isSuccess
+            runCatching { api.deleteCalendarEvent(eventId).requireSuccess() }.isSuccess
         }
     }
 

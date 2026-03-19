@@ -10,5 +10,6 @@ public interface CheckinUseCase {
     CheckinResponse.NextQuestion next(UUID userId, Integer sessionId);
     CheckinResponse.Answer answer(UUID userId, CheckinRequest.Answer request);
     CheckinResponse.Finish finish(UUID userId, CheckinRequest.Finish request);
+    CheckinResponse.YesterdayTodos getYesterdayTodos(UUID userId);
     void recordTodoDecision(UUID userId, Integer todoId, CheckinRequest.TodoDecision request);
 }

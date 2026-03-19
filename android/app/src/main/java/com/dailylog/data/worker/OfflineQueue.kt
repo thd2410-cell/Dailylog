@@ -6,6 +6,7 @@ import androidx.work.*
 import com.dailylog.data.remote.api.RetrofitProvider  // Fix 8: import 추가
 import com.dailylog.data.remote.dto.BulkEventsReq
 import com.dailylog.data.remote.dto.EventItem
+import com.dailylog.data.remote.dto.requireSuccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -62,7 +63,7 @@ class EventSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     payload        = jsonToMap(e.payloadJson),
                 )
             })
-            api.eventsBulk(req)
+            api.eventsBulk(req).requireSuccess()
             db.offlineEventDao().markSynced(pending.map { it.idempotencyKey })
             db.offlineEventDao().clearSynced()
             Result.success()

@@ -5,6 +5,8 @@ import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.dto.CompleteReq
 import com.dailylog.data.remote.dto.FeedbackRes
 import com.dailylog.data.remote.dto.RateReq
+import com.dailylog.data.remote.dto.requireData
+import com.dailylog.data.remote.dto.requireSuccess
 import com.dailylog.data.worker.OfflineQueue
 
 class FeedbackRepository(
@@ -13,7 +15,7 @@ class FeedbackRepository(
 ) {
     private val appContext = context.applicationContext
 
-    suspend fun loadToday(): FeedbackRes = api.feedbackToday()
+    suspend fun loadToday(): FeedbackRes = api.feedbackToday().requireData()
 
     suspend fun trackItemChosen(userId: String, recId: String, itemId: String) {
         OfflineQueue.enqueue(
@@ -27,7 +29,7 @@ class FeedbackRepository(
 
     suspend fun submitRating(userId: String, recId: String, itemId: String, rating: Int) {
         try {
-            api.feedbackRate(RateReq(recId, itemId, rating))
+            api.feedbackRate(RateReq(recId, itemId, rating)).requireSuccess()
         } catch (e: Exception) {
             OfflineQueue.enqueue(
                 appContext,
@@ -41,7 +43,7 @@ class FeedbackRepository(
 
     suspend fun completeItem(userId: String, itemId: String, moodAfter: Map<String, Double>?) {
         try {
-            api.feedbackComplete(CompleteReq(itemId, moodAfter))
+            api.feedbackComplete(CompleteReq(itemId, moodAfter)).requireSuccess()
         } catch (e: Exception) {
             OfflineQueue.enqueue(
                 appContext,

@@ -6,13 +6,15 @@ import com.dailylog.data.remote.dto.LoginRes
 import com.dailylog.data.remote.dto.OnboardingReq
 import com.dailylog.data.remote.dto.RegisterReq
 import com.dailylog.data.remote.dto.RegisterRes
+import com.dailylog.data.remote.dto.requireData
+import com.dailylog.data.remote.dto.requireSuccess
 
 class AuthRepository(
     private val api: ApiService,
     private val sessionRepository: SessionRepository,
 ) {
     suspend fun login(username: String, password: String): LoginRes {
-        val res = api.login(LoginReq(username, password))
+        val res = api.login(LoginReq(username, password)).requireData()
         persistAuthSession(
             userId = res.userId,
             token = res.token,
@@ -23,7 +25,7 @@ class AuthRepository(
     }
 
     suspend fun register(req: RegisterReq): RegisterRes {
-        val res = api.register(req)
+        val res = api.register(req).requireData()
         persistAuthSession(
             userId = res.userId,
             token = res.token,
@@ -34,13 +36,13 @@ class AuthRepository(
     }
 
     suspend fun submitOnboarding(purposes: List<String>, interests: List<String>) {
-        api.onboarding(OnboardingReq(purposes, interests))
+        api.onboarding(OnboardingReq(purposes, interests)).requireSuccess()
         sessionRepository.setOnboardingDone(true)
     }
 
     suspend fun logout() {
         try {
-            api.logout()
+            api.logout().requireSuccess()
         } finally {
             sessionRepository.clearSession()
         }

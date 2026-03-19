@@ -12,12 +12,22 @@ public class DiaryResponse {
     @Getter @Builder
     public static class Detail {
         private Integer diaryId;
+        private String entryId;
         private Integer sessionId;
         private String title;
         private String body;
+        private String content;
         private List<String> tags;
+        private Map<String, Double> moodVector;
+        private String dominantEmotion;
+        private Map<String, Double> ekmanEmotions;
+        private Map<String, Double> wellnessMetrics;
+        private String selectedAxis;
         private List<String> highlights;
         private List<String> challenges;
+        private Map<String, Object> tomorrowAction;
+        private boolean isArchived;
+        private List<PhotoInfo> photos;
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
     }
@@ -26,10 +36,14 @@ public class DiaryResponse {
     public static class PhotoInfo {
         private Integer photoId;
         private String imageUrl;
+        private String url;
         private Integer displayOrder;
+        private Integer sortOrder;
         private Integer width;
         private Integer height;
         private Long fileSize;
+        private LocalDateTime uploadedAt;
+        private LocalDateTime createdAt;
     }
 
     @Getter @Builder
