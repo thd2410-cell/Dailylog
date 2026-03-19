@@ -90,12 +90,14 @@ public class CheckinService implements CheckinUseCase {
         if (existing.isPresent()) {
             ConversationSession session = existing.get();
             int turnCount = messagePort.countBySessionId(session.getSessionId()) / 2;
+            Diary existingDiary = diaryPort.findByUserIdAndSessionId(userId, session.getSessionId()).orElse(null);
             String status = session.getIsCompleted()
-                    ? (diaryPort.findByUserIdAndSessionId(userId, session.getSessionId()).isPresent() ? "generated" : "finished")
+                    ? (existingDiary != null ? "generated" : "finished")
                     : "active";
 
             return CheckinResponse.Start.builder()
                     .sessionId(session.getSessionId())
+                    .entryId(existingDiary != null ? String.valueOf(existingDiary.getDiaryId()) : null)
                     .sessionDate(session.getSessionDate())
                     .status(status)
                     .turnCount(turnCount)
@@ -112,6 +114,7 @@ public class CheckinService implements CheckinUseCase {
 
         return CheckinResponse.Start.builder()
                 .sessionId(session.getSessionId())
+                .entryId(null)
                 .sessionDate(date)
                 .status("active")
                 .turnCount(0)
@@ -342,6 +345,33 @@ public class CheckinService implements CheckinUseCase {
                         .challenges(aiResult.getChallenges())
                         .modelVersion("diary-v2")
                         .build())
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CheckinResponse.YesterdayTodos getYesterdayTodos(UUID userId) {
+        LocalDate targetDate = currentBusinessDate().minusDays(1);
+        ConversationSession session = sessionPort.findByUserIdAndSessionDate(userId, targetDate).orElse(null);
+
+        List<CheckinResponse.TodoSummary> todos = List.of();
+        if (session != null) {
+            todos = todoItemPort.findByUserIdAndSessionId(userId, session.getSessionId()).stream()
+                    .map(todo -> CheckinResponse.TodoSummary.builder()
+                            .todoId(todo.getTodoId())
+                            .content(todo.getContent())
+                            .dueDate(todo.getDueDate() != null ? todo.getDueDate().toString() : null)
+                            .build())
+                    .toList();
+        }
+
+        boolean alreadyRated = !feedbackUseCase.getPending(userId).isPending();
+
+        return CheckinResponse.YesterdayTodos.builder()
+                .date(targetDate.toString())
+                .todos(todos)
+                .tomorrowAction(Map.of())
+                .alreadyRated(alreadyRated)
                 .build();
     }
 

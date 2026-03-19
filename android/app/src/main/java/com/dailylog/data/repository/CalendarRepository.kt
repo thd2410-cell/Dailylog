@@ -7,6 +7,7 @@ import com.dailylog.data.remote.dto.CalendarDayRes
 import com.dailylog.data.remote.dto.CalendarEventReq
 import com.dailylog.data.remote.dto.CalendarEventRes
 import com.dailylog.data.remote.dto.CalendarItem
+import com.dailylog.data.remote.dto.requireData
 import java.time.YearMonth
 
 data class CalendarMonthData(
@@ -21,13 +22,15 @@ class CalendarRepository(
     private val calendarProviderStore = CalendarProviderStore(context.applicationContext)
 
     suspend fun loadMonth(month: YearMonth): CalendarMonthData {
-        val entries = runCatching { api.calendarMonth(month.toString()) }.getOrDefault(emptyList())
+        val entries = runCatching {
+            api.calendarMonth(month.toString()).requireData().days.map { it.toCalendarItem() }
+        }.getOrDefault(emptyList())
         val holidayNames = buildBaseHolidayInfo(month) + calendarProviderStore.getHolidayInfoForMonth(month)
         return CalendarMonthData(entries = entries, holidayNames = holidayNames)
     }
 
     suspend fun loadDay(date: String): CalendarDayRes {
-        val remoteDay = api.calendarDay(date)
+        val remoteDay = api.calendarDay(date).requireData()
         val deviceEvents = calendarProviderStore.getEventsForDay(date)
         return remoteDay.copy(events = deviceEvents)
     }
@@ -46,6 +49,17 @@ class CalendarRepository(
 
     suspend fun deleteEvent(eventId: String): Boolean {
         return calendarProviderStore.deleteEvent(eventId)
+    }
+
+    private fun com.dailylog.data.remote.dto.CalendarMonthItemRes.toCalendarItem(): CalendarItem {
+        return CalendarItem(
+            date = date,
+            entryId = entryId,
+            title = title.orEmpty(),
+            moodVector = moodVector,
+            dominantEmotion = dominantEmotion ?: "neutral",
+            wellnessMetrics = if (wellnessMetrics.isNotEmpty()) wellnessMetrics else wellnessScores,
+        )
     }
 
     private fun buildBaseHolidayInfo(month: YearMonth): Map<String, String> {

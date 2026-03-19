@@ -13,12 +13,22 @@ public class DiaryResponse {
     @Getter @Builder
     public static class Detail {
         private Integer diaryId;
+        private String entryId;
         private UUID sessionId;
         private String title;
         private String body;
+        private String content;
         private List<String> tags;
+        private Map<String, Double> moodVector;
+        private String dominantEmotion;
+        private Map<String, Double> ekmanEmotions;
+        private Map<String, Double> wellnessMetrics;
+        private String selectedAxis;
         private List<String> highlights;
         private List<String> challenges;
+        private Map<String, Object> tomorrowAction;
+        private boolean isArchived;
+        private List<PhotoInfo> photos;
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
     }
@@ -27,10 +37,14 @@ public class DiaryResponse {
     public static class PhotoInfo {
         private Integer photoId;
         private String imageUrl;
+        private String url;
         private Integer displayOrder;
+        private Integer sortOrder;
         private Integer width;
         private Integer height;
         private Long fileSize;
+        private LocalDateTime uploadedAt;
+        private LocalDateTime createdAt;
     }
 
     @Getter @Builder
@@ -42,8 +56,11 @@ public class DiaryResponse {
     public static class DaySummary {
         private String date;
         private boolean hasDiary;
+        private String entryId;
         private String title;
+        private Map<String, Double> moodVector;
         private String dominantEmotion;
+        private Map<String, Double> wellnessMetrics;
         private Map<String, Double> wellnessScores;
     }
 
@@ -51,8 +68,26 @@ public class DiaryResponse {
     public static class DayDetail {
         private String date;
         private Detail diary;
+        private List<Detail> diaries;
+        private List<EventInfo> events;
         private List<PhotoInfo> photos;
         private Map<String, Double> wellnessScores;
         private Map<String, Double> ekmanEmotions;
+    }
+
+    @Getter @Builder
+    public static class EventInfo {
+        private String eventId;
+        private String todoId;
+        private String dateLocal;
+        private String title;
+        private String description;
+        private String startTime;
+        private String endTime;
+        private String source;
+        private String entryId;
+        private String createdAt;
+        private String updatedAt;
+        private String dueDate;
     }
 }

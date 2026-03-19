@@ -1,5 +1,29 @@
 package com.dailylog.data.remote.dto
 
+data class ApiEnvelope<T>(
+    val success: Boolean,
+    val data: T? = null,
+    val error: ApiError? = null,
+)
+
+data class ApiError(
+    val code: String = "",
+    val message: String = "",
+)
+
+fun <T> ApiEnvelope<T>.requireData(): T {
+    if (!success) {
+        throw IllegalStateException(error?.message?.ifBlank { null } ?: "Request failed")
+    }
+    return data ?: throw IllegalStateException("Response data is missing")
+}
+
+fun ApiEnvelope<*>.requireSuccess() {
+    if (!success) {
+        throw IllegalStateException(error?.message?.ifBlank { null } ?: "Request failed")
+    }
+}
+
 // ── Auth ──────────────────────────────────────────────────────────────────────
 data class RegisterReq(
     val username: String,
@@ -49,7 +73,7 @@ data class OnboardingReq(val purposes: List<String>, val interests: List<String>
 
 // ── Checkin ───────────────────────────────────────────────────────────────────
 data class StartCheckinReq(val dateLocal: String, val mode: String = "default")
-data class StartCheckinRes(val sessionId: String, val status: String, val turnCount: Int, val turnLimit: Int)
+data class StartCheckinRes(val sessionId: String, val entryId: String? = null, val status: String, val turnCount: Int, val turnLimit: Int)
 data class AnswerReq(val sessionId: String, val slot: String, val questionText: String, val answerPayload: Map<String, Any>)
 data class AnswerRes(val ok: Boolean, val turnCount: Int, val status: String, val filledCount: Int = 0)
 data class FinishReq(val sessionId: String, val ragSnippets: List<String> = emptyList(), val stylePrefs: Map<String, String> = mapOf("tone" to "warm"))
@@ -63,6 +87,31 @@ data class NextQuestionRes(
     val scale: Map<String, Int>?,
     val reason: String?,
     val modelVersion: String?,
+)
+
+// BE 응답을 FE DTO로 변환하기 위한 중간 페이로드
+data class CheckinStartPayload(
+    val sessionId: String,
+    val entryId: String? = null,
+    val sessionDate: String? = null,
+    val status: String,
+    val turnCount: Int,
+    val turnLimit: Int,
+)
+
+data class CheckinAnswerRequest(
+    val sessionId: String,
+    val slot: String,
+    val content: String,
+)
+
+data class CheckinAnswerPayload(
+    val ok: Boolean = true,
+    val turnCount: Int = 0,
+    val status: String = "active",
+    val filledCount: Int = 0,
+    val nextSlot: String? = null,
+    val slotStatus: Map<String, String> = emptyMap(),
 )
 
 // ── Diary ─────────────────────────────────────────────────────────────────────
@@ -186,6 +235,21 @@ data class CalendarItem(
     val moodVector: Map<String, Double> = emptyMap(),
     val dominantEmotion: String = "neutral",
     val wellnessMetrics: Map<String, Double> = emptyMap(),
+)
+
+data class CalendarMonthRes(
+    val days: List<CalendarMonthItemRes> = emptyList(),
+)
+
+data class CalendarMonthItemRes(
+    val date: String,
+    val hasDiary: Boolean = false,
+    val entryId: String = "",
+    val title: String? = null,
+    val moodVector: Map<String, Double> = emptyMap(),
+    val dominantEmotion: String? = null,
+    val wellnessMetrics: Map<String, Double> = emptyMap(),
+    val wellnessScores: Map<String, Double> = emptyMap(),
 )
 
 data class CalendarDayRes(

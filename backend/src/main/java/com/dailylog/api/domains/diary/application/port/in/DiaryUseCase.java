@@ -10,7 +10,7 @@ import java.util.UUID;
 public interface DiaryUseCase {
     DiaryResponse.Detail getToday(UUID userId);
     DiaryResponse.Detail getById(UUID userId, Integer diaryId);
-    void update(UUID userId, Integer diaryId, DiaryRequest.Update request);
+    DiaryResponse.Detail update(UUID userId, Integer diaryId, DiaryRequest.Update request);
     List<DiaryResponse.PhotoInfo> getPhotos(Integer diaryId);
     DiaryResponse.PhotoInfo uploadPhoto(UUID userId, Integer diaryId, MultipartFile file);
     void deletePhoto(UUID userId, Integer diaryId, Integer photoId);

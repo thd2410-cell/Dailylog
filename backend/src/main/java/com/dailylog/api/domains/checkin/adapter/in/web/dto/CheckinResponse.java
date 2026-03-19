@@ -14,6 +14,7 @@ public class CheckinResponse {
     @Getter @Builder
     public static class Start {
         private UUID sessionId;
+        private String entryId;
         private LocalDate sessionDate;
         private String status; // active, finished, generated
         private int turnCount;
@@ -61,5 +62,20 @@ public class CheckinResponse {
         private List<String> highlights;
         private List<String> challenges;
         private String modelVersion;
+    }
+
+    @Getter @Builder
+    public static class YesterdayTodos {
+        private String date;
+        private List<TodoSummary> todos;
+        private Map<String, Object> tomorrowAction;
+        private boolean alreadyRated;
+    }
+
+    @Getter @Builder
+    public static class TodoSummary {
+        private Integer todoId;
+        private String content;
+        private String dueDate;
     }
 }

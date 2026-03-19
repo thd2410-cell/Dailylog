@@ -67,6 +67,14 @@ public class CheckinController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
+    @Operation(summary = "어제 추출 일정 조회")
+    @GetMapping("/yesterday-todos")
+    public ResponseEntity<ApiResponse<CheckinResponse.YesterdayTodos>> getYesterdayTodos() {
+        UUID userId = SecurityUtils.currentUserId();
+        CheckinResponse.YesterdayTodos result = checkinUseCase.getYesterdayTodos(userId);
+        return ResponseEntity.ok(ApiResponse.ok(result));
+    }
+
     @Operation(summary = "추출 일정 등록 여부 저장")
     @PostMapping("/todos/{todoId}/decision")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> recordTodoDecision(

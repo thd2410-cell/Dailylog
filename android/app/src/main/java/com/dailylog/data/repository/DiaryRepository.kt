@@ -4,25 +4,29 @@ import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.dto.DiaryEditReq
 import com.dailylog.data.remote.dto.DiaryEntryRes
 import com.dailylog.data.remote.dto.DiaryPhotoRes
+import com.dailylog.data.remote.dto.CalendarItem
+import com.dailylog.data.remote.dto.CalendarMonthItemRes
+import com.dailylog.data.remote.dto.requireData
+import com.dailylog.data.remote.dto.requireSuccess
 import okhttp3.MultipartBody
 import java.time.YearMonth
 
 class DiaryRepository(
     private val api: ApiService,
 ) {
-    suspend fun getTodayEntry(): DiaryEntryRes = api.diaryToday()
+    suspend fun getTodayEntry(): DiaryEntryRes = api.diaryToday().requireData()
 
-    suspend fun getEntryById(entryId: String): DiaryEntryRes = api.diaryById(entryId)
+    suspend fun getEntryById(entryId: String): DiaryEntryRes = api.diaryById(entryId).requireData()
 
     suspend fun editDiary(entryId: String, req: DiaryEditReq): DiaryEntryRes {
-        return api.editDiary(entryId, req)
+        return api.editDiary(entryId, req).requireData()
     }
 
     suspend fun archiveDiary(entryId: String) {
-        api.archiveDiary(entryId)
+        api.archiveDiary(entryId).requireSuccess()
     }
 
-    suspend fun getPhotos(entryId: String): List<DiaryPhotoRes> = api.getPhotos(entryId)
+    suspend fun getPhotos(entryId: String): List<DiaryPhotoRes> = api.getPhotos(entryId).requireData()
 
     suspend fun uploadPhoto(
         entryId: String,
@@ -30,11 +34,11 @@ class DiaryRepository(
         sortOrder: Int = 0,
         rotation: Int = 0,
     ): DiaryPhotoRes {
-        return api.uploadPhoto(entryId, file, sortOrder, rotation)
+        return api.uploadPhoto(entryId, file, sortOrder, rotation).requireData()
     }
 
     suspend fun deletePhoto(entryId: String, photoId: String) {
-        api.deletePhoto(entryId, photoId)
+        api.deletePhoto(entryId, photoId).requireSuccess()
     }
 
     suspend fun findLatestEntry(): DiaryEntryRes? {
@@ -43,7 +47,9 @@ class DiaryRepository(
 
         for (offset in 0..12) {
             val month = currentMonth.minusMonths(offset.toLong())
-            val monthItems = runCatching { api.calendarMonth(month.toString()) }.getOrNull().orEmpty()
+            val monthItems = runCatching {
+                api.calendarMonth(month.toString()).requireData().days.map { it.toCalendarItem() }
+            }.getOrNull().orEmpty()
             val latestInMonth = monthItems.maxByOrNull { it.date }
             if (latestInMonth != null) {
                 recentEntryId = latestInMonth.entryId
@@ -54,5 +60,16 @@ class DiaryRepository(
         return recentEntryId?.let { entryId ->
             runCatching { getEntryById(entryId) }.getOrNull()
         } ?: runCatching { getTodayEntry() }.getOrNull()
+    }
+
+    private fun CalendarMonthItemRes.toCalendarItem(): CalendarItem {
+        return CalendarItem(
+            date = date,
+            entryId = entryId,
+            title = title.orEmpty(),
+            moodVector = moodVector,
+            dominantEmotion = dominantEmotion ?: "neutral",
+            wellnessMetrics = if (wellnessMetrics.isNotEmpty()) wellnessMetrics else wellnessScores,
+        )
     }
 }
