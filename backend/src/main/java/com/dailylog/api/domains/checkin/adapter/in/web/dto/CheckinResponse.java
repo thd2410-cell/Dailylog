@@ -34,10 +34,12 @@ public class CheckinResponse {
 
     @Getter @Builder
     public static class Answer {
+        private boolean ok;
+        private int turnCount;
+        private String status;
+        private int filledCount;
         private String nextSlot;
         private Map<String, String> slotStatus;
-        private int filledSlots;
-        private boolean sessionCompleted;
     }
 
     @Getter @Builder

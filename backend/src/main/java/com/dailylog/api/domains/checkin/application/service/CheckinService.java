@@ -223,11 +223,15 @@ public class CheckinService implements CheckinUseCase {
 
         String nextSlot = completed ? null : findNextSlot(slotStatus);
 
+        int turnCount = messagePort.countBySessionId(request.getSessionId()) / 2;
+
         return CheckinResponse.Answer.builder()
+                .ok(true)
+                .turnCount(turnCount)
+                .status(completed ? "completed" : "active")
+                .filledCount(filledCount)
                 .nextSlot(nextSlot)
                 .slotStatus(slotStatus)
-                .filledSlots(filledCount)
-                .sessionCompleted(completed)
                 .build();
     }
 
