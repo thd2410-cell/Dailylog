@@ -13,11 +13,11 @@ class AuthRepository(
     private val api: ApiService,
     private val sessionRepository: SessionRepository,
 ) {
-    suspend fun login(username: String, password: String): LoginRes {
-        val res = api.login(LoginReq(username, password)).requireData()
+    suspend fun login(email: String, password: String): LoginRes {
+        val res = api.login(LoginReq(email, password)).requireData()
         persistAuthSession(
             userId = res.userId,
-            token = res.token,
+            token = res.accessToken,
             nickname = res.nickname,
             onboardingDone = res.onboardingDone,
         )
@@ -25,14 +25,7 @@ class AuthRepository(
     }
 
     suspend fun register(req: RegisterReq): RegisterRes {
-        val res = api.register(req).requireData()
-        persistAuthSession(
-            userId = res.userId,
-            token = res.token,
-            nickname = res.nickname,
-            onboardingDone = false,
-        )
-        return res
+        return api.register(req).requireData()
     }
 
     suspend fun submitOnboarding(purposes: List<String>, interests: List<String>) {

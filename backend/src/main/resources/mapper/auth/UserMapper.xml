@@ -6,7 +6,7 @@
     <select id="findByEmail" resultType="com.dailylog.api.domains.auth.domain.model.User">
         SELECT user_id, email, username, password_hash, nickname, name,
                birth_date, gender, job, region, role, is_active,
-               created_at, updated_at
+               created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
         FROM users
         WHERE email = #{email}
     </select>
@@ -14,7 +14,7 @@
     <select id="findByUsername" resultType="com.dailylog.api.domains.auth.domain.model.User">
         SELECT user_id, email, username, password_hash, nickname, name,
                birth_date, gender, job, region, role, is_active,
-               created_at, updated_at
+               created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
         FROM users
         WHERE username = #{username}
     </select>
@@ -22,7 +22,7 @@
     <select id="findById" resultType="com.dailylog.api.domains.auth.domain.model.User">
         SELECT user_id, email, username, password_hash, nickname, name,
                birth_date, gender, job, region, role, is_active,
-               created_at, updated_at
+               created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
         FROM users
         WHERE user_id = #{userId}
     </select>

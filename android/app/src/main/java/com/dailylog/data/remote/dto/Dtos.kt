@@ -36,13 +36,14 @@ data class RegisterReq(
     val job: String? = null,
     val region: String? = null,
 )
-data class RegisterRes(val userId: String, val token: String, val nickname: String)
+data class RegisterRes(val userId: String, val username: String = "", val token: String = "", val nickname: String = "")
 
-data class LoginReq(val username: String, val password: String)
+data class LoginReq(val email: String, val password: String)
 data class LoginRes(
-    val token: String,
+    val accessToken: String,
+    val refreshToken: String? = null,
     val userId: String,
-    val nickname: String,
+    val nickname: String = "",
     val onboardingDone: Boolean = false,
 )
 

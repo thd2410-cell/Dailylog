@@ -38,11 +38,11 @@ class AuthViewModel(
     private val _state = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
-    fun login(username: String, password: String) {
+    fun login(email: String, password: String) {
         viewModelScope.launch {
             _state.value = AuthUiState.Loading
             try {
-                val res = authRepository.login(username, password)
+                val res = authRepository.login(email, password)
                 _state.value = AuthUiState.Success(res.userId)
             } catch (e: Exception) {
                 _state.value = AuthUiState.Error(parseError(e, "로그인에 실패했습니다."))
