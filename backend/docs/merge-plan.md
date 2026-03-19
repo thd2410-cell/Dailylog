@@ -1,4 +1,4 @@
-# AI-feat-setup → feat/EP1 백엔드 머지 계획
+g# AI-feat-setup → feat/EP1 백엔드 머지 계획
 
 > AI-feat-setup(Kotlin/JPA)의 비즈니스 로직을 현재 브랜치(Java/MyBatis 헥사고날)로 포팅
 

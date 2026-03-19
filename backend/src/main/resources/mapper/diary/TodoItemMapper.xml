@@ -4,7 +4,7 @@
 <mapper namespace="com.dailylog.api.domains.diary.adapter.out.persistence.TodoItemMapper">
 
     <select id="findByUserIdAndDateRange" resultType="com.dailylog.api.domains.diary.domain.model.TodoItem">
-        SELECT todo_id, user_id, session_id, content, due_date, google_event_id
+        SELECT todo_id, user_id, session_id, content, due_date, google_event_id, status, decision_at
         FROM todo_items
         WHERE user_id = #{userId}
           AND due_date BETWEEN #{from} AND #{to}
@@ -12,26 +12,36 @@
     </select>
 
     <select id="findByUserIdAndSessionId" resultType="com.dailylog.api.domains.diary.domain.model.TodoItem">
-        SELECT todo_id, user_id, session_id, content, due_date, google_event_id
+        SELECT todo_id, user_id, session_id, content, due_date, google_event_id, status, decision_at
         FROM todo_items
         WHERE user_id = #{userId} AND session_id = #{sessionId}
     </select>
 
     <select id="findById" resultType="com.dailylog.api.domains.diary.domain.model.TodoItem">
-        SELECT todo_id, user_id, session_id, content, due_date, google_event_id
+        SELECT todo_id, user_id, session_id, content, due_date, google_event_id, status, decision_at
         FROM todo_items
         WHERE todo_id = #{todoId}
     </select>
 
     <insert id="save" parameterType="com.dailylog.api.domains.diary.domain.model.TodoItem"
             useGeneratedKeys="true" keyProperty="todoId" keyColumn="todo_id">
-        INSERT INTO todo_items (user_id, session_id, content, due_date, google_event_id)
-        VALUES (#{userId}, #{sessionId}, #{content}, #{dueDate}, #{googleEventId})
+        INSERT INTO todo_items (user_id, session_id, content, due_date, google_event_id, status, decision_at)
+        VALUES (#{userId}, #{sessionId}, #{content}, #{dueDate}, #{googleEventId}, #{status}, #{decisionAt})
     </insert>
 
     <update id="update" parameterType="com.dailylog.api.domains.diary.domain.model.TodoItem">
         UPDATE todo_items
-        SET content = #{content}, due_date = #{dueDate}, google_event_id = #{googleEventId}
+        SET content = #{content},
+            due_date = #{dueDate},
+            google_event_id = #{googleEventId},
+            status = #{status},
+            decision_at = #{decisionAt}
+        WHERE todo_id = #{todoId}
+    </update>
+
+    <update id="toggleComplete">
+        UPDATE todo_items
+        SET is_completed = NOT is_completed
         WHERE todo_id = #{todoId}
     </update>
 

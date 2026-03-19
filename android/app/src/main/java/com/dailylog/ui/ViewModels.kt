@@ -62,6 +62,20 @@ class AuthViewModel(
         }
     }
 
+    fun logout(onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            _state.value = AuthUiState.Loading
+            try {
+                authRepository.logout()
+                _state.value = AuthUiState.Idle
+                onDone(true)
+            } catch (e: Exception) {
+                _state.value = AuthUiState.Error("로그아웃에 실패했습니다.")
+                onDone(false)
+            }
+        }
+    }
+
     /** 비밀번호 찾기는 현재 지원되지 않습니다. */
     fun forgotPassword(email: String, onResult: (String, String?) -> Unit) {
         onResult("비밀번호 찾기 기능은 현재 지원되지 않습니다.", null)
@@ -457,41 +471,6 @@ class CheckinViewModel(
         } catch (e: Exception) {
             _state.value = CheckinUiState.Error("일기 생성 실패: ${e.message}", canRetry = true)
         }
-    }
-}
-
-// ── PrevDayCheckViewModel (ci-f-001) ─────────────────────────────────────────
-
-sealed class PrevDayState {
-    object Loading                                   : PrevDayState()
-    object NoAction                                  : PrevDayState()
-    data class HasAction(val res: YesterdayTodosRes) : PrevDayState()
-    object Done                                      : PrevDayState()
-    data class Error(val msg: String)                : PrevDayState()
-}
-
-class PrevDayCheckViewModel(
-    private val checkinRepository: CheckinRepository,
-) : ViewModel() {
-
-    private val _state = MutableStateFlow<PrevDayState>(PrevDayState.Loading)
-    val state: StateFlow<PrevDayState> = _state.asStateFlow()
-
-    fun check() {
-        viewModelScope.launch {
-            _state.value = PrevDayState.Loading
-            try {
-                val res = checkinRepository.yesterdayTodos()
-                _state.value = if (res.todos.isEmpty()) PrevDayState.NoAction
-                               else PrevDayState.HasAction(res)
-            } catch (e: Exception) {
-                _state.value = PrevDayState.NoAction
-            }
-        }
-    }
-
-    fun dismiss() {
-        _state.value = PrevDayState.Done
     }
 }
 

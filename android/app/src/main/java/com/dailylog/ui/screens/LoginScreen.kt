@@ -1,17 +1,13 @@
 package com.dailylog.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,10 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
@@ -45,6 +38,7 @@ import com.dailylog.ui.components.fontScale
 import com.dailylog.ui.components.LoginStatusColor
 import com.dailylog.ui.components.LoginTextColor
 import com.dailylog.ui.components.LoginTitleColor
+import com.dailylog.ui.components.SignupStatusPopup
 
 private const val figmaLoginCanvasWidth = 617f
 private const val figmaLoginCanvasHeight = 926f
@@ -60,14 +54,17 @@ fun LoginScreen(
     onLogin: () -> Unit,
     onGoSignup: () -> Unit,
     onForgotPassword: () -> Unit,
+    onOpenDevHub: () -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        fun sx(px: Float): Dp = (maxWidth.value * (px / figmaLoginCanvasWidth)).dp
-        fun sy(px: Float): Dp = (maxHeight.value * (px / figmaLoginCanvasHeight)).dp
+        val availableWidth = this.maxWidth
+        val availableHeight = this.maxHeight
+        fun sx(px: Float): Dp = (availableWidth.value * (px / figmaLoginCanvasWidth)).dp
+        fun sy(px: Float): Dp = (availableHeight.value * (px / figmaLoginCanvasHeight)).dp
         fun ssp(px: Float, minSp: Float, maxSp: Float = px): TextUnit {
             return fontScale(
                 base = px,
-                screenWidth = maxWidth,
+                screenWidth = availableWidth,
                 referenceWidth = figmaLoginCanvasWidth,
                 minScale = minSp / px,
                 maxScale = maxSp / px,
@@ -185,6 +182,20 @@ fun LoginScreen(
             modifier = Modifier.offset(x = sx(168f), y = sy(165f)),
         )
 
+        AuthActionButton(
+            text = "DEV",
+            textSize = ssp(16f, 13f, 18f),
+            enabled = !isLoading,
+            borderWidth = sx(3f).coerceAtLeast(2.dp),
+            cornerRadius = sx(8f),
+            modifier = Modifier
+                .zIndex(2f)
+                .offset(x = sx(500f), y = sy(34f))
+                .width(sx(84f).coerceAtLeast(64.dp))
+                .height(sy(42f).coerceAtLeast(34.dp)),
+            onClick = onOpenDevHub,
+        )
+
         AuthInputField(
             value = idValue,
             onValueChange = onIdChange,
@@ -269,14 +280,11 @@ fun LoginScreen(
         }
 
         if (statusMessage.isNotBlank() && statusMessage != "준비 완료") {
-            Text(
-                text = statusMessage,
-                color = LoginStatusColor,
-                fontFamily = AppBodyFamily,
-                fontSize = ssp(14f, 12f, 15f),
-                modifier = Modifier
-                    .offset(x = sx(101f), y = sy(520f))
-                    .width(sx(388f)),
+            SignupStatusPopup(
+                message = statusMessage,
+                width = sx(300f),
+                textSize = ssp(20f, 18f, 21f),
+                textColor = LoginStatusColor,
             )
         }
 
@@ -290,59 +298,6 @@ fun LoginScreen(
             )
         }
     }
-}
-
-private data class LoginPreviewState(
-    val loading: Boolean,
-    val message: String,
-)
-
-private class LoginPreviewProvider : CollectionPreviewParameterProvider<LoginPreviewState>(
-    listOf(
-        LoginPreviewState(loading = false, message = "준비 완료"),
-        LoginPreviewState(loading = true, message = "로그인 중입니다."),
-    ),
-)
-
-@Composable
-private fun LoginScreenPreviewFallback(state: LoginPreviewState) {
-    MaterialTheme {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFFF2E2CE))
-                .padding(24.dp),
-        ) {
-            Text(text = "Daily Log", style = MaterialTheme.typography.headlineLarge)
-            Text(text = "ID / PASSWORD 입력", modifier = Modifier.padding(top = 12.dp))
-            Text(text = state.message, modifier = Modifier.padding(top = 16.dp))
-            if (state.loading) {
-                CircularProgressIndicator(modifier = Modifier.padding(top = 20.dp))
-            }
-        }
-    }
-}
-
-@Preview(
-    name = "Login Screen Preview Fallback (19.5:9)",
-    showBackground = true,
-    device = "spec:width=411dp,height=891dp,dpi=560",
-)
-@Preview(
-    name = "Login Screen Preview Fallback (20:9)",
-    showBackground = true,
-    device = "spec:width=412dp,height=915dp,dpi=420",
-)
-@Preview(
-    name = "Login Screen Preview Fallback (360x780)",
-    showBackground = true,
-    device = "spec:width=360dp,height=780dp,dpi=420",
-)
-@Composable
-private fun LoginScreenPreview(
-    @PreviewParameter(LoginPreviewProvider::class) state: LoginPreviewState,
-) {
-    LoginScreenPreviewFallback(state)
 }
 
 @Preview(
@@ -373,6 +328,7 @@ private fun LoginScreenActualPreview() {
             onLogin = {},
             onGoSignup = {},
             onForgotPassword = {},
+            onOpenDevHub = {},
         )
     }
 }

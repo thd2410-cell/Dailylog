@@ -46,7 +46,7 @@ fun MainRoomHomeScreen(
     onViewTutorial: () -> Unit,
     onOpenTempPage: () -> Unit,
     onOpenRecommendationRating: () -> Unit,
-    onStartCheckin: () -> Unit,
+    onStartCheckIn: () -> Unit,
     onViewDiary: () -> Unit,
     onViewCalendar: () -> Unit,
 ) {
@@ -57,8 +57,10 @@ fun MainRoomHomeScreen(
             .fillMaxSize()
             .background(Color(0xFFFFFBF7)),
     ) {
-        fun sx(px: Float): Dp = (maxWidth.value * (px / figmaHomeCanvasWidth)).dp
-        fun sy(px: Float): Dp = (maxHeight.value * (px / figmaHomeCanvasHeight)).dp
+        val availableWidth = this.maxWidth
+        val availableHeight = this.maxHeight
+        fun sx(px: Float): Dp = (availableWidth.value * (px / figmaHomeCanvasWidth)).dp
+        fun sy(px: Float): Dp = (availableHeight.value * (px / figmaHomeCanvasHeight)).dp
 
         Image(
             painter = painterResource(id = R.drawable.room_background),
@@ -126,7 +128,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.diary_write_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
-                    onClick = onStartCheckin,
+                    onClick = onStartCheckIn,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
@@ -219,7 +221,7 @@ fun MainRoomHomeScreen(
             y = sy(584f),
             width = sx(120.06f),
             height = sy(168.36f),
-            onClick = onStartCheckin,
+            onClick = onStartCheckIn,
         )
 
         SceneObject(
@@ -289,6 +291,7 @@ private fun HomeMenuButton(
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.Bold,
+                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.2f,
                 ),
             )
         }
@@ -341,7 +344,7 @@ private fun MainRoomHomeScreenPreview() {
             onViewTutorial = {},
             onOpenTempPage = {},
             onOpenRecommendationRating = {},
-            onStartCheckin = {},
+            onStartCheckIn = {},
             onViewDiary = {},
             onViewCalendar = {},
         )

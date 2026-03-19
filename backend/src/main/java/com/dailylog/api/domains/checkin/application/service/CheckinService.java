@@ -32,6 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,6 +46,9 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class CheckinService implements CheckinUseCase {
+
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    private static final LocalTime BUSINESS_DAY_START = LocalTime.of(5, 0);
 
     private final ConversationSessionPort sessionPort;
     private final ConversationMessagePort messagePort;
@@ -69,13 +75,15 @@ public class CheckinService implements CheckinUseCase {
             "tomorrow", "How would you like tomorrow to feel?",
             "reflection", "If you reflect on today in one sentence, what would you say?"
     );
+    private static final Map<String, String> QUESTION_TO_SLOT = FALLBACK_QUESTIONS.entrySet().stream()
+            .collect(java.util.stream.Collectors.toMap(Map.Entry::getValue, Map.Entry::getKey));
 
     @Override
     @Transactional
     public CheckinResponse.Start start(UUID userId, CheckinRequest.Start request) {
         LocalDate date = (request.getDateLocal() != null)
                 ? LocalDate.parse(request.getDateLocal())
-                : LocalDate.now();
+                : currentBusinessDate();
 
         Optional<ConversationSession> existing = sessionPort.findByUserIdAndSessionDate(userId, date);
 
@@ -113,7 +121,7 @@ public class CheckinService implements CheckinUseCase {
 
     @Override
     @Transactional
-    public CheckinResponse.NextQuestion next(UUID userId, Integer sessionId) {
+    public CheckinResponse.NextQuestion next(UUID userId, UUID sessionId) {
         ConversationSession session = sessionPort.findById(sessionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CHECKIN_SESSION_NOT_FOUND));
 
@@ -144,17 +152,36 @@ public class CheckinService implements CheckinUseCase {
 
         String question;
         String slot;
+        String type = "text";
+        String inputType = null;
+        List<String> choices = null;
+        Map<String, Integer> scale = null;
+        String reason = null;
+        String modelVersion = null;
+
         if (aiResponse != null && aiResponse.getQuestion() != null) {
             question = aiResponse.getQuestion();
             slot = aiResponse.getSlot() != null ? aiResponse.getSlot() : nextSlot;
+            type = aiResponse.getType() != null ? aiResponse.getType() : "text";
+            inputType = aiResponse.getInputType();
+            choices = aiResponse.getChoices();
+            scale = aiResponse.getScale();
+            reason = aiResponse.getReason();
+            modelVersion = aiResponse.getModelVersion();
         } else {
             question = FALLBACK_QUESTIONS.getOrDefault(nextSlot, "How was your day?");
             slot = nextSlot;
         }
 
         return CheckinResponse.NextQuestion.builder()
-                .question(question)
+                .type(type)
                 .slot(slot)
+                .question(question)
+                .inputType(inputType)
+                .choices(choices)
+                .scale(scale)
+                .reason(reason)
+                .modelVersion(modelVersion)
                 .build();
     }
 
@@ -196,11 +223,15 @@ public class CheckinService implements CheckinUseCase {
 
         String nextSlot = completed ? null : findNextSlot(slotStatus);
 
+        int turnCount = messagePort.countBySessionId(request.getSessionId()) / 2;
+
         return CheckinResponse.Answer.builder()
+                .ok(true)
+                .turnCount(turnCount)
+                .status(completed ? "completed" : "active")
+                .filledCount(filledCount)
                 .nextSlot(nextSlot)
                 .slotStatus(slotStatus)
-                .filledSlots(filledCount)
-                .sessionCompleted(completed)
                 .build();
     }
 
@@ -225,7 +256,7 @@ public class CheckinService implements CheckinUseCase {
         session.setIsCompleted(true);
         sessionPort.update(session);
 
-        Map<String, Object> slotsData = new HashMap<>(slotStatus);
+        Map<String, Object> slotsData = buildSlotsData(session.getSessionId());
         AiResponse.DiaryGenerate aiResult = aiServerClient.diaryGenerate(
                 AiRequest.DiaryGenerate.builder().slots(slotsData).build()
         );
@@ -252,6 +283,7 @@ public class CheckinService implements CheckinUseCase {
                     .map(Map.Entry::getKey)
                     .orElse("AXIS_EMOTIONAL");
         }
+        selectedAxis = normalizeAxisCode(selectedAxis);
 
         DailyInsight insight = new DailyInsight();
         insight.setSessionId(session.getSessionId());
@@ -264,37 +296,72 @@ public class CheckinService implements CheckinUseCase {
 
         feedbackUseCase.generateRecommendation(userId, session.getSessionId());
 
+        TodoItem extractedTodo = null;
         if (aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().isHasSchedule()) {
-            TodoItem todo = new TodoItem();
-            todo.setUserId(userId);
-            todo.setSessionId(session.getSessionId());
-            todo.setContent(aiResult.getTomorrowAction().getContent());
-            todo.setDueDate(LocalDateTime.from(session.getSessionDate().plusDays(1).atStartOfDay()));
-            todoItemPort.save(todo);
+            extractedTodo = new TodoItem();
+            extractedTodo.setUserId(userId);
+            extractedTodo.setSessionId(session.getSessionId());
+            extractedTodo.setContent(aiResult.getTomorrowAction().getContent());
+            extractedTodo.setDueDate(resolveTodoDueDate(session.getSessionDate(), aiResult.getTomorrowAction()));
+            extractedTodo.setStatus("pending");
+            todoItemPort.save(extractedTodo);
         }
 
         triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
 
+        Map<String, Object> tomorrowActionMap = new LinkedHashMap<>();
+        if (aiResult.getTomorrowAction() != null) {
+            tomorrowActionMap.put("content", aiResult.getTomorrowAction().getContent());
+            tomorrowActionMap.put("scheduledAt", aiResult.getTomorrowAction().getScheduledAt());
+            tomorrowActionMap.put("hasSchedule", aiResult.getTomorrowAction().isHasSchedule());
+            if (extractedTodo != null) {
+                tomorrowActionMap.put("todoId", extractedTodo.getTodoId());
+            }
+        }
+
+        String dominantEmotion = "neutral";
+        if (aiResult.getEkmanEmotions() != null && !aiResult.getEkmanEmotions().isEmpty()) {
+            dominantEmotion = aiResult.getEkmanEmotions().entrySet().stream()
+                    .max(Map.Entry.comparingByValue())
+                    .map(Map.Entry::getKey)
+                    .orElse("neutral");
+        }
+
         return CheckinResponse.Finish.builder()
-                .diaryId(diary.getDiaryId())
-                .title(diary.getTitle())
-                .body(diary.getBody())
-                .tags(aiResult.getTags())
+                .entryId(String.valueOf(diary.getDiaryId()))
+                .diary(CheckinResponse.DiaryData.builder()
+                        .title(diary.getTitle())
+                        .content(diary.getBody())
+                        .tags(aiResult.getTags())
+                        .moodVector(aiResult.getWellnessScores())
+                        .dominantEmotion(dominantEmotion)
+                        .ekmanEmotions(aiResult.getEkmanEmotions())
+                        .wellnessMetrics(aiResult.getWellnessScores())
+                        .tomorrowAction(tomorrowActionMap)
+                        .highlights(aiResult.getHighlights())
+                        .challenges(aiResult.getChallenges())
+                        .modelVersion("diary-v2")
+                        .build())
                 .build();
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public CheckinResponse.YesterdayTodos yesterdayTodos(UUID userId) {
-        LocalDate yesterday = LocalDate.now().minusDays(1);
-        Optional<ConversationSession> session = sessionPort.findByUserIdAndSessionDate(userId, yesterday);
-
-        if (session.isEmpty()) {
-            return CheckinResponse.YesterdayTodos.builder().todos(List.of()).build();
+    @Transactional
+    public void recordTodoDecision(UUID userId, Integer todoId, CheckinRequest.TodoDecision request) {
+        if (request == null || request.getRegistered() == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
 
-        List<TodoItem> todos = todoItemPort.findByUserIdAndSessionId(userId, session.get().getSessionId());
-        return CheckinResponse.YesterdayTodos.builder().todos(todos).build();
+        TodoItem todo = todoItemPort.findById(todoId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT));
+
+        if (!userId.equals(todo.getUserId())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+
+        todo.setStatus(request.getRegistered() ? "accepted" : "rejected");
+        todo.setDecisionAt(LocalDateTime.now(KST));
+        todoItemPort.update(todo);
     }
 
     @Async
@@ -328,6 +395,62 @@ public class CheckinService implements CheckinUseCase {
         } catch (JsonProcessingException e) {
             return new LinkedHashMap<>();
         }
+    }
+
+    private Map<String, Object> buildSlotsData(UUID sessionId) {
+        List<ConversationMessage> messages = messagePort.findBySessionIdOrderByCreatedAt(sessionId);
+        Map<String, Object> slotsData = new LinkedHashMap<>();
+        String currentSlot = null;
+
+        for (ConversationMessage message : messages) {
+            if ("assistant".equals(message.getRole())) {
+                currentSlot = QUESTION_TO_SLOT.get(message.getContent());
+                continue;
+            }
+
+            if ("user".equals(message.getRole()) && currentSlot != null) {
+                slotsData.put(currentSlot, message.getContent());
+                currentSlot = null;
+            }
+        }
+
+        return slotsData;
+    }
+
+    private LocalDate currentBusinessDate() {
+        LocalDateTime now = LocalDateTime.now(KST);
+        return now.toLocalTime().isBefore(BUSINESS_DAY_START)
+                ? now.toLocalDate().minusDays(1)
+                : now.toLocalDate();
+    }
+
+    private LocalDateTime resolveTodoDueDate(LocalDate sessionDate, AiResponse.TomorrowAction tomorrowAction) {
+        if (tomorrowAction.getScheduledAt() == null || tomorrowAction.getScheduledAt().isBlank()) {
+            return sessionDate.plusDays(1).atStartOfDay();
+        }
+
+        try {
+            return LocalDateTime.parse(tomorrowAction.getScheduledAt());
+        } catch (DateTimeParseException e) {
+            return sessionDate.plusDays(1).atStartOfDay();
+        }
+    }
+
+    private String normalizeAxisCode(String axis) {
+        if (axis == null || axis.isBlank()) {
+            return "AXIS_EMOTIONAL";
+        }
+
+        String normalized = axis.trim().toUpperCase().replace('-', '_');
+        return switch (normalized) {
+            case "AXIS_PHYSICAL", "PHYSICAL", "VITALITY" -> "AXIS_PHYSICAL";
+            case "AXIS_EMOTIONAL", "EMOTIONAL", "STABILITY" -> "AXIS_EMOTIONAL";
+            case "AXIS_SOCIAL", "SOCIAL", "CONNECTION" -> "AXIS_SOCIAL";
+            case "AXIS_INTELLECTUAL", "INTELLECTUAL", "ACHIEVEMENT" -> "AXIS_INTELLECTUAL";
+            case "AXIS_SPIRITUAL", "SPIRITUAL", "EASE" -> "AXIS_SPIRITUAL";
+            case "AXIS_OCCUPATIONAL", "OCCUPATIONAL", "JOY" -> "AXIS_OCCUPATIONAL";
+            default -> "AXIS_EMOTIONAL";
+        };
     }
 
     private String toJson(Object obj) {

@@ -9,7 +9,7 @@ Base URL: `http://localhost:8080`
 
 ### 인증
 - 기본적으로 `Authorization: Bearer {JWT_TOKEN}` 헤더가 필요합니다.
-- 공개 API: `/auth/register`, `/auth/login`, `/auth/refresh`
+- 공개 API: `/auth/register`, `/auth/login`
 
 ### 공통 응답 형식
 ```json
@@ -51,9 +51,9 @@ Base URL: `http://localhost:8080`
 |--------|-----|------|------|
 | POST | `/checkin/start` | 체크인 세션 시작 또는 재개 | O |
 | GET | `/checkin/next?sessionId={id}` | 다음 질문 조회 | O |
-| POST | `/checkin/answer` | 답변 저장 | O |
-| POST | `/checkin/finish` | 체크인 종료, 일기/인사이트 생성 | O |
-| GET | `/checkin/yesterday-todos` | 전날 Todo 조회 | O |
+| POST | `/checkin/answer` | 답변 제출 | O |
+| POST | `/checkin/finish` | 체크인 종료, 일기/인사이트/추천 생성 | O |
+| POST | `/checkin/todos/{todoId}/decision` | 추출 일정 등록 여부 저장 | O |
 
 ### POST /checkin/finish
 ```json
@@ -65,13 +65,40 @@ Base URL: `http://localhost:8080`
 // Response
 {
   "diaryId": 10,
-  "title": "오늘 하루를 돌아보며",
+  "title": "긴장 속에서도 잘 마무리한 하루",
   "body": "오늘은 ...",
-  "tags": ["회고", "기록"]
+  "tags": ["발표", "성취"],
+  "extractedTodo": {
+    "todoId": 3,
+    "content": "병원 예약",
+    "dueDate": "2026-03-19T14:00:00",
+    "status": "pending"
+  }
 }
 ```
 
-> 체크인 종료 시 일기와 인사이트가 생성되고, 오늘 추천 1건도 함께 생성됩니다.
+설명:
+- 체크인 종료 시 실제 답변을 기준으로 AI 일기를 생성합니다.
+- 일기, 인사이트, 추천 1건을 함께 생성합니다.
+- 대화에서 일정과 시간이 추출되면 `todo_items`에 `pending` 상태로 저장하고 응답에 함께 내려줍니다.
+
+### POST /checkin/todos/{todoId}/decision
+```json
+// Request
+{
+  "registered": true
+}
+```
+
+```json
+// Response
+{ "ok": true }
+```
+
+설명:
+- `registered=true` 이면 `todo_items.status = accepted`
+- `registered=false` 이면 `todo_items.status = rejected`
+- 이 데이터는 일정 등록 여부 학습용 로그로 사용합니다.
 
 ## 3. Diary (`/diary`)
 
@@ -86,14 +113,13 @@ Base URL: `http://localhost:8080`
 
 ## 4. Calendar (`/calendar`)
 
+캘린더 프로바이더 일정 등록은 프론트가 직접 처리합니다.  
+백엔드는 일기와 인사이트를 날짜 기준으로 조회하는 역할만 담당합니다.
+
 | Method | URI | 설명 | 인증 |
 |--------|-----|------|------|
 | GET | `/calendar?month=YYYY-MM` | 월간 요약 조회 | O |
-| GET | `/calendar/day?date=YYYY-MM-DD` | 일간 상세 조회 | O |
-| GET | `/calendar/events?date=\|from=&to=` | Todo 목록 조회 | O |
-| POST | `/calendar/events` | Todo 생성 | O |
-| PUT | `/calendar/events/{todoId}` | Todo 수정 | O |
-| DELETE | `/calendar/events/{todoId}` | Todo 삭제 | O |
+| GET | `/calendar/day?date=YYYY-MM-DD` | 일별 상세 조회 | O |
 
 ## 5. Recommendation (`/feedback`)
 
@@ -101,15 +127,15 @@ Base URL: `http://localhost:8080`
 
 - 추천은 체크인 종료 후 일기 생성이 완료되면 하루 1건 생성됩니다.
 - `GET /feedback/today`는 오늘 추천 1건만 조회합니다.
-- 별점 평가는 다음날 오전 5시, 한국 시간 기준으로 전날 추천 1건에 대해서만 가능합니다.
-- 별점은 1~10점이며, 한 번 저장하면 수정할 수 없습니다.
-- 별점이 저장되면 평가 완료로 간주됩니다.
+- 별점 평가는 한국 시간 오전 5시 기준 전날 추천 1건에 대해서만 가능합니다.
+- 별점은 `1~10`점이며 한 번만 입력할 수 있습니다.
+- 별점 입력이 완료되면 평가 완료로 간주합니다.
 
 | Method | URI | 설명 | 인증 | 비고 |
 |--------|-----|------|------|------|
 | GET | `/feedback/today?dateLocal=YYYY-MM-DD` | 오늘 추천 1건 조회 | O | 추천이 없으면 `data: null` |
-| GET | `/feedback/pending` | 전날 추천 평가 대기 여부 조회 | O | 오전 5시, 한국 시간 기준 |
-| POST | `/feedback/rate` | 전날 추천 별점 평가 | O | 1~10점, 1회만 가능 |
+| GET | `/feedback/pending` | 전날 추천 평가 대기 여부 조회 | O | 오전 5시 기준 |
+| POST | `/feedback/rate` | 전날 추천 별점 평가 | O | `1~10`, 1회만 가능 |
 
 ### GET /feedback/today
 ```json
@@ -119,7 +145,7 @@ Base URL: `http://localhost:8080`
   "activityId": 5,
   "title": "가벼운 스트레칭",
   "description": "5분 동안 목과 어깨를 풀어보세요.",
-  "selectedAxis": "vitality",
+  "selectedAxis": "AXIS_PHYSICAL",
   "reasonText": "오늘의 부족 축을 보완하기 위해 가벼운 스트레칭을 추천합니다."
 }
 ```
@@ -185,9 +211,9 @@ null
         "neutral": 0.3
       },
       "wellnessScores": {
-        "vitality": 4.2,
-        "stability": 6.1,
-        "ease": 5.0
+        "AXIS_PHYSICAL": 4.2,
+        "AXIS_EMOTIONAL": 6.1,
+        "AXIS_SPIRITUAL": 5.0
       }
     }
   ]
@@ -198,4 +224,4 @@ null
 
 | Method | URI | 설명 | 인증 |
 |--------|-----|------|------|
-| POST | `/events/bulk` | 이벤트 일괄 수집 스텁 | O |
+| POST | `/events/bulk` | 이벤트 수집 스텁 | O |

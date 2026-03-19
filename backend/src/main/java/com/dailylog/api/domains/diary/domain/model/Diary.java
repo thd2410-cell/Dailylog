@@ -16,7 +16,7 @@ import java.util.UUID;
 @Builder
 public class Diary {
     private Integer diaryId;
-    private Integer sessionId;
+    private UUID sessionId;
     private UUID userId;
     private String title;
     private String body;

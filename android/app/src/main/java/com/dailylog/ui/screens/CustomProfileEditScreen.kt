@@ -28,12 +28,16 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.toColorInt
 import com.dailylog.R
 import com.dailylog.data.remote.dto.ProfileRes
 import com.dailylog.ui.ProfileUiState
@@ -88,6 +93,8 @@ fun CustomProfileEditScreen(
     updating: Boolean,
     onSaveProfile: (String?, String?, String?) -> Unit,
     onChangePassword: (String, String, (Boolean, String) -> Unit) -> Unit,
+    onLogout: (onDone: (Boolean) -> Unit) -> Unit,
+    onDeleteAccount: (onDone: (Boolean) -> Unit) -> Unit,
     onBack: () -> Unit,
     initialPage: Int = 0,
 ) {
@@ -103,6 +110,8 @@ fun CustomProfileEditScreen(
             updating = updating,
             onSaveProfile = onSaveProfile,
             onChangePassword = onChangePassword,
+            onLogout = onLogout,
+            onDeleteAccount = onDeleteAccount,
             onBack = onBack,
             initialPage = initialPage,
         )
@@ -115,19 +124,30 @@ private fun CustomProfileEditContent(
     updating: Boolean,
     onSaveProfile: (String?, String?, String?) -> Unit,
     onChangePassword: (String, String, (Boolean, String) -> Unit) -> Unit,
+    onLogout: (onDone: (Boolean) -> Unit) -> Unit,
+    onDeleteAccount: (onDone: (Boolean) -> Unit) -> Unit,
     onBack: () -> Unit,
     initialPage: Int,
 ) {
-    var page by rememberSaveable { mutableStateOf(initialPage.coerceIn(0, 1)) }
-    var name by rememberSaveable(profile.userId) { mutableStateOf(profile.name) }
+    var page by rememberSaveable { mutableIntStateOf(initialPage.coerceIn(0, 1)) }
+    var nickname by rememberSaveable(profile.userId) { mutableStateOf(profile.nickname.ifBlank { profile.name }) }
     var job by rememberSaveable(profile.userId) { mutableStateOf(profile.job.orEmpty()) }
     var region by rememberSaveable(profile.userId) { mutableStateOf(profile.region.orEmpty()) }
     var newPassword by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
     var showMessage by remember { mutableStateOf<String?>(null) }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    val showSavedMessage = { showMessage = "프로필 정보를 저장했어요." }
+    val showEmptyPasswordMessage = { showMessage = "새 비밀번호를 입력해 주세요." }
+    val showPasswordMismatchMessage = { showMessage = "새 비밀번호가 서로 다릅니다." }
+    val showPasswordChangedMessage = { showMessage = "비밀번호를 변경했어요." }
+    val showMessageText: (String) -> Unit = { message -> showMessage = message }
+    val goToFirstPage = { page = 0 }
+    val dismissMessage = { showMessage = null }
 
     LaunchedEffect(profile.userId) {
-        name = profile.name
+        nickname = profile.nickname.ifBlank { profile.name }
         job = profile.job.orEmpty()
         region = profile.region.orEmpty()
     }
@@ -135,13 +155,66 @@ private fun CustomProfileEditContent(
     showMessage?.let { msg ->
         ProfileEditMessageDialog(
             message = msg,
-            onDismiss = { showMessage = null },
+            onDismiss = dismissMessage,
+        )
+    }
+
+    if (showLogoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLogoutConfirm = false },
+            title = { Text("로그아웃", fontFamily = AppBodyFamily) },
+            text = { Text("로그아웃 하시겠습니까?", fontFamily = AppBodyFamily) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutConfirm = false
+                        onLogout { ok ->
+                            if (ok) onBack() else showMessageText("로그아웃에 실패했어요.")
+                        }
+                    },
+                ) {
+                    Text("로그아웃", fontFamily = AppBodyFamily)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutConfirm = false }) {
+                    Text("취소", fontFamily = AppBodyFamily)
+                }
+            },
+        )
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("회원 탈퇴", fontFamily = AppBodyFamily) },
+            text = { Text("정말로 탈퇴하시겠습니까?\n모든 데이터가 삭제됩니다.", fontFamily = AppBodyFamily) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeleteAccount { ok ->
+                            if (ok) onBack() else showMessageText("회원 탈퇴에 실패했어요.")
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text("탈퇴", fontFamily = AppBodyFamily)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("취소", fontFamily = AppBodyFamily)
+                }
+            },
         )
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        fun sx(px: Float) = maxWidth * (px / profileEditWidth)
-        fun sy(px: Float) = maxHeight * (px / profileEditHeight)
+        val availableWidth = this.maxWidth
+        val availableHeight = this.maxHeight
+        fun sx(px: Float) = availableWidth * (px / profileEditWidth)
+        fun sy(px: Float) = availableHeight * (px / profileEditHeight)
 
         Box(modifier = Modifier.fillMaxSize()) {
             Image(
@@ -163,20 +236,20 @@ private fun CustomProfileEditContent(
 
             if (page == 0) {
                 ProfileEditPageOneOverlay(
-                    name = name,
+                    nickname = nickname,
                     job = job,
                     region = region,
                     updating = updating,
-                    onNameChange = { name = it },
+                    onNicknameChange = { nickname = it },
                     onJobChange = { job = it },
                     onRegionChange = { region = it },
                     onSave = {
                         onSaveProfile(
-                            name.ifBlank { null },
+                            nickname.ifBlank { null },
                             job.ifBlank { null },
                             region.ifBlank { null },
                         )
-                        showMessage = "프로필 정보를 저장했어요."
+                        showSavedMessage()
                     },
                     onNext = { page = 1 },
                     sx = ::sx,
@@ -192,16 +265,18 @@ private fun CustomProfileEditContent(
                     onConfirmPasswordChange = { confirmPassword = it },
                     onChangePassword = {
                         if (newPassword.isBlank() || confirmPassword.isBlank()) {
-                            showMessage = "새 비밀번호를 입력해 주세요."
+                            showEmptyPasswordMessage()
                         } else if (newPassword != confirmPassword) {
-                            showMessage = "새 비밀번호가 서로 다릅니다."
+                            showPasswordMismatchMessage()
                         } else {
                             onChangePassword("", newPassword) { ok, msg ->
-                                showMessage = if (ok) "비밀번호를 변경했어요." else msg
+                                if (ok) showPasswordChangedMessage() else showMessageText(msg)
                             }
                         }
                     },
-                    onPrev = { page = 0 },
+                    onRequestLogout = { showLogoutConfirm = true },
+                    onRequestDeleteAccount = { showDeleteConfirm = true },
+                    onPrev = goToFirstPage,
                     sx = ::sx,
                     sy = ::sy,
                 )
@@ -222,12 +297,12 @@ private fun CustomProfileEditContent(
 
 private val PreviewEditProfile = ProfileRes(
     userId = "preview-user",
-    username = "kimssapi",
+    username = "preview_user",
     nickname = "김싸피",
     name = "김싸피",
     gender = "여성",
     birthDate = "2000-01-01",
-    job = "SSAFY 교육생",
+    job = "교육 수강생",
     region = "광주광역시 광산구",
     createdAt = "2026-03-17T09:00:00",
     purposes = listOf("꾸준히 기록하기"),
@@ -244,6 +319,8 @@ private fun CustomProfileEditPageOnePreview() {
         updating = false,
         onSaveProfile = { _, _, _ -> },
         onChangePassword = { _, _, onDone -> onDone(true, "") },
+        onLogout = { done -> done(true) },
+        onDeleteAccount = { done -> done(false) },
         onBack = {},
         initialPage = 0,
     )
@@ -259,6 +336,8 @@ private fun CustomProfileEditPageTwoPreview() {
         updating = false,
         onSaveProfile = { _, _, _ -> },
         onChangePassword = { _, _, onDone -> onDone(true, "") },
+        onLogout = { done -> done(true) },
+        onDeleteAccount = { done -> done(false) },
         onBack = {},
         initialPage = 1,
     )
@@ -266,11 +345,11 @@ private fun CustomProfileEditPageTwoPreview() {
 
 @Composable
 private fun ProfileEditPageOneOverlay(
-    name: String,
+    nickname: String,
     job: String,
     region: String,
     updating: Boolean,
-    onNameChange: (String) -> Unit,
+    onNicknameChange: (String) -> Unit,
     onJobChange: (String) -> Unit,
     onRegionChange: (String) -> Unit,
     onSave: () -> Unit,
@@ -280,57 +359,32 @@ private fun ProfileEditPageOneOverlay(
 ) {
     fun dx(px: Float) = sx(px + profileEditContentShiftX)
     fun dy(px: Float) = sy(px + profileEditContentShiftY)
-
-    Text(
-        text = "이름",
+    Column(
         modifier = Modifier.offset(x = dx(42f), y = dy(132f)),
-        fontFamily = AppBodyFamily,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.Bold,
-        color = Color(0xFF1F140B),
-    )
-    ProfileLineField(
-        value = name,
-        onValueChange = onNameChange,
-        modifier = Modifier
-            .offset(x = dx(44f), y = dy(169f))
-            .width(sx(212f)),
-    )
-    Underline(modifier = Modifier.offset(x = dx(44f), y = dy(220f)).width(sx(234f)))
-
-    Text(
-        text = "직업",
-        modifier = Modifier.offset(x = dx(42f), y = dy(255f)),
-        fontFamily = AppBodyFamily,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.Bold,
-        color = Color(0xFF1F140B),
-    )
-    ProfileLineField(
-        value = job,
-        onValueChange = onJobChange,
-        modifier = Modifier
-            .offset(x = dx(44f), y = dy(292f))
-            .width(sx(212f)),
-    )
-    Underline(modifier = Modifier.offset(x = dx(44f), y = dy(343f)).width(sx(234f)))
-
-    Text(
-        text = "지역",
-        modifier = Modifier.offset(x = dx(42f), y = dy(378f)),
-        fontFamily = AppBodyFamily,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.Bold,
-        color = Color(0xFF1F140B),
-    )
-    ProfileLineField(
-        value = region,
-        onValueChange = onRegionChange,
-        modifier = Modifier
-            .offset(x = dx(44f), y = dy(415f))
-            .width(sx(212f)),
-    )
-    Underline(modifier = Modifier.offset(x = dx(44f), y = dy(466f)).width(sx(234f)))
+        verticalArrangement = Arrangement.spacedBy(sy(22f)),
+    ) {
+        ProfileEditFieldBlock(
+            label = "닉네임",
+            value = nickname,
+            onValueChange = onNicknameChange,
+            fieldWidth = sx(212f),
+            underlineWidth = sx(234f),
+        )
+        ProfileEditFieldBlock(
+            label = "직업",
+            value = job,
+            onValueChange = onJobChange,
+            fieldWidth = sx(212f),
+            underlineWidth = sx(234f),
+        )
+        ProfileEditFieldBlock(
+            label = "지역",
+            value = region,
+            onValueChange = onRegionChange,
+            fieldWidth = sx(212f),
+            underlineWidth = sx(234f),
+        )
+    }
 
     if (updating) {
         Text(
@@ -344,9 +398,9 @@ private fun ProfileEditPageOneOverlay(
 
     ActionButton(
         modifier = Modifier
-            .offset(x = sx(236f), y = dy(505f))
+            .offset(x = sx(236f), y = dy(380f))
             .width(sx(86f))
-            .height(sy(58f)),
+            .height(sy(50f)),
         label = "저장",
         onClick = onSave,
     )
@@ -363,6 +417,39 @@ private fun ProfileEditPageOneOverlay(
 }
 
 @Composable
+private fun ProfileEditFieldBlock(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    fieldWidth: androidx.compose.ui.unit.Dp,
+    underlineWidth: androidx.compose.ui.unit.Dp,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = label,
+            fontFamily = AppBodyFamily,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF1F140B),
+        )
+        ProfileLineField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier
+                .padding(start = 2.dp)
+                .width(fieldWidth),
+        )
+        Underline(
+            modifier = Modifier
+                .padding(start = 2.dp)
+                .width(underlineWidth),
+        )
+    }
+}
+
+@Composable
 private fun ProfileEditPageTwoOverlay(
     profile: ProfileRes,
     updating: Boolean,
@@ -371,6 +458,8 @@ private fun ProfileEditPageTwoOverlay(
     onNewPasswordChange: (String) -> Unit,
     onConfirmPasswordChange: (String) -> Unit,
     onChangePassword: () -> Unit,
+    onRequestLogout: () -> Unit,
+    onRequestDeleteAccount: () -> Unit,
     onPrev: () -> Unit,
     sx: (Float) -> androidx.compose.ui.unit.Dp,
     sy: (Float) -> androidx.compose.ui.unit.Dp,
@@ -378,8 +467,8 @@ private fun ProfileEditPageTwoOverlay(
     fun dx(px: Float) = sx(px + profileEditContentShiftX)
     fun dy(px: Float) = sy(px + profileEditContentShiftY)
     var alarmEnabled by rememberSaveable { mutableStateOf(true) }
-    var alarmHour by rememberSaveable { mutableStateOf(9) }
-    var alarmMinute by rememberSaveable { mutableStateOf(30) }
+    var alarmHour by rememberSaveable { mutableIntStateOf(9) }
+    var alarmMinute by rememberSaveable { mutableIntStateOf(30) }
     var showAlarmPicker by rememberSaveable { mutableStateOf(false) }
     var selectedPurpose by rememberSaveable(profile.userId) {
         mutableStateOf(profile.purposes.firstOrNull()?.let { current ->
@@ -391,6 +480,15 @@ private fun ProfileEditPageTwoOverlay(
     }
     var showPurposePicker by rememberSaveable { mutableStateOf(false) }
     var showInterestPicker by rememberSaveable { mutableStateOf(false) }
+    val openAlarmPicker = { showAlarmPicker = true }
+    val closeAlarmPicker = { showAlarmPicker = false }
+    val openPurposePicker = { showPurposePicker = true }
+    val closePurposePicker = { showPurposePicker = false }
+    val openInterestPicker = { showInterestPicker = true }
+    val closeInterestPicker = { showInterestPicker = false }
+    val updateAlarmHour: (Int) -> Unit = { value -> alarmHour = value }
+    val updateAlarmMinute: (Int) -> Unit = { value -> alarmMinute = value }
+    val updateSelectedPurpose: (String) -> Unit = { value -> selectedPurpose = value }
     val alarmTime = "${alarmHour.toString().padStart(2, '0')}:${alarmMinute.toString().padStart(2, '0')}"
     val purposeLabel = ProfilePurposeOptions.firstOrNull { it.first == selectedPurpose }?.second ?: "꾸준히 일기 써보기"
     val interestsLabel = selectedInterests.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "관심사를 선택해 주세요"
@@ -399,20 +497,20 @@ private fun ProfileEditPageTwoOverlay(
         AlarmTimePickerDialog(
             hour = alarmHour,
             minute = alarmMinute,
-            onHourChange = { alarmHour = it },
-            onMinuteChange = { alarmMinute = it },
-            onDismiss = { showAlarmPicker = false },
-            onConfirm = { showAlarmPicker = false },
+            onHourChange = updateAlarmHour,
+            onMinuteChange = updateAlarmMinute,
+            onDismiss = closeAlarmPicker,
+            onConfirm = closeAlarmPicker,
         )
     }
     if (showPurposePicker) {
         PurposeSelectionDialog(
             selectedPurpose = selectedPurpose,
             onSelect = {
-                selectedPurpose = it
-                showPurposePicker = false
+                updateSelectedPurpose(it)
+                closePurposePicker()
             },
-            onDismiss = { showPurposePicker = false },
+            onDismiss = closePurposePicker,
         )
     }
     if (showInterestPicker) {
@@ -422,85 +520,103 @@ private fun ProfileEditPageTwoOverlay(
                 selectedInterests =
                     if (interest in selectedInterests) selectedInterests - interest else selectedInterests + interest
             },
-            onDismiss = { showInterestPicker = false },
-            onConfirm = { showInterestPicker = false },
+            onDismiss = closeInterestPicker,
+            onConfirm = closeInterestPicker,
         )
     }
 
-    Text(
-        text = "비밀번호 변경",
+    Column(
         modifier = Modifier.offset(x = dx(42f), y = dy(120f)),
-        fontFamily = AppBodyFamily,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.Bold,
-        color = Color(0xFF1F140B),
-    )
-    ProfileLineField(
-        value = newPassword,
-        onValueChange = onNewPasswordChange,
-        modifier = Modifier
-            .offset(x = dx(44f), y = dy(164f))
-            .width(sx(212f)),
-    )
-    Underline(modifier = Modifier.offset(x = dx(44f), y = dy(205f)).width(sx(234f)))
-    ProfileLineField(
-        value = confirmPassword,
-        onValueChange = onConfirmPasswordChange,
-        modifier = Modifier
-            .offset(x = dx(44f), y = dy(246f))
-            .width(sx(212f)),
-    )
-    Underline(modifier = Modifier.offset(x = dx(44f), y = dy(287f)).width(sx(234f)))
-
-    listOf(
-        "관심사" to interestsLabel,
-        "사용 목적" to purposeLabel,
-    ).forEachIndexed { index, (title, value) ->
-        val baseY = when (index) {
-            0 -> 332f
-            else -> 428f
+        verticalArrangement = Arrangement.spacedBy(sy(28f)),
+    ) {
+        ProfileEditSection(
+            label = "비밀번호 변경",
+            actionLabel = "변경",
+            onAction = onChangePassword,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProfileLineField(
+                    value = newPassword,
+                    onValueChange = onNewPasswordChange,
+                    modifier = Modifier
+                        .padding(start = 2.dp)
+                        .width(sx(212f)),
+                )
+                Underline(modifier = Modifier.padding(start = 2.dp).width(sx(234f)))
+                ProfileLineField(
+                    value = confirmPassword,
+                    onValueChange = onConfirmPasswordChange,
+                    modifier = Modifier
+                        .padding(start = 2.dp)
+                        .width(sx(212f)),
+                )
+                Underline(modifier = Modifier.padding(start = 2.dp).width(sx(234f)))
+            }
         }
-        Text(
-            text = title,
-            modifier = Modifier.offset(x = dx(42f), y = dy(baseY)),
-            fontFamily = AppBodyFamily,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF1F140B),
-        )
-        Text(
-            text = value,
-            modifier = Modifier.offset(x = dx(42f), y = dy(baseY + 44f)),
-            fontFamily = AppBodyFamily,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF4A3418),
-        )
-    }
 
-    val alarmBaseY = 524f
-    Text(
-        text = "일기 알람 시간",
-        modifier = Modifier.offset(x = dx(42f), y = dy(alarmBaseY)),
-        fontFamily = AppBodyFamily,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.Bold,
-        color = Color(0xFF1F140B),
-    )
-    AlarmToggle(
-        enabled = alarmEnabled,
-        onToggle = { alarmEnabled = !alarmEnabled },
-        modifier = Modifier
-            .offset(x = dx(255f), y = dy(alarmBaseY - 2f)),
-    )
-    Text(
-        text = alarmTime,
-        modifier = Modifier.offset(x = dx(42f), y = dy(alarmBaseY + 44f)),
-        fontFamily = AppBodyFamily,
-        fontSize = 16.sp,
-        fontWeight = FontWeight.Bold,
-        color = if (alarmEnabled) Color(0xFF4A3418) else Color(0xFF9C8C7A),
-    )
+        ProfileEditSection(
+            label = "관심사",
+            actionLabel = "변경",
+            onAction = openInterestPicker,
+        ) {
+            ProfileSectionValue(value = interestsLabel)
+        }
+
+        ProfileEditSection(
+            label = "사용 목적",
+            actionLabel = "변경",
+            onAction = openPurposePicker,
+        ) {
+            ProfileSectionValue(value = purposeLabel)
+        }
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier.width(280.dp),
+            ) {
+                Text(
+                    text = "일기 알람",
+                    fontFamily = AppBodyFamily,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF1F140B),
+                )
+                Box(
+                    modifier = Modifier
+                        .padding(end = 24.dp)
+                        .align(Alignment.CenterEnd),
+                ) {
+                    AlarmToggle(
+                        enabled = alarmEnabled,
+                        onToggle = { alarmEnabled = !alarmEnabled },
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.width(280.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = alarmTime,
+                    fontFamily = AppBodyFamily,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (alarmEnabled) Color(0xFF4A3418) else Color(0xFF9C8C7A),
+                )
+                ActionButton(
+                    modifier = Modifier
+                        .width(72.dp)
+                        .height(32.dp),
+                    label = "변경",
+                    enabled = alarmEnabled,
+                    onClick = openAlarmPicker,
+                )
+            }
+        }
+    }
 
     if (updating) {
         Text(
@@ -512,31 +628,6 @@ private fun ProfileEditPageTwoOverlay(
         )
     }
 
-    listOf(
-        Triple("변경", 231f, 118f),
-        Triple("변경", 231f, 330f),
-        Triple("변경", 231f, 425f),
-        Triple("변경", 231f, 560f),
-    ).forEachIndexed { index, item ->
-        ActionButton(
-            modifier = Modifier
-                .offset(x = dx(item.second), y = dy(item.third))
-                .width(sx(72f))
-                .height(sy(32f)),
-            label = item.first,
-            enabled = if (index == 3) alarmEnabled else true,
-            onClick = {
-                if (index == 3 && !alarmEnabled) return@ActionButton
-                when (index) {
-                    0 -> onChangePassword()
-                    3 -> showAlarmPicker = true
-                    1 -> showInterestPicker = true
-                    else -> showPurposePicker = true
-                }
-            },
-        )
-    }
-
     WoodNavButton(
         modifier = Modifier
             .offset(x = dx(172f), y = dy(722f))
@@ -545,6 +636,85 @@ private fun ProfileEditPageTwoOverlay(
         imageRes = R.drawable.wood_left,
         label = "이전",
         onClick = onPrev,
+    )
+
+    Row(
+        modifier = Modifier
+            .offset(x = dx(67f), y = dy(578f))
+            .width(sx(214f)),
+        horizontalArrangement = Arrangement.spacedBy(sx(22f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ActionButton(
+            modifier = Modifier
+                .width(sx(98f))
+                .height(sy(38f)),
+            label = "로그아웃",
+            onClick = onRequestLogout,
+        )
+        DangerActionButton(
+            modifier = Modifier
+                .width(sx(98f))
+                .height(sy(38f)),
+            label = "회원탈퇴",
+            onClick = onRequestDeleteAccount,
+        )
+    }
+}
+
+@Composable
+private fun ProfileEditSection(
+    label: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    actionEnabled: Boolean = true,
+    trailing: @Composable (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.width(280.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                fontFamily = AppBodyFamily,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF1F140B),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (trailing != null) {
+                    trailing()
+                }
+                ActionButton(
+                    modifier = Modifier
+                        .width(72.dp)
+                        .height(32.dp),
+                    label = actionLabel,
+                    enabled = actionEnabled,
+                    onClick = onAction,
+                )
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun ProfileSectionValue(value: String) {
+    Text(
+        text = value,
+        fontFamily = AppBodyFamily,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFF4A3418),
     )
 }
 
@@ -773,6 +943,31 @@ private fun ActionButton(
 }
 
 @Composable
+private fun DangerActionButton(
+    modifier: Modifier,
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .alpha(if (enabled) 1f else 0.45f)
+            .background(Color(0xFFF3CFCB), RoundedCornerShape(18.dp))
+            .border(2.dp, Color(0xFFC4473D), RoundedCornerShape(18.dp))
+            .clickable(enabled = enabled) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontFamily = AppBodyFamily,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFFA52117),
+        )
+    }
+}
+
+@Composable
 private fun AlarmToggle(
     enabled: Boolean,
     onToggle: () -> Unit,
@@ -954,18 +1149,11 @@ private fun buildAlarmNumberPicker(
             marginEnd = 8
         }
 
-        try {
-            val field = NumberPicker::class.java.getDeclaredField("mSelectionDividerHeight")
-            field.isAccessible = true
-            field.set(this, 2)
-        } catch (_: Exception) {
-        }
-
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             if (child is EditText) {
                 child.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                child.setTextColor(android.graphics.Color.parseColor("#4A3418"))
+                child.setTextColor("#4A3418".toColorInt())
                 child.textSize = 20f
                 child.typeface = pickerTypeface
             }

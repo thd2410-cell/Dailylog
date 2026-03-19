@@ -15,10 +15,12 @@
         WHERE session_id = #{sessionId}
     </select>
 
-    <insert id="save" parameterType="com.dailylog.api.domains.checkin.domain.model.ConversationSession"
-            useGeneratedKeys="true" keyProperty="sessionId" keyColumn="session_id">
-        INSERT INTO conversation_sessions (user_id, session_date, slot_status_json, is_completed)
-        VALUES (#{userId}, #{sessionDate}, #{slotStatusJson}::jsonb, #{isCompleted})
+    <insert id="save" parameterType="com.dailylog.api.domains.checkin.domain.model.ConversationSession">
+        <selectKey keyProperty="sessionId" keyColumn="session_id" resultType="java.util.UUID" order="BEFORE">
+            SELECT gen_random_uuid()
+        </selectKey>
+        INSERT INTO conversation_sessions (session_id, user_id, session_date, slot_status_json, is_completed)
+        VALUES (#{sessionId}, #{userId}, #{sessionDate}, #{slotStatusJson}::jsonb, #{isCompleted})
     </insert>
 
     <update id="update" parameterType="com.dailylog.api.domains.checkin.domain.model.ConversationSession">
