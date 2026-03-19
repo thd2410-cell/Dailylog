@@ -38,6 +38,14 @@ class AuthRepository(
         sessionRepository.setOnboardingDone(true)
     }
 
+    suspend fun logout() {
+        try {
+            api.logout()
+        } finally {
+            sessionRepository.clearSession()
+        }
+    }
+
     private fun persistAuthSession(
         userId: String,
         token: String,

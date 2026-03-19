@@ -613,6 +613,8 @@ private fun ProfileEditPreviewRoute(
         updating = false,
         onSaveProfile = { _, _, _ -> },
         onChangePassword = { _, _, onDone -> onDone(true, "목업 모드") },
+        onLogout = { done -> done(true) },
+        onDeleteAccount = { done -> done(false) },
         onBack = { onScreen(AppScreen.PROFILE_PREVIEW) },
     )
 }
@@ -1277,6 +1279,29 @@ private fun MainContent(
                     onDone(true, "목업 유저는 비밀번호를 변경하지 않습니다.")
                 } else {
                     profileVm.changePassword(cur, new, onDone)
+                }
+            },
+            onLogout = { onDone ->
+                if (isMockDiaryMode) {
+                    onDone(true)
+                    onScreen(AppScreen.LOGIN)
+                } else {
+                    dependencies.sessionRepository.clearSession()
+                    onDone(true)
+                    onScreen(AppScreen.LOGIN)
+                }
+            },
+            onDeleteAccount = { onDone ->
+                if (isMockDiaryMode) {
+                    onDone(true)
+                    onScreen(AppScreen.LOGIN)
+                } else {
+                    profileVm.deleteAccount { ok ->
+                        onDone(ok)
+                        if (ok) {
+                            onScreen(AppScreen.LOGIN)
+                        }
+                    }
                 }
             },
             onBack = { onScreen(AppScreen.PROFILE) },
