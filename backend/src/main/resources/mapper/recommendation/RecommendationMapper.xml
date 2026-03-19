@@ -59,6 +59,17 @@
         LIMIT #{limit}
     </select>
 
+    <select id="findYesterdayUnrated" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT r.rec_id, r.user_id, r.session_id, r.selected_axis, r.source_type,
+               r.candidate_ids::text AS candidate_ids_json,
+               r.activity_id, r.reason_text, r.feedback_score, r.is_success, r.created_at
+        FROM recommendations r
+        JOIN conversation_sessions cs ON r.session_id = cs.session_id
+        WHERE r.user_id = #{userId}
+          AND cs.session_date = #{yesterday}
+          AND r.feedback_score IS NULL
+    </select>
+
     <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.Recommendation"
             useGeneratedKeys="true" keyProperty="recId" keyColumn="rec_id">
         INSERT INTO recommendations (

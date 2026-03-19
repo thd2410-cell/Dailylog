@@ -39,6 +39,12 @@
         WHERE todo_id = #{todoId}
     </update>
 
+    <update id="toggleComplete">
+        UPDATE todo_items
+        SET is_completed = NOT is_completed
+        WHERE todo_id = #{todoId}
+    </update>
+
     <delete id="deleteById">
         DELETE FROM todo_items WHERE todo_id = #{todoId}
     </delete>
