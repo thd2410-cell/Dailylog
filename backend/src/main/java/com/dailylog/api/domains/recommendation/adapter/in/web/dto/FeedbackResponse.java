@@ -22,7 +22,7 @@ public class FeedbackResponse {
         @Schema(description = "추천 활동 설명", example = "5분 동안 목과 어깨를 풀어보세요.")
         private String description;
 
-        @Schema(description = "오늘 대표 부족 축", example = "vitality")
+        @Schema(description = "오늘 대표 부족 축", example = "AXIS_PHYSICAL")
         private String selectedAxis;
 
         @Schema(description = "추천 이유 문구", example = "오늘의 부족 축을 보완하기 위해 가벼운 스트레칭을 추천합니다.")
