@@ -29,12 +29,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
@@ -44,22 +41,11 @@ import com.dailylog.ui.components.CormorantFamily
 import com.dailylog.ui.components.fontScale
 import com.dailylog.ui.components.LoginStatusColor
 import com.dailylog.ui.components.LoginTitleColor
+import com.dailylog.ui.components.SignupStatusPopup
 import androidx.compose.ui.geometry.Offset
 
 private const val figmaForgotCanvasWidth = 617f
 private const val figmaForgotCanvasHeight = 926f
-
-private data class ForgotPasswordPreviewState(
-    val loading: Boolean,
-    val message: String,
-)
-
-private class ForgotPasswordPreviewProvider : CollectionPreviewParameterProvider<ForgotPasswordPreviewState>(
-    listOf(
-        ForgotPasswordPreviewState(loading = false, message = "아직 구현되지 않았습니다."),
-        ForgotPasswordPreviewState(loading = true, message = "처리 중입니다."),
-    ),
-)
 
 @Composable
 fun ForgotPasswordScreen(
@@ -71,12 +57,14 @@ fun ForgotPasswordScreen(
     onBack: () -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        fun sx(px: Float): Dp = (maxWidth.value * (px / figmaForgotCanvasWidth)).dp
-        fun sy(px: Float): Dp = (maxHeight.value * (px / figmaForgotCanvasHeight)).dp
+        val availableWidth = this.maxWidth
+        val availableHeight = this.maxHeight
+        fun sx(px: Float): Dp = (availableWidth.value * (px / figmaForgotCanvasWidth)).dp
+        fun sy(px: Float): Dp = (availableHeight.value * (px / figmaForgotCanvasHeight)).dp
         fun ssp(px: Float, minSp: Float, maxSp: Float = px): TextUnit {
             return fontScale(
                 base = px,
-                screenWidth = maxWidth,
+                screenWidth = availableWidth,
                 referenceWidth = figmaForgotCanvasWidth,
                 minScale = minSp / px,
                 maxScale = maxSp / px,
@@ -169,12 +157,11 @@ fun ForgotPasswordScreen(
             )
 
             if (statusMessage.isNotBlank() && statusMessage != "준비 완료") {
-                Text(
-                    text = statusMessage,
-                    color = LoginStatusColor,
-                    fontFamily = AppBodyFamily,
-                    fontSize = ssp(16.8f, 14.4f, 18f),
-                    modifier = Modifier.padding(top = sy(18f)),
+                SignupStatusPopup(
+                    message = statusMessage,
+                    width = sx(300f),
+                    textSize = ssp(20f, 18f, 21f),
+                    textColor = LoginStatusColor,
                 )
             }
 
@@ -221,47 +208,6 @@ private fun BackGlowIcon(
         contentScale = ContentScale.Fit,
         modifier = modifier.clickable(enabled = enabled, onClick = onClick),
     )
-}
-
-@Composable
-private fun ForgotPasswordScreenPreviewFallback(state: ForgotPasswordPreviewState) {
-    MaterialTheme {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFFF2E2CE))
-                .padding(24.dp),
-        ) {
-            Text(text = "비밀번호 찾기", style = MaterialTheme.typography.headlineMedium)
-            Text(text = "EMAIL 입력 후 임시 안내 문구", modifier = Modifier.padding(top = 12.dp))
-            Text(text = state.message, modifier = Modifier.padding(top = 16.dp))
-            if (state.loading) {
-                CircularProgressIndicator(modifier = Modifier.padding(top = 20.dp))
-            }
-        }
-    }
-}
-
-@Preview(
-    name = "Forgot Password Preview Fallback (19.5:9)",
-    showBackground = true,
-    device = "spec:width=411dp,height=891dp,dpi=560",
-)
-@Preview(
-    name = "Forgot Password Preview Fallback (20:9)",
-    showBackground = true,
-    device = "spec:width=412dp,height=915dp,dpi=420",
-)
-@Preview(
-    name = "Forgot Password Preview Fallback (360x780)",
-    showBackground = true,
-    device = "spec:width=360dp,height=780dp,dpi=420",
-)
-@Composable
-private fun ForgotPasswordScreenPreview(
-    @PreviewParameter(ForgotPasswordPreviewProvider::class) state: ForgotPasswordPreviewState,
-) {
-    ForgotPasswordScreenPreviewFallback(state)
 }
 
 @Preview(

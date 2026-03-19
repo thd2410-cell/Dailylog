@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
+import com.dailylog.ui.components.SignupStatusPopup
 import com.dailylog.ui.components.SignupStepNavButton
 import com.dailylog.ui.components.fontScale
 
@@ -49,6 +49,7 @@ private const val SignupStep3HeightPx = 760f
 @Composable
 fun SignupStep3Screen(
     selectedOption: String,
+    statusMessage: String,
     onOptionChange: (String) -> Unit,
     isLoading: Boolean,
     onPrev: () -> Unit,
@@ -62,9 +63,11 @@ fun SignupStep3Screen(
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val availableWidth = this.maxWidth
                 SignupStep3Stage(
-                    stageWidth = maxWidth,
+                    stageWidth = availableWidth,
                     selectedOption = selectedOption,
+                    statusMessage = statusMessage,
                     onOptionChange = onOptionChange,
                     isLoading = isLoading,
                     onPrev = onPrev,
@@ -76,16 +79,34 @@ fun SignupStep3Screen(
 }
 
 @Composable
-private fun SignupStep3Stage(
-    stageWidth: Dp,
+fun SignupStep3Screen(
     selectedOption: String,
     onOptionChange: (String) -> Unit,
     isLoading: Boolean,
     onPrev: () -> Unit,
     onNext: () -> Unit,
 ) {
+    SignupStep3Screen(
+        selectedOption = selectedOption,
+        statusMessage = "",
+        onOptionChange = onOptionChange,
+        isLoading = isLoading,
+        onPrev = onPrev,
+        onNext = onNext,
+    )
+}
+
+@Composable
+private fun SignupStep3Stage(
+    stageWidth: Dp,
+    selectedOption: String,
+    statusMessage: String,
+    onOptionChange: (String) -> Unit,
+    isLoading: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+) {
     val baseStageHeight = stageWidth * (SignupStep3HeightPx / SignupStep3WidthPx)
-    val stageHeight = baseStageHeight
     val verticalScale = 1f
     val cardTextSize = fontScale(18f, stageWidth)
     val navTextSize = fontScale(22f, stageWidth)
@@ -99,7 +120,7 @@ private fun SignupStep3Stage(
     Box(
         modifier = Modifier
             .width(stageWidth)
-            .height(stageHeight),
+            .height(baseStageHeight),
     ) {
         Image(
             painter = painterResource(id = R.drawable.wood_table_background),
@@ -181,6 +202,12 @@ private fun SignupStep3Stage(
                 onClick = { onOptionChange("today") },
             )
         }
+
+        SignupStatusPopup(
+            message = statusMessage,
+            width = sx(285f),
+            textSize = fontScale(20f, stageWidth),
+        )
 
         SignupStepNavButton(
             text = "이전",
@@ -311,6 +338,7 @@ private fun SignupOptionCard(
 private fun SignupStep3ScreenPreview() {
     SignupStep3Screen(
         selectedOption = "steady",
+        statusMessage = "",
         onOptionChange = {},
         isLoading = false,
         onPrev = {},

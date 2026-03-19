@@ -99,6 +99,12 @@ private fun ekmanEmoji(emotion: String) = when (emotion) {
     else        -> "😐"
 }
 
+private fun genderToDisplay(value: String) = when (value.lowercase()) {
+    "man", "male", "남", "남성" -> "남"
+    "woman", "female", "여", "여성" -> "여"
+    else -> value
+}
+
 // ── LoginScreen ───────────────────────────────────────────────────────────────
 
 @Composable
@@ -187,7 +193,7 @@ fun RegisterScreen(
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordConfirm by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
+    var nickname by remember { mutableStateOf("") }
 
     // Page 2
     var email by remember { mutableStateOf("") }
@@ -217,7 +223,7 @@ fun RegisterScreen(
                 password.isBlank()     -> { pageError = "비밀번호를 입력해주세요."; false }
                 password.length < 6    -> { pageError = "비밀번호는 6자 이상이어야 합니다."; false }
                 password != passwordConfirm -> { pageError = "비밀번호가 일치하지 않습니다."; false }
-                name.isBlank()         -> { pageError = "이름을 입력해주세요."; false }
+                nickname.isBlank()     -> { pageError = "닉네임을 입력해주세요."; false }
                 else -> true
             }
             1 -> true
@@ -262,7 +268,7 @@ fun RegisterScreen(
                     OutlinedTextField(value = passwordConfirm, onValueChange = { passwordConfirm = it }, label = { Text("비밀번호 확인 *") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         visualTransformation = if (pwcV) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = { IconButton(onClick = { pwcV = !pwcV }) { Icon(if (pwcV) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null) } })
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("이름 *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = nickname, onValueChange = { nickname = it }, label = { Text("닉네임 *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 1 -> {
                     Text("추가 정보", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
@@ -310,7 +316,7 @@ fun RegisterScreen(
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("개인정보 수집 및 이용 동의", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                            Text("수집 항목: 아이디, 이름, 이메일, 생년월일, 성별, 직업, 지역\n수집 목적: 서비스 제공, 개인화 추천, 감정 분석\n보유 기간: 회원 탈퇴 시까지", style = MaterialTheme.typography.bodySmall)
+                            Text("수집 항목: 아이디, 닉네임, 이메일, 생년월일, 성별, 직업, 지역\n수집 목적: 서비스 제공, 개인화 추천, 감정 분석\n보유 기간: 회원 탈퇴 시까지", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -329,7 +335,7 @@ fun RegisterScreen(
                     if (page < 4) { page++ } else {
                         onRegister(RegisterReq(
                             username = username, password = password, passwordConfirm = passwordConfirm,
-                            name = name, nickname = name,
+                            name = nickname, nickname = nickname,
                             birthDate = birthday.ifBlank { null },
                             gender = gender.ifBlank { "OTHER" },
                             job = job.ifBlank { null },
@@ -1379,7 +1385,7 @@ fun ProfileScreen(
             is ProfileUiState.Error   -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(profileState.msg, color = MaterialTheme.colorScheme.error) }
             is ProfileUiState.Ready   -> {
                 val profile = profileState.profile
-                var nickname by remember { mutableStateOf(profile.nickname ?: "") }
+                                var nickname by remember { mutableStateOf(profile.nickname.ifBlank { profile.username }) }
                 var editMode by remember { mutableStateOf(false) }
                 var showPwDialog by remember { mutableStateOf(false) }
                 var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -1395,10 +1401,10 @@ fun ProfileScreen(
                         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                                    Text((profile.nickname ?: profile.name ?: "?").take(1), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineMedium)
+                                    Text(profile.nickname.ifBlank { profile.username }.take(1), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineMedium)
                                 }
                                 Spacer(Modifier.height(4.dp))
-                                Text(profile.nickname ?: profile.name ?: "", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                                Text(profile.nickname.ifBlank { profile.username }, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
                                 Text(profile.username, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 if (!profile.username.isNullOrBlank()) Text("@${profile.username}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
@@ -1422,9 +1428,9 @@ fun ProfileScreen(
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("계정 정보", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                                 if (!profile.username.isNullOrBlank()) ProfileInfoRow("아이디", profile.username)
-                                if (!profile.name.isNullOrBlank()) ProfileInfoRow("이름", profile.name)
+                                if (profile.nickname.isNotBlank()) ProfileInfoRow("닉네임", profile.nickname)
                                 if (!profile.birthDate.isNullOrBlank()) ProfileInfoRow("생년월일", profile.birthDate)
-                                if (!profile.gender.isNullOrBlank()) ProfileInfoRow("성별", profile.gender)
+                                if (!profile.gender.isNullOrBlank()) ProfileInfoRow("성별", genderToDisplay(profile.gender))
                                 if (!profile.job.isNullOrBlank()) ProfileInfoRow("직업", profile.job)
                                 if (!profile.region.isNullOrBlank()) ProfileInfoRow("지역", profile.region)
                             }

@@ -105,12 +105,18 @@ class TtsManager(context: Context) {
     private var ready = false
 
     init {
-        tts = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.KOREAN
-                tts?.setSpeechRate(0.95f)
-                ready = true
+        try {
+            tts = TextToSpeech(context) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    tts?.language = Locale.KOREAN
+                    tts?.setSpeechRate(0.95f)
+                    ready = true
+                }
             }
+        } catch (_: Throwable) {
+            // Compose Preview/layoutlib can lack the Android TTS runtime.
+            tts = null
+            ready = false
         }
     }
 

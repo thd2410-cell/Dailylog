@@ -62,6 +62,20 @@ class AuthViewModel(
         }
     }
 
+    fun logout(onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            _state.value = AuthUiState.Loading
+            try {
+                authRepository.logout()
+                _state.value = AuthUiState.Idle
+                onDone(true)
+            } catch (e: Exception) {
+                _state.value = AuthUiState.Error("로그아웃에 실패했습니다.")
+                onDone(false)
+            }
+        }
+    }
+
     /** 비밀번호 찾기는 현재 지원되지 않습니다. */
     fun forgotPassword(email: String, onResult: (String, String?) -> Unit) {
         onResult("비밀번호 찾기 기능은 현재 지원되지 않습니다.", null)

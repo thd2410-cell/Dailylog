@@ -50,8 +50,9 @@ fun SignupCompleteScreen(
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val availableWidth = this.maxWidth
                 SignupCompleteStage(
-                    stageWidth = maxWidth,
+                    stageWidth = availableWidth,
                     isLoading = isLoading,
                     onPrev = onPrev,
                     onComplete = onComplete,
@@ -179,7 +180,7 @@ private fun SignupCompleteProgressHeader(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            repeat(6) { index ->
+            repeat(6) {
                 Image(
                     painter = painterResource(id = R.drawable.deactive_footprint),
                     contentDescription = null,

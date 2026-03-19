@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.rotate
@@ -47,7 +46,6 @@ import androidx.compose.ui.geometry.Size
 import com.dailylog.R
 import com.dailylog.data.remote.dto.CalendarDayRes
 import com.dailylog.data.remote.dto.CalendarEventReq
-import com.dailylog.data.remote.dto.CalendarEventRes
 import com.dailylog.data.remote.dto.CalendarItem
 import com.dailylog.data.remote.dto.DiaryEntryRes
 import com.dailylog.ui.AddCalendarEventDialog
@@ -81,20 +79,21 @@ fun CustomCalendarScreen(
     var manualMessage by remember { mutableStateOf<String?>(null) }
     val today = LocalDate.now().toString()
     val entryByDate = remember(entries) { entries.groupBy { it.date } }
-    val context = LocalContext.current
     val firstDayOffset = month.atDay(1).dayOfWeek.value % 7
     val weekCount = maxOf(5, ((firstDayOffset + month.lengthOfMonth()) + 6) / 7)
+    val openAddDialog = { showAddDialog = true }
+    val closeAddDialog = { showAddDialog = false }
 
-    val calendarBackButton = remember { resolveDrawableId(context, "calendar_back_button", R.drawable.back_icon1) }
-    val wallCalendar = remember { resolveDrawableId(context, "calendar_background", R.drawable.calendar_background) }
-    val calendarBoard = remember { resolveDrawableId(context, "calendar_grid_six_rows", R.drawable.calendar_grid_six_rows) }
-    val calendarBoardFiveRows = remember { resolveDrawableId(context, "calendar_grid_five_rows", R.drawable.calendar_grid_five_rows) }
-    val calendarNavArrow = remember { resolveDrawableId(context, "calendar_nav_arrow", R.drawable.arrow_down_button) }
-    val pawStamp = remember { resolveDrawableId(context, "paw_stamp", R.drawable.active_footprint) }
-    val diaryComposeButton = remember { resolveDrawableId(context, "diary_compose_button", R.drawable.diary_write_menu_icon) }
-    val calendarAddButton = remember { resolveDrawableId(context, "calendar_add_button", R.drawable.profile_menu_icon) }
-    val calendarScheduleCard = remember { resolveDrawableId(context, "calendar_schedule_card", R.drawable.wood_table_background) }
-    val calendarSpeechBubble = remember { resolveDrawableId(context, "calendar_speech_bubble", R.drawable.lightbrownbox) }
+    val calendarBackButton = remember { resolveDrawableId("calendar_back_button", R.drawable.calendar_back_button) }
+    val wallCalendar = remember { resolveDrawableId("calendar_background", R.drawable.calendar_background) }
+    val calendarBoard = remember { resolveDrawableId("calendar_grid_six_rows", R.drawable.calendar_grid_six_rows) }
+    val calendarBoardFiveRows = remember { resolveDrawableId("calendar_grid_five_rows", R.drawable.calendar_grid_five_rows) }
+    val calendarNavArrow = remember { resolveDrawableId("calendar_nav_arrow", R.drawable.calendar_nav_arrow) }
+    val pawStamp = remember { resolveDrawableId("paw_stamp", R.drawable.paw_stamp) }
+    val diaryComposeButton = remember { resolveDrawableId("diary_compose_button", R.drawable.calendar_diary_button) }
+    val calendarAddButton = remember { resolveDrawableId("calendar_add_button", R.drawable.calendar_add_button) }
+    val calendarScheduleCard = remember { resolveDrawableId("calendar_schedule_card", R.drawable.calendar_schedule_card) }
+    val calendarSpeechBubble = remember { resolveDrawableId("calendar_speech_bubble", R.drawable.calendar_speech_bubble) }
 
     LaunchedEffect(Unit) {
         onDay(selectedDate)
@@ -105,9 +104,9 @@ fun CustomCalendarScreen(
             initialDate = selectedDate,
             onSave = {
                 onCreateEvent(it)
-                showAddDialog = false
+                closeAddDialog()
             },
-            onDismiss = { showAddDialog = false },
+            onDismiss = closeAddDialog,
         )
     }
 
@@ -167,8 +166,8 @@ fun CustomCalendarScreen(
             x = sx(120f),
             y = sy(84f) + topSectionOffsetY,
             width = sx(150f),
-            arrowWidth = sx(22f),
-            arrowHeight = sy(26f),
+            arrowWidth = sx(16.83f),
+            arrowHeight = sy(19.89f),
             arrowDrawableId = calendarNavArrow,
             fontSize = monthHeaderFontSize,
             zIndex = 2f,
@@ -349,7 +348,7 @@ fun CustomCalendarScreen(
             y = sy(674f),
             width = sx(74f),
             height = sy(77f),
-            onClick = { showAddDialog = true },
+            onClick = openAddDialog,
         )
     }
 }
@@ -449,8 +448,10 @@ private fun CalendarGrid(
     }
 
     BoxWithConstraints(modifier = modifier) {
-        val cellWidth = maxWidth / 7
-        val cellHeight = maxHeight / weekCount
+        val availableWidth = this.maxWidth
+        val availableHeight = this.maxHeight
+        val cellWidth = availableWidth / 7
+        val cellHeight = availableHeight / weekCount
         val density = LocalDensity.current
         val numberOffsetX = cellWidth * 0.1f
         val numberOffsetY = cellHeight * 0.06f
@@ -656,18 +657,18 @@ private fun SceneButton(
     )
 }
 
-private fun resolveDrawableId(_context: android.content.Context, name: String, fallback: Int): Int {
+private fun resolveDrawableId(name: String, fallback: Int): Int {
     return when (name) {
-        "calendar_back_button" -> R.drawable.back_icon1
+        "calendar_back_button" -> R.drawable.calendar_back_button
         "calendar_background" -> R.drawable.calendar_background
         "calendar_grid_six_rows" -> R.drawable.calendar_grid_six_rows
         "calendar_grid_five_rows" -> R.drawable.calendar_grid_five_rows
-        "calendar_nav_arrow" -> R.drawable.arrow_down_button
-        "paw_stamp" -> R.drawable.active_footprint
-        "diary_compose_button" -> R.drawable.diary_write_menu_icon
-        "calendar_add_button" -> R.drawable.profile_menu_icon
-        "calendar_schedule_card" -> R.drawable.wood_table_background
-        "calendar_speech_bubble" -> R.drawable.lightbrownbox
+        "calendar_nav_arrow" -> R.drawable.calendar_nav_arrow
+        "paw_stamp" -> R.drawable.paw_stamp
+        "diary_compose_button" -> R.drawable.calendar_diary_button
+        "calendar_add_button" -> R.drawable.calendar_add_button
+        "calendar_schedule_card" -> R.drawable.calendar_schedule_card
+        "calendar_speech_bubble" -> R.drawable.calendar_speech_bubble
         else -> fallback
     }
 }

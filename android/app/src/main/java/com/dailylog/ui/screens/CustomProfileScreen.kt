@@ -20,14 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -35,18 +31,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,9 +50,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -81,6 +70,7 @@ import kotlin.math.max
 import java.time.LocalDate
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun CustomProfileScreen(
     profileState: ProfileUiState,
     dashboard: ProfileDashboardData,
@@ -137,8 +127,6 @@ private fun ProfileContent(
     onNextMonth: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val context = LocalContext.current
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -173,7 +161,7 @@ private fun ProfileContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Image(
-                        painter = painterResource(id = profileEmotionDrawableFor(dashboard.representativeEmotion, context)),
+                        painter = painterResource(id = profileEmotionDrawableFor(dashboard.representativeEmotion)),
                         contentDescription = "대표 감정",
                         modifier = Modifier
                             .size(60.dp),
@@ -189,7 +177,7 @@ private fun ProfileContent(
                             color = Color(0xFF312011),
                         )
                         Text(
-                            text = profile.nickname.ifBlank { profile.name },
+                            text = profile.nickname.ifBlank { profile.username },
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = AppBodyFamily,
@@ -244,10 +232,12 @@ private fun GraphCard(
 ) {
     var filterExpanded by remember { mutableStateOf(false) }
     var showMinFilterPopup by remember { mutableStateOf(false) }
+    val showMinFilterRequiredPopup = { showMinFilterPopup = true }
+    val dismissMinFilterRequiredPopup = { showMinFilterPopup = false }
 
     fun tryToggleFilter(key: String) {
         if (key in selectedFilters && selectedFilters.size == 1) {
-            showMinFilterPopup = true
+            showMinFilterRequiredPopup()
             return
         }
         onToggleFilter(key)
@@ -255,7 +245,7 @@ private fun GraphCard(
 
     if (showMinFilterPopup) {
         MinFilterRequiredDialog(
-            onDismiss = { showMinFilterPopup = false },
+            onDismiss = dismissMinFilterRequiredPopup,
         )
     }
 
@@ -511,9 +501,10 @@ private fun MonthlyLineChart(points: List<ProfileGraphPoint>, selectedFilters: L
                 .fillMaxWidth()
                 .padding(top = 4.dp, bottom = 8.dp)
         ) {
+            val availableWidth = this.maxWidth
             val leftPad = 10.dp
             val rightPad = 10.dp
-            val chartWidth = maxWidth - leftPad - rightPad
+            val chartWidth = availableWidth - leftPad - rightPad
             labelDays.forEach { labelPoint ->
                 val index = points.indexOfFirst { it.date == labelPoint.date }.coerceAtLeast(0)
                 val fraction = if (points.size <= 1) 0f else index.toFloat() / (points.size - 1).toFloat()
@@ -579,46 +570,44 @@ private fun MinFilterRequiredDialog(
 }
 
 private fun resolveProfileDrawableId(
-    _context: android.content.Context,
     name: String,
     fallback: Int,
 ): Int {
     return when (name) {
-        "emotion_happy" -> R.drawable.emotion1
-        "emotion_surprised" -> R.drawable.emotion1
-        "emotion_angry" -> R.drawable.emotion1
-        "emotion_sad" -> R.drawable.emotion1
-        "emotion_disgust" -> R.drawable.emotion1
-        "emotion_fearful" -> R.drawable.emotion1
+        "emotion_happy" -> R.drawable.emotion_happy
+        "emotion_surprised" -> R.drawable.emotion_surprised
+        "emotion_angry" -> R.drawable.emotion_angry
+        "emotion_sad" -> R.drawable.emotion_sad
+        "emotion_disgust" -> R.drawable.emotion_disgust
+        "emotion_fearful" -> R.drawable.emotion_fearful
         else -> fallback
     }
 }
 
 private fun profileEmotionDrawableFor(
     emotion: String,
-    context: android.content.Context,
 ): Int = when (emotion) {
     "happy", "happiness", "joy", "achievement", "ease", "stability", "energy", "connection" ->
-        resolveProfileDrawableId(context, "emotion_happy", R.drawable.emotion1)
+        resolveProfileDrawableId("emotion_happy", R.drawable.emotion_happy)
     "surprised", "surprise" ->
-        resolveProfileDrawableId(context, "emotion_surprised", R.drawable.emotion1)
+        resolveProfileDrawableId("emotion_surprised", R.drawable.emotion_surprised)
     "angry", "anger" ->
-        resolveProfileDrawableId(context, "emotion_angry", R.drawable.emotion1)
+        resolveProfileDrawableId("emotion_angry", R.drawable.emotion_angry)
     "sad", "sadness" ->
-        resolveProfileDrawableId(context, "emotion_sad", R.drawable.emotion1)
+        resolveProfileDrawableId("emotion_sad", R.drawable.emotion_sad)
     "disgust" ->
-        resolveProfileDrawableId(context, "emotion_disgust", R.drawable.emotion1)
+        resolveProfileDrawableId("emotion_disgust", R.drawable.emotion_disgust)
     "fearful", "fear" ->
-        resolveProfileDrawableId(context, "emotion_fearful", R.drawable.emotion1)
+        resolveProfileDrawableId("emotion_fearful", R.drawable.emotion_fearful)
     else ->
-        resolveProfileDrawableId(context, "emotion_happy", R.drawable.emotion1)
+        resolveProfileDrawableId("emotion_happy", R.drawable.emotion_happy)
 }
 
 private fun chartColor(key: String): Color = Color(ProfileFilterColors[key] ?: 0xFFD5B16C)
 
 private val PreviewProfile = ProfileRes(
     userId = "user-1",
-    username = "kimssapi",
+    username = "preview_user",
     nickname = "김싸피",
     name = "김싸피",
     gender = "여성",

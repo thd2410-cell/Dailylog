@@ -37,7 +37,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
@@ -45,6 +44,7 @@ import com.dailylog.ui.components.fontScale
 import com.dailylog.ui.components.LoginPlaceholderColor
 import com.dailylog.ui.components.PasswordMaskTransformation
 import com.dailylog.ui.components.SignupStatusColor
+import com.dailylog.ui.components.SignupStatusPopup
 import com.dailylog.ui.components.SignupStepNavButton
 
 private const val StageWidthPx = 380f
@@ -220,10 +220,10 @@ private fun SignupStep1Stage(
         )
 
         FieldBlock(
-            label = "이름",
+            label = "닉네임",
             value = nameValue,
             onValueChange = onNameChange,
-            placeholder = "이름을 입력해주세요",
+            placeholder = "닉네임을 입력해주세요",
             keyboardType = KeyboardType.Text,
             imeAction = ImeAction.Done,
             modifier = Modifier
@@ -234,19 +234,12 @@ private fun SignupStep1Stage(
             valueFontSize = fieldValueSize,
         )
 
-        if (statusMessage.isNotBlank()) {
-            Text(
-                text = statusMessage,
-                color = SignupStatusColor,
-                fontFamily = AppBodyFamily,
-                fontSize = statusFontSize,
-                lineHeight = statusLineHeight,
-                modifier = Modifier
-                    .offset(x = sx(48f), y = sy(618f) - paperContentOffsetY)
-                    .zIndex(1f)
-                    .width(sx(255f)),
-            )
-        }
+        SignupStatusPopup(
+            message = statusMessage,
+            width = sx(285f),
+            textSize = fontScale(20f, stageWidth),
+            textColor = SignupStatusColor,
+        )
 
         if (isLoading) {
             CircularProgressIndicator(
@@ -267,7 +260,7 @@ private fun SignupStep1Stage(
                 .offset(x = sx(30f), y = sy(714f))
                 .zIndex(1f)
                 .width(sx(118f))
-                .height(sy(52f)),
+                .height(56.dp),
             onClick = onPrev,
         )
 
@@ -279,7 +272,7 @@ private fun SignupStep1Stage(
                 .offset(x = sx(230f), y = sy(714f))
                 .zIndex(1f)
                 .width(sx(118f))
-                .height(sy(52f)),
+                .height(56.dp),
             onClick = onNext,
         )
     }
