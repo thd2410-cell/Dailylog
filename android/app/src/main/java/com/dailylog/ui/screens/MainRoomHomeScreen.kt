@@ -291,6 +291,7 @@ private fun HomeMenuButton(
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.Bold,
+                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.2f,
                 ),
             )
         }
