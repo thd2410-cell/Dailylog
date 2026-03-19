@@ -78,6 +78,19 @@ public class DiaryService implements DiaryUseCase {
 
         diary.setTitle(request.getTitle());
         diary.setBody(request.getBody());
+        try {
+            if (request.getTags() != null) {
+                diary.setTagsJson(objectMapper.writeValueAsString(request.getTags()));
+            }
+            if (request.getHighlights() != null) {
+                diary.setHighlightsJson(objectMapper.writeValueAsString(request.getHighlights()));
+            }
+            if (request.getChallenges() != null) {
+                diary.setChallengesJson(objectMapper.writeValueAsString(request.getChallenges()));
+            }
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR);
+        }
         diaryPort.update(diary);
     }
 

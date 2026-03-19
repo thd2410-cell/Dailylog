@@ -43,7 +43,12 @@
 
     <update id="update" parameterType="com.dailylog.api.domains.diary.domain.model.Diary">
         UPDATE diary
-        SET title = #{title}, body = #{body}, updated_at = CURRENT_TIMESTAMP
+        SET title = #{title},
+            body = #{body},
+            tags = #{tagsJson}::jsonb,
+            highlights = #{highlightsJson}::jsonb,
+            challenges = #{challengesJson}::jsonb,
+            updated_at = CURRENT_TIMESTAMP
         WHERE diary_id = #{diaryId}
     </update>
 
