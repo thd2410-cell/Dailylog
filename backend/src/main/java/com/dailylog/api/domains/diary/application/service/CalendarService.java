@@ -6,7 +6,10 @@ import com.dailylog.api.domains.diary.adapter.in.web.dto.DiaryResponse;
 import com.dailylog.api.domains.diary.application.port.in.CalendarUseCase;
 import com.dailylog.api.domains.diary.application.port.out.DiaryPhotoPort;
 import com.dailylog.api.domains.diary.application.port.out.DiaryPort;
+import com.dailylog.api.domains.diary.application.port.out.TodoItemPort;
 import com.dailylog.api.domains.diary.domain.model.Diary;
+import com.dailylog.api.domains.diary.domain.model.DiaryPhoto;
+import com.dailylog.api.domains.diary.domain.model.TodoItem;
 import com.dailylog.api.domains.recommendation.application.port.out.DailyInsightPort;
 import com.dailylog.api.domains.recommendation.domain.model.DailyInsight;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -17,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,9 +34,11 @@ public class CalendarService implements CalendarUseCase {
 
     private final DiaryPort diaryPort;
     private final DiaryPhotoPort diaryPhotoPort;
+    private final TodoItemPort todoItemPort;
     private final ConversationSessionPort sessionPort;
     private final DailyInsightPort dailyInsightPort;
     private final ObjectMapper objectMapper;
+    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
 
     @Override
     @Transactional(readOnly = true)
@@ -61,8 +68,11 @@ public class CalendarService implements CalendarUseCase {
             days.add(DiaryResponse.DaySummary.builder()
                     .date(session.getSessionDate().toString())
                     .hasDiary(diary != null)
+                    .entryId(diary != null ? diary.getDiaryId().toString() : "")
                     .title(diary != null ? diary.getTitle() : null)
+                    .moodVector(Map.of())
                     .dominantEmotion(dominantEmotion)
+                    .wellnessMetrics(wellness)
                     .wellnessScores(wellness)
                     .build());
         }
@@ -77,37 +87,22 @@ public class CalendarService implements CalendarUseCase {
 
         DiaryResponse.Detail diaryDetail = null;
         List<DiaryResponse.PhotoInfo> photos = List.of();
+        List<DiaryResponse.Detail> diaries = List.of();
+        List<DiaryResponse.EventInfo> events = todoItemPort.findByUserIdAndDateRange(userId, date, date).stream()
+                .map(this::toEventInfo)
+                .toList();
         Map<String, Double> wellness = null;
         Map<String, Double> ekman = null;
 
         if (session != null) {
             Diary diary = diaryPort.findByUserIdAndSessionId(userId, session.getSessionId()).orElse(null);
+            DailyInsight insight = dailyInsightPort.findBySessionId(session.getSessionId()).orElse(null);
             if (diary != null) {
-                diaryDetail = DiaryResponse.Detail.builder()
-                        .diaryId(diary.getDiaryId())
-                        .sessionId(diary.getSessionId())
-                        .title(diary.getTitle())
-                        .body(diary.getBody())
-                        .tags(parseJsonList(diary.getTagsJson()))
-                        .highlights(parseJsonList(diary.getHighlightsJson()))
-                        .challenges(parseJsonList(diary.getChallengesJson()))
-                        .createdAt(diary.getCreatedAt())
-                        .updatedAt(diary.getUpdatedAt())
-                        .build();
-
-                photos = diaryPhotoPort.findByDiaryIdOrderByDisplayOrder(diary.getDiaryId()).stream()
-                        .map(p -> DiaryResponse.PhotoInfo.builder()
-                                .photoId(p.getPhotoId())
-                                .imageUrl(p.getImageUrl())
-                                .displayOrder(p.getDisplayOrder())
-                                .width(p.getWidth())
-                                .height(p.getHeight())
-                                .fileSize(p.getFileSize())
-                                .build())
-                        .toList();
+                diaryDetail = toDetail(diary, insight);
+                photos = diaryDetail.getPhotos();
+                diaries = List.of(diaryDetail);
             }
 
-            DailyInsight insight = dailyInsightPort.findBySessionId(session.getSessionId()).orElse(null);
             if (insight != null) {
                 wellness = parseJsonMap(insight.getWellnessScoresJson());
                 ekman = parseJsonMap(insight.getEkmanEmotionsJson());
@@ -117,9 +112,83 @@ public class CalendarService implements CalendarUseCase {
         return DiaryResponse.DayDetail.builder()
                 .date(date.toString())
                 .diary(diaryDetail)
+                .diaries(diaries)
+                .events(events)
                 .photos(photos)
                 .wellnessScores(wellness)
                 .ekmanEmotions(ekman)
+                .build();
+    }
+
+    private DiaryResponse.Detail toDetail(Diary diary, DailyInsight insight) {
+        Map<String, Double> ekmanEmotions = insight != null ? parseJsonMap(insight.getEkmanEmotionsJson()) : Map.of();
+        Map<String, Double> wellnessMetrics = insight != null ? parseJsonMap(insight.getWellnessScoresJson()) : Map.of();
+        String dominantEmotion = ekmanEmotions.isEmpty()
+                ? "neutral"
+                : ekmanEmotions.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .orElse("neutral");
+        List<DiaryResponse.PhotoInfo> photos = diaryPhotoPort.findByDiaryIdOrderByDisplayOrder(diary.getDiaryId()).stream()
+                .map(this::toPhotoInfo)
+                .toList();
+
+        return DiaryResponse.Detail.builder()
+                .diaryId(diary.getDiaryId())
+                .entryId(String.valueOf(diary.getDiaryId()))
+                .sessionId(diary.getSessionId())
+                .title(diary.getTitle())
+                .body(diary.getBody())
+                .content(diary.getBody())
+                .tags(parseJsonList(diary.getTagsJson()))
+                .moodVector(ekmanEmotions)
+                .dominantEmotion(dominantEmotion)
+                .ekmanEmotions(ekmanEmotions)
+                .wellnessMetrics(wellnessMetrics)
+                .selectedAxis(insight != null ? insight.getSelectedAxis() : null)
+                .highlights(parseJsonList(diary.getHighlightsJson()))
+                .challenges(parseJsonList(diary.getChallengesJson()))
+                .tomorrowAction(Map.of())
+                .isArchived(false)
+                .photos(photos)
+                .createdAt(diary.getCreatedAt())
+                .updatedAt(diary.getUpdatedAt())
+                .build();
+    }
+
+    private DiaryResponse.PhotoInfo toPhotoInfo(DiaryPhoto photo) {
+        return DiaryResponse.PhotoInfo.builder()
+                .photoId(photo.getPhotoId())
+                .imageUrl(photo.getImageUrl())
+                .url(photo.getImageUrl())
+                .displayOrder(photo.getDisplayOrder())
+                .sortOrder(photo.getDisplayOrder())
+                .width(photo.getWidth())
+                .height(photo.getHeight())
+                .fileSize(photo.getFileSize())
+                .uploadedAt(photo.getUploadedAt())
+                .createdAt(photo.getUploadedAt())
+                .build();
+    }
+
+    private DiaryResponse.EventInfo toEventInfo(TodoItem todoItem) {
+        LocalDateTime dueDate = todoItem.getDueDate();
+        String dateLocal = dueDate != null ? dueDate.toLocalDate().toString() : "";
+        String startTime = dueDate != null ? dueDate.toLocalTime().format(TIME_FORMATTER) : "";
+
+        return DiaryResponse.EventInfo.builder()
+                .eventId("todo:" + todoItem.getTodoId())
+                .todoId(String.valueOf(todoItem.getTodoId()))
+                .dateLocal(dateLocal)
+                .title(todoItem.getContent())
+                .description("")
+                .startTime(startTime)
+                .endTime("")
+                .source("ai_auto")
+                .entryId("")
+                .createdAt("")
+                .updatedAt(todoItem.getDecisionAt() != null ? todoItem.getDecisionAt().toString() : "")
+                .dueDate(dueDate != null ? dueDate.toString() : "")
                 .build();
     }
 

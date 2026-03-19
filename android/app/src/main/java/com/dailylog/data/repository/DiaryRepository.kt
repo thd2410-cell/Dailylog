@@ -4,6 +4,8 @@ import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.dto.DiaryEditReq
 import com.dailylog.data.remote.dto.DiaryEntryRes
 import com.dailylog.data.remote.dto.DiaryPhotoRes
+import com.dailylog.data.remote.dto.CalendarItem
+import com.dailylog.data.remote.dto.CalendarMonthItemRes
 import com.dailylog.data.remote.dto.requireData
 import com.dailylog.data.remote.dto.requireSuccess
 import okhttp3.MultipartBody
@@ -45,7 +47,9 @@ class DiaryRepository(
 
         for (offset in 0..12) {
             val month = currentMonth.minusMonths(offset.toLong())
-            val monthItems = runCatching { api.calendarMonth(month.toString()).requireData() }.getOrNull().orEmpty()
+            val monthItems = runCatching {
+                api.calendarMonth(month.toString()).requireData().days.map { it.toCalendarItem() }
+            }.getOrNull().orEmpty()
             val latestInMonth = monthItems.maxByOrNull { it.date }
             if (latestInMonth != null) {
                 recentEntryId = latestInMonth.entryId
@@ -56,5 +60,16 @@ class DiaryRepository(
         return recentEntryId?.let { entryId ->
             runCatching { getEntryById(entryId) }.getOrNull()
         } ?: runCatching { getTodayEntry() }.getOrNull()
+    }
+
+    private fun CalendarMonthItemRes.toCalendarItem(): CalendarItem {
+        return CalendarItem(
+            date = date,
+            entryId = entryId,
+            title = title.orEmpty(),
+            moodVector = moodVector,
+            dominantEmotion = dominantEmotion ?: "neutral",
+            wellnessMetrics = if (wellnessMetrics.isNotEmpty()) wellnessMetrics else wellnessScores,
+        )
     }
 }

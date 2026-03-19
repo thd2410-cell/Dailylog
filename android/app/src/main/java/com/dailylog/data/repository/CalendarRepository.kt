@@ -23,7 +23,9 @@ class CalendarRepository(
     private val calendarProviderStore = CalendarProviderStore(context.applicationContext)
 
     suspend fun loadMonth(month: YearMonth): CalendarMonthData {
-        val entries = runCatching { api.calendarMonth(month.toString()).requireData() }.getOrDefault(emptyList())
+        val entries = runCatching {
+            api.calendarMonth(month.toString()).requireData().days.map { it.toCalendarItem() }
+        }.getOrDefault(emptyList())
         val holidayNames = buildBaseHolidayInfo(month) + calendarProviderStore.getHolidayInfoForMonth(month)
         return CalendarMonthData(entries = entries, holidayNames = holidayNames)
     }
@@ -66,6 +68,17 @@ class CalendarRepository(
         return (remoteEvents + deviceEvents)
             .distinctBy { it.eventId }
             .sortedWith(compareBy<CalendarEventRes> { it.startTime.ifBlank { "99:99" } }.thenBy { it.title })
+    }
+
+    private fun com.dailylog.data.remote.dto.CalendarMonthItemRes.toCalendarItem(): CalendarItem {
+        return CalendarItem(
+            date = date,
+            entryId = entryId,
+            title = title.orEmpty(),
+            moodVector = moodVector,
+            dominantEmotion = dominantEmotion ?: "neutral",
+            wellnessMetrics = if (wellnessMetrics.isNotEmpty()) wellnessMetrics else wellnessScores,
+        )
     }
 
     private fun buildBaseHolidayInfo(month: YearMonth): Map<String, String> {

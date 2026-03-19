@@ -52,7 +52,7 @@ interface ApiService {
     @POST("events/bulk")       suspend fun eventsBulk(@Body req: BulkEventsReq): ApiEnvelope<BulkEventsRes>
 
     // Calendar
-    @GET("calendar")           suspend fun calendarMonth(@Query("month") month: String): ApiEnvelope<List<CalendarItem>>
+    @GET("calendar")           suspend fun calendarMonth(@Query("month") month: String): ApiEnvelope<CalendarMonthRes>
     @GET("calendar/day")       suspend fun calendarDay(@Query("date") date: String): ApiEnvelope<CalendarDayRes>
 
     // Todo items (캘린더 이벤트 대체)

@@ -267,6 +267,21 @@ data class CalendarItem(
     val wellnessMetrics: Map<String, Double> = emptyMap(),
 )
 
+data class CalendarMonthRes(
+    val days: List<CalendarMonthItemRes> = emptyList(),
+)
+
+data class CalendarMonthItemRes(
+    val date: String,
+    val hasDiary: Boolean = false,
+    val entryId: String = "",
+    val title: String? = null,
+    val moodVector: Map<String, Double> = emptyMap(),
+    val dominantEmotion: String? = null,
+    val wellnessMetrics: Map<String, Double> = emptyMap(),
+    val wellnessScores: Map<String, Double> = emptyMap(),
+)
+
 data class CalendarDayRes(
     val date: String,
     val diaries: List<DiaryEntryRes>,

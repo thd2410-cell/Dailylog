@@ -55,8 +55,11 @@ public class DiaryResponse {
     public static class DaySummary {
         private String date;
         private boolean hasDiary;
+        private String entryId;
         private String title;
+        private Map<String, Double> moodVector;
         private String dominantEmotion;
+        private Map<String, Double> wellnessMetrics;
         private Map<String, Double> wellnessScores;
     }
 
@@ -64,8 +67,26 @@ public class DiaryResponse {
     public static class DayDetail {
         private String date;
         private Detail diary;
+        private List<Detail> diaries;
+        private List<EventInfo> events;
         private List<PhotoInfo> photos;
         private Map<String, Double> wellnessScores;
         private Map<String, Double> ekmanEmotions;
+    }
+
+    @Getter @Builder
+    public static class EventInfo {
+        private String eventId;
+        private String todoId;
+        private String dateLocal;
+        private String title;
+        private String description;
+        private String startTime;
+        private String endTime;
+        private String source;
+        private String entryId;
+        private String createdAt;
+        private String updatedAt;
+        private String dueDate;
     }
 }
