@@ -309,12 +309,39 @@ public class CheckinService implements CheckinUseCase {
 
         triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
 
+        Map<String, Object> tomorrowActionMap = new LinkedHashMap<>();
+        if (aiResult.getTomorrowAction() != null) {
+            tomorrowActionMap.put("content", aiResult.getTomorrowAction().getContent());
+            tomorrowActionMap.put("scheduledAt", aiResult.getTomorrowAction().getScheduledAt());
+            tomorrowActionMap.put("hasSchedule", aiResult.getTomorrowAction().isHasSchedule());
+            if (extractedTodo != null) {
+                tomorrowActionMap.put("todoId", extractedTodo.getTodoId());
+            }
+        }
+
+        String dominantEmotion = "neutral";
+        if (aiResult.getEkmanEmotions() != null && !aiResult.getEkmanEmotions().isEmpty()) {
+            dominantEmotion = aiResult.getEkmanEmotions().entrySet().stream()
+                    .max(Map.Entry.comparingByValue())
+                    .map(Map.Entry::getKey)
+                    .orElse("neutral");
+        }
+
         return CheckinResponse.Finish.builder()
-                .diaryId(diary.getDiaryId())
-                .title(diary.getTitle())
-                .body(diary.getBody())
-                .tags(aiResult.getTags())
-                .extractedTodo(toExtractedTodo(extractedTodo))
+                .entryId(String.valueOf(diary.getDiaryId()))
+                .diary(CheckinResponse.DiaryData.builder()
+                        .title(diary.getTitle())
+                        .content(diary.getBody())
+                        .tags(aiResult.getTags())
+                        .moodVector(aiResult.getWellnessScores())
+                        .dominantEmotion(dominantEmotion)
+                        .ekmanEmotions(aiResult.getEkmanEmotions())
+                        .wellnessMetrics(aiResult.getWellnessScores())
+                        .tomorrowAction(tomorrowActionMap)
+                        .highlights(aiResult.getHighlights())
+                        .challenges(aiResult.getChallenges())
+                        .modelVersion("diary-v2")
+                        .build())
                 .build();
     }
 
@@ -407,19 +434,6 @@ public class CheckinService implements CheckinUseCase {
         } catch (DateTimeParseException e) {
             return sessionDate.plusDays(1).atStartOfDay();
         }
-    }
-
-    private CheckinResponse.ExtractedTodo toExtractedTodo(TodoItem todo) {
-        if (todo == null) {
-            return null;
-        }
-
-        return CheckinResponse.ExtractedTodo.builder()
-                .todoId(todo.getTodoId())
-                .content(todo.getContent())
-                .dueDate(todo.getDueDate())
-                .status(todo.getStatus())
-                .build();
     }
 
     private String normalizeAxisCode(String axis) {

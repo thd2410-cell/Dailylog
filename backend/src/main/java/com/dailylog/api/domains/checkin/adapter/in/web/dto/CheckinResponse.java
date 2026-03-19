@@ -44,18 +44,22 @@ public class CheckinResponse {
 
     @Getter @Builder
     public static class Finish {
-        private Integer diaryId;
-        private String title;
-        private String body;
-        private List<String> tags;
-        private ExtractedTodo extractedTodo;
+        private String entryId;
+        private DiaryData diary;
     }
 
     @Getter @Builder
-    public static class ExtractedTodo {
-        private Integer todoId;
+    public static class DiaryData {
+        private String title;
         private String content;
-        private LocalDateTime dueDate;
-        private String status;
+        private List<String> tags;
+        private Map<String, Double> moodVector;
+        private String dominantEmotion;
+        private Map<String, Double> ekmanEmotions;
+        private Map<String, Double> wellnessMetrics;
+        private Map<String, Object> tomorrowAction;
+        private List<String> highlights;
+        private List<String> challenges;
+        private String modelVersion;
     }
 }
