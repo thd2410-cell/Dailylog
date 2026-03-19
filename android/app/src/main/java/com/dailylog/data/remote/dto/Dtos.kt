@@ -65,20 +65,6 @@ data class NextQuestionRes(
     val modelVersion: String?,
 )
 
-// 전날 할 일
-data class TodoItem(
-    val todoId: String,
-    val content: String,
-    val dueDate: String = "",
-)
-data class YesterdayTodosRes(
-    val date: String,
-    val todos: List<TodoItem> = emptyList(),
-    // 하위 호환
-    val tomorrowAction: Map<String, Any> = emptyMap(),
-    val alreadyRated: Boolean = false,
-)
-
 // ── Diary ─────────────────────────────────────────────────────────────────────
 data class DiaryData(
     val title: String,

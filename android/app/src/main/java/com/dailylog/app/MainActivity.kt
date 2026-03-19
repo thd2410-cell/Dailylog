@@ -62,9 +62,6 @@ import com.dailylog.ui.OnboardingScreen
 import com.dailylog.ui.OnboardingUiState
 import com.dailylog.ui.OnboardingViewModel
 import com.dailylog.ui.OnboardingViewModelFactory
-import com.dailylog.ui.PrevDayCheckDialog
-import com.dailylog.ui.PrevDayCheckViewModel
-import com.dailylog.ui.PrevDayCheckViewModelFactory
 import com.dailylog.ui.ProfileDashboardData
 import com.dailylog.ui.ProfileGraphPoint
 import com.dailylog.ui.ProfileUiState
@@ -500,9 +497,6 @@ private data class AppDependencies(
     val calendarFactory: CalendarViewModelFactory
         get() = CalendarViewModelFactory(calendarRepository)
 
-    val prevDayCheckFactory: PrevDayCheckViewModelFactory
-        get() = PrevDayCheckViewModelFactory(checkinRepository)
-
     val diaryFactory: DiaryViewModelFactory
         get() = DiaryViewModelFactory(diaryRepository)
 
@@ -782,7 +776,6 @@ private fun MainContent(
     val feedbackVm: FeedbackViewModel = viewModel(factory = dependencies.feedbackFactory(userId))
     val calendarVm: CalendarViewModel = viewModel(factory = dependencies.calendarFactory)
     val profileVm: ProfileViewModel = viewModel(factory = dependencies.profileFactory)
-    val prevDayVm: PrevDayCheckViewModel = viewModel(factory = dependencies.prevDayCheckFactory)
     val diaryVm: DiaryViewModel = viewModel(factory = dependencies.diaryFactory)
     val insightVm: InsightViewModel = viewModel(factory = dependencies.insightFactory)
 
@@ -797,7 +790,6 @@ private fun MainContent(
     val profileState by profileVm.state.collectAsStateWithLifecycle()
     val profileDashboard by profileVm.dashboard.collectAsStateWithLifecycle()
     val updating by profileVm.updating.collectAsStateWithLifecycle()
-    val prevDayState by prevDayVm.state.collectAsStateWithLifecycle()
     val diaryEditState by diaryVm.editState.collectAsStateWithLifecycle()
     val currentDiaryEntry by diaryVm.currentEntry.collectAsStateWithLifecycle()
     val insightState by insightVm.state.collectAsStateWithLifecycle()
@@ -872,10 +864,6 @@ private fun MainContent(
     val mockHasPrevEntry = mockCurrentEntryIndex > 0
     val mockHasNextEntry = mockCurrentEntryIndex >= 0 && mockCurrentEntryIndex < mockEntries.lastIndex
 
-    LaunchedEffect(screen) {
-        if (screen == AppScreen.HOME && !isMockDiaryMode) prevDayVm.check()
-    }
-
     LaunchedEffect(userId) {
         if (userId.isNotBlank() && !isMockDiaryMode) {
             diaryVm.loadTodayEntry()
@@ -894,13 +882,6 @@ private fun MainContent(
 
     LaunchedEffect(screen) {
         if (screen == AppScreen.FEEDBACK && !isMockDiaryMode) feedbackVm.load()
-    }
-
-    if (!isMockDiaryMode) {
-        PrevDayCheckDialog(
-            state = prevDayState,
-            onDismiss = { prevDayVm.dismiss() },
-        )
     }
 
     if (showTempRecommendationRating) {

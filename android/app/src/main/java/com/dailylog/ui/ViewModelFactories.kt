@@ -80,17 +80,6 @@ class OnboardingViewModelFactory(
     }
 }
 
-class PrevDayCheckViewModelFactory(
-    private val checkinRepository: CheckinRepository,
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(PrevDayCheckViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST") return PrevDayCheckViewModel(checkinRepository) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
-    }
-}
-
 class DiaryViewModelFactory(
     private val diaryRepository: DiaryRepository,
 ) : ViewModelProvider.Factory {

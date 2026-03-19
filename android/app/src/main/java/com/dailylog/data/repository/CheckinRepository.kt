@@ -10,7 +10,6 @@ import com.dailylog.data.remote.dto.FinishRes
 import com.dailylog.data.remote.dto.NextQuestionRes
 import com.dailylog.data.remote.dto.StartCheckinReq
 import com.dailylog.data.remote.dto.StartCheckinRes
-import com.dailylog.data.remote.dto.YesterdayTodosRes
 import com.dailylog.data.worker.OfflineQueue
 
 class CheckinRepository(
@@ -68,7 +67,4 @@ class CheckinRepository(
         return api.checkinFinish(FinishReq(sessionId))
     }
 
-    suspend fun yesterdayTodos(): YesterdayTodosRes {
-        return api.yesterdayTodos()
-    }
 }

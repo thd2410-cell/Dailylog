@@ -20,7 +20,6 @@ interface ApiService {
     @GET("checkin/next")            suspend fun checkinNext(@Query("session_id") sessionId: String): NextQuestionRes
     @POST("checkin/answer")         suspend fun checkinAnswer(@Body req: AnswerReq): AnswerRes
     @POST("checkin/finish")         suspend fun checkinFinish(@Body req: FinishReq): FinishRes
-    @GET("checkin/yesterday-todos") suspend fun yesterdayTodos(): YesterdayTodosRes
 
     // Diary
     @GET("diary/entry/today")                   suspend fun diaryToday(): DiaryEntryRes

@@ -790,28 +790,6 @@ fun HalfStarRating(value: Int, onValueChange: (Int) -> Unit, modifier: Modifier 
     }
 }
 
-// ── PrevDayCheckDialog ─────────────────────────────────────────────────────────
-
-@Composable
-fun PrevDayCheckDialog(state: PrevDayState, onDismiss: () -> Unit) {
-    if (state !is PrevDayState.HasAction) return
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("어제 할 일") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("어제 예정된 할 일이에요.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                state.res.todos.forEach { todo ->
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                        Text("• ${todo.content}", Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        },
-        confirmButton = { Button(onClick = onDismiss) { Text("확인") } },
-    )
-}
-
 // ── FeedbackScreen ─────────────────────────────────────────────────────────────
 
 @Composable
@@ -1851,24 +1829,6 @@ private fun InsightGraphScreenPreview() {
             onRangeChange = {},
             onAxisChange = {},
             onBack = {},
-        )
-    }
-}
-
-@Preview(name = "Prev Day Dialog (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")
-@Preview(name = "Prev Day Dialog (20:9)", showBackground = true, device = "spec:width=412dp,height=915dp,dpi=420")
-@Preview(name = "Prev Day Dialog (360x780)", showBackground = true, device = "spec:width=360dp,height=780dp,dpi=420")
-@Composable
-private fun PrevDayCheckDialogPreview() {
-    MaterialTheme {
-        PrevDayCheckDialog(
-            state = PrevDayState.HasAction(
-                YesterdayTodosRes(
-                    date = "2026-03-12",
-                    todos = listOf(TodoItem(todoId = "todo-1", content = "운동 20분 하기")),
-                )
-            ),
-            onDismiss = {},
         )
     }
 }

@@ -474,41 +474,6 @@ class CheckinViewModel(
     }
 }
 
-// ── PrevDayCheckViewModel (ci-f-001) ─────────────────────────────────────────
-
-sealed class PrevDayState {
-    object Loading                                   : PrevDayState()
-    object NoAction                                  : PrevDayState()
-    data class HasAction(val res: YesterdayTodosRes) : PrevDayState()
-    object Done                                      : PrevDayState()
-    data class Error(val msg: String)                : PrevDayState()
-}
-
-class PrevDayCheckViewModel(
-    private val checkinRepository: CheckinRepository,
-) : ViewModel() {
-
-    private val _state = MutableStateFlow<PrevDayState>(PrevDayState.Loading)
-    val state: StateFlow<PrevDayState> = _state.asStateFlow()
-
-    fun check() {
-        viewModelScope.launch {
-            _state.value = PrevDayState.Loading
-            try {
-                val res = checkinRepository.yesterdayTodos()
-                _state.value = if (res.todos.isEmpty()) PrevDayState.NoAction
-                               else PrevDayState.HasAction(res)
-            } catch (e: Exception) {
-                _state.value = PrevDayState.NoAction
-            }
-        }
-    }
-
-    fun dismiss() {
-        _state.value = PrevDayState.Done
-    }
-}
-
 // ── DiaryViewModel (di-f-003 + di-f-002) ─────────────────────────────────────
 
 sealed class DiaryEditState {
