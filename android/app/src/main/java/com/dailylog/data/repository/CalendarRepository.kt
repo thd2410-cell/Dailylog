@@ -29,41 +29,23 @@ class CalendarRepository(
     suspend fun loadDay(date: String): CalendarDayRes {
         val remoteDay = api.calendarDay(date)
         val deviceEvents = calendarProviderStore.getEventsForDay(date)
-        return remoteDay.copy(events = mergeEvents(remoteDay.events, deviceEvents))
+        return remoteDay.copy(events = deviceEvents)
     }
 
     suspend fun createEvent(req: CalendarEventReq): Boolean {
-        var success = false
-
-        runCatching { api.createCalendarEvent(req) }
-            .onSuccess { success = true }
-
-        if (calendarProviderStore.insertEvent(req) != null) {
-            success = true
-        }
-
-        return success
+        return calendarProviderStore.insertEvent(req) != null
     }
 
     suspend fun updateEvent(eventId: String, req: CalendarEventReq): Result<CalendarEventRes> {
-        return runCatching { api.updateCalendarEvent(eventId, req) }
-    }
-
-    suspend fun deleteEvent(eventId: String): Boolean {
-        return if (eventId.startsWith("device:")) {
+        return runCatching {
             calendarProviderStore.deleteEvent(eventId)
-        } else {
-            runCatching { api.deleteCalendarEvent(eventId) }.isSuccess
+            calendarProviderStore.insertEvent(req)
+                ?: throw IllegalStateException("Failed to insert event into CalendarProvider")
         }
     }
 
-    private fun mergeEvents(
-        remoteEvents: List<CalendarEventRes>,
-        deviceEvents: List<CalendarEventRes>,
-    ): List<CalendarEventRes> {
-        return (remoteEvents + deviceEvents)
-            .distinctBy { it.eventId }
-            .sortedWith(compareBy<CalendarEventRes> { it.startTime.ifBlank { "99:99" } }.thenBy { it.title })
+    suspend fun deleteEvent(eventId: String): Boolean {
+        return calendarProviderStore.deleteEvent(eventId)
     }
 
     private fun buildBaseHolidayInfo(month: YearMonth): Map<String, String> {

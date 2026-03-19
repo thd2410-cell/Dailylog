@@ -54,9 +54,4 @@ interface ApiService {
     @GET("calendar")           suspend fun calendarMonth(@Query("month") month: String): List<CalendarItem>
     @GET("calendar/day")       suspend fun calendarDay(@Query("date") date: String): CalendarDayRes
 
-    // Todo items (캘린더 이벤트 대체)
-    @GET("calendar/events")    suspend fun calendarEvents(@Query("date") date: String? = null, @Query("from") from: String? = null, @Query("to") to: String? = null): List<CalendarEventRes>
-    @POST("calendar/events")   suspend fun createCalendarEvent(@Body req: CalendarEventReq): CalendarEventRes
-    @PUT("calendar/events/{eventId}") suspend fun updateCalendarEvent(@Path("eventId") id: String, @Body req: CalendarEventReq): CalendarEventRes
-    @DELETE("calendar/events/{eventId}") suspend fun deleteCalendarEvent(@Path("eventId") id: String): Unit
 }
