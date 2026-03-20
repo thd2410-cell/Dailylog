@@ -675,7 +675,7 @@ class FeedbackViewModel(
     private val _state = MutableStateFlow<FeedbackUiState>(FeedbackUiState.Loading)
     val state: StateFlow<FeedbackUiState> = _state.asStateFlow()
 
-    private var currentRecId: String? = null
+    private var currentRecId: Int? = null
 
     fun load() {
         viewModelScope.launch {
@@ -693,14 +693,14 @@ class FeedbackViewModel(
     fun onItemChosen(itemId: String) {
         val recId = currentRecId ?: return
         viewModelScope.launch {
-            feedbackRepository.trackItemChosen(userId, recId, itemId)
+            feedbackRepository.trackItemChosen(userId, recId.toString(), itemId)
         }
     }
 
     fun submitRating(itemId: String, rating: Int) {
         val recId = currentRecId ?: return
         viewModelScope.launch {
-            feedbackRepository.submitRating(userId, recId, itemId, rating)
+            feedbackRepository.submitRating(userId, recId, rating)
         }
     }
 

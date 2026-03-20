@@ -42,7 +42,6 @@ interface ApiService {
     // Feedback
     @GET("feedback/today")     suspend fun feedbackToday(): ApiEnvelope<FeedbackRes>
     @POST("feedback/rate")     suspend fun feedbackRate(@Body req: RateReq): ApiEnvelope<Map<String, Boolean>>
-    @POST("feedback/complete") suspend fun feedbackComplete(@Body req: CompleteReq): ApiEnvelope<Map<String, Boolean>>
 
     // Insight graph (6축 웰니스)
     @GET("insight/graph")      suspend fun insightGraph(@Query("range") range: String = "week"): ApiEnvelope<InsightGraphRes>

@@ -29,7 +29,7 @@ class AuthRepository(
     }
 
     suspend fun submitOnboarding(purposes: List<String>, interests: List<String>) {
-        api.onboarding(OnboardingReq(purposes, interests)).requireSuccess()
+        api.onboarding(OnboardingReq(purposeCodeIds = purposes, interestCodeIds = interests)).requireSuccess()
         sessionRepository.setOnboardingDone(true)
     }
 

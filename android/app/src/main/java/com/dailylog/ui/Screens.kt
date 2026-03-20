@@ -1494,7 +1494,7 @@ fun InsightGraphScreen(
                 is InsightUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 is InsightUiState.Error   -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(state.msg, color = MaterialTheme.colorScheme.error) }
                 is InsightUiState.Ready   -> {
-                    val points = state.graph.points
+                    val points = state.graph.toPoints()
                     if (points.isEmpty()) {
                         Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { Text("아직 데이터가 없어요.\n일기를 작성하면 그래프가 표시됩니다.", textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     } else {
@@ -1629,17 +1629,15 @@ private val PreviewProfile = ProfileRes(
 )
 
 private val PreviewInsightGraph = InsightGraphRes(
-    range = "week",
-    points = listOf(
-        InsightGraphPoint(date = "03-07", stability = 0.55, achievement = 0.48, energy = 0.44, connection = 0.60, joy = 0.52, ease = 0.57),
-        InsightGraphPoint(date = "03-08", stability = 0.62, achievement = 0.58, energy = 0.49, connection = 0.63, joy = 0.56, ease = 0.61),
-        InsightGraphPoint(date = "03-09", stability = 0.70, achievement = 0.66, energy = 0.51, connection = 0.59, joy = 0.64, ease = 0.68),
-        InsightGraphPoint(date = "03-10", stability = 0.73, achievement = 0.60, energy = 0.57, connection = 0.62, joy = 0.69, ease = 0.72),
-        InsightGraphPoint(date = "03-11", stability = 0.68, achievement = 0.63, energy = 0.54, connection = 0.58, joy = 0.66, ease = 0.70),
-        InsightGraphPoint(date = "03-12", stability = 0.76, achievement = 0.69, energy = 0.59, connection = 0.65, joy = 0.71, ease = 0.78),
-        InsightGraphPoint(date = "03-13", stability = 0.78, achievement = 0.64, energy = 0.52, connection = 0.58, joy = 0.74, ease = 0.81),
+    entries = listOf(
+        InsightGraphEntry(date = "03-07", wellnessScores = mapOf("stability" to 0.55, "achievement" to 0.48, "energy" to 0.44, "connection" to 0.60, "joy" to 0.52, "ease" to 0.57)),
+        InsightGraphEntry(date = "03-08", wellnessScores = mapOf("stability" to 0.62, "achievement" to 0.58, "energy" to 0.49, "connection" to 0.63, "joy" to 0.56, "ease" to 0.61)),
+        InsightGraphEntry(date = "03-09", wellnessScores = mapOf("stability" to 0.70, "achievement" to 0.66, "energy" to 0.51, "connection" to 0.59, "joy" to 0.64, "ease" to 0.68)),
+        InsightGraphEntry(date = "03-10", wellnessScores = mapOf("stability" to 0.73, "achievement" to 0.60, "energy" to 0.57, "connection" to 0.62, "joy" to 0.69, "ease" to 0.72)),
+        InsightGraphEntry(date = "03-11", wellnessScores = mapOf("stability" to 0.68, "achievement" to 0.63, "energy" to 0.54, "connection" to 0.58, "joy" to 0.66, "ease" to 0.70)),
+        InsightGraphEntry(date = "03-12", wellnessScores = mapOf("stability" to 0.76, "achievement" to 0.69, "energy" to 0.59, "connection" to 0.65, "joy" to 0.71, "ease" to 0.78)),
+        InsightGraphEntry(date = "03-13", wellnessScores = mapOf("stability" to 0.78, "achievement" to 0.64, "energy" to 0.52, "connection" to 0.58, "joy" to 0.74, "ease" to 0.81)),
     ),
-    count = 7,
 )
 
 @Preview(name = "Onboarding Screen (19.5:9)", showBackground = true, device = "spec:width=411dp,height=891dp,dpi=560")

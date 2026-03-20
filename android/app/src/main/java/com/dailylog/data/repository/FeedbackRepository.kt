@@ -2,7 +2,6 @@ package com.dailylog.data.repository
 
 import android.content.Context
 import com.dailylog.data.remote.api.ApiService
-import com.dailylog.data.remote.dto.CompleteReq
 import com.dailylog.data.remote.dto.FeedbackRes
 import com.dailylog.data.remote.dto.RateReq
 import com.dailylog.data.remote.dto.requireData
@@ -27,31 +26,26 @@ class FeedbackRepository(
         )
     }
 
-    suspend fun submitRating(userId: String, recId: String, itemId: String, rating: Int) {
+    suspend fun submitRating(userId: String, recId: Int, score: Int) {
         try {
-            api.feedbackRate(RateReq(recId, itemId, rating)).requireSuccess()
+            api.feedbackRate(RateReq(recId, score)).requireSuccess()
         } catch (e: Exception) {
             OfflineQueue.enqueue(
                 appContext,
                 userId,
                 "rating",
-                itemId,
-                payload = mapOf("rating" to rating, "rec_id" to recId)
+                payload = mapOf("score" to score, "rec_id" to recId)
             )
         }
     }
 
     suspend fun completeItem(userId: String, itemId: String, moodAfter: Map<String, Double>?) {
-        try {
-            api.feedbackComplete(CompleteReq(itemId, moodAfter)).requireSuccess()
-        } catch (e: Exception) {
-            OfflineQueue.enqueue(
-                appContext,
-                userId,
-                "completion",
-                itemId,
-                payload = mapOf("mood_after" to (moodAfter ?: emptyMap<String, Double>()))
-            )
-        }
+        OfflineQueue.enqueue(
+            appContext,
+            userId,
+            "completion",
+            itemId,
+            payload = mapOf("mood_after" to (moodAfter ?: emptyMap<String, Double>()))
+        )
     }
 }

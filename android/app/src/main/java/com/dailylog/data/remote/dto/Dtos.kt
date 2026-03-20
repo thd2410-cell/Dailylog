@@ -70,7 +70,7 @@ data class ProfileUpdateReq(
 data class ChangePasswordReq(val currentPassword: String, val newPassword: String)
 
 // 온보딩
-data class OnboardingReq(val purposes: List<String>, val interests: List<String>)
+data class OnboardingReq(val purposeCodeIds: List<String>, val interestCodeIds: List<String>)
 
 // ── Checkin ───────────────────────────────────────────────────────────────────
 data class StartCheckinReq(val dateLocal: String, val mode: String = "default")
@@ -171,6 +171,19 @@ data class DiaryEditReq(
 )
 
 // ── Feedback ──────────────────────────────────────────────────────────────────
+data class FeedbackRes(
+    val recId: Int = 0,
+    val activityId: Int = 0,
+    val title: String = "",
+    val description: String = "",
+    val selectedAxis: String = "",
+    val reasonText: String = "",
+    // FE 하위 호환 (기존 UI에서 사용)
+    val insight: InsightData = InsightData(),
+    val recommendations: List<RecItem> = emptyList(),
+    val wellnessMetrics: Map<String, Double> = emptyMap(),
+)
+
 data class InsightData(
     val metric: String = "",
     val percentile: Int = 50,
@@ -180,37 +193,26 @@ data class InsightData(
 )
 
 data class RecItem(
-    // 새 스키마
     val activityId: Int = 0,
-    val targetAxis: String = "",
-    // 하위 호환
-    val itemId: String = "",
-    val title: String,
+    val title: String = "",
     val desc: String = "",
-    val category: String = "",
-    val duration: Int = 15,
-    val place: String = "any",
-    val social: String = "solo",
-    val moodTarget: String = "",
-    val score: Double = 0.0,
-    val rank: Int = 0,
-    val reasonCode: String = "",
-    val strategyHint: String = "",
+    val targetAxis: String = "",
+    val itemId: String = "",
 )
 
-data class FeedbackRes(
-    val insight: InsightData,
-    val recommendations: List<RecItem>,
-    val recId: String,
-    val exploration: Map<String, Any> = emptyMap(),
-    val modelVersion: String = "",
-    val wellnessMetrics: Map<String, Double> = emptyMap(),
-)
-
-data class RateReq(val recId: String, val itemId: String, val rating: Int)
-data class CompleteReq(val itemId: String, val moodAfter: Map<String, Double>? = null)
+data class RateReq(val recId: Int, val score: Int)
 
 // ── Insight Graph (6축 웰니스) ─────────────────────────────────────────────────
+data class InsightGraphEntry(
+    val date: String,
+    val ekmanEmotions: Map<String, Double> = emptyMap(),
+    val wellnessScores: Map<String, Double> = emptyMap(),
+)
+data class InsightGraphRes(
+    val entries: List<InsightGraphEntry> = emptyList(),
+)
+
+// FE UI용 변환 모델
 data class InsightGraphPoint(
     val date: String,
     val stability: Double = 0.5,
@@ -219,14 +221,19 @@ data class InsightGraphPoint(
     val connection: Double = 0.5,
     val joy: Double = 0.5,
     val ease: Double = 0.5,
-    val vitality: Double = 0.5,
-    val satisfaction: Double = 0.5,
 )
-data class InsightGraphRes(
-    val range: String,
-    val points: List<InsightGraphPoint>,
-    val count: Int,
-)
+
+fun InsightGraphRes.toPoints(): List<InsightGraphPoint> = entries.map { e ->
+    InsightGraphPoint(
+        date = e.date,
+        stability = e.wellnessScores["stability"] ?: e.wellnessScores["AXIS_EMOTIONAL"] ?: 0.5,
+        achievement = e.wellnessScores["achievement"] ?: e.wellnessScores["AXIS_INTELLECTUAL"] ?: 0.5,
+        energy = e.wellnessScores["energy"] ?: e.wellnessScores["AXIS_PHYSICAL"] ?: 0.5,
+        connection = e.wellnessScores["connection"] ?: e.wellnessScores["AXIS_SOCIAL"] ?: 0.5,
+        joy = e.wellnessScores["joy"] ?: e.wellnessScores["AXIS_OCCUPATIONAL"] ?: 0.5,
+        ease = e.wellnessScores["ease"] ?: e.wellnessScores["AXIS_SPIRITUAL"] ?: 0.5,
+    )
+}
 
 // ── Calendar / TodoItem ───────────────────────────────────────────────────────
 data class CalendarItem(
