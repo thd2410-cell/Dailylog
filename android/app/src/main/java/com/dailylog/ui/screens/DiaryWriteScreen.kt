@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,20 +45,15 @@ private fun resolveDiaryWriteDrawableId(name: String, fallback: Int): Int {
 
 @Composable
 fun DiaryWriteScreen(
-    questionTexts: List<String> = listOf(
-        "오늘 하루에서 가장 먼저 떠오르는 장면은 무엇인가요?",
-        "오늘 하루에서 가장 기억에 남는 순간은 무엇인가요?",
-        "그 순간에 어떤 감정을 느꼈나요?",
-        "그 감정이 생긴 이유는 무엇이라고 생각하나요?",
-        "오늘 나를 가장 웃게 만든 일은 무엇이었나요?",
-        "오늘 조금 아쉬웠던 순간은 있었나요?",
-        "내일의 나에게 남기고 싶은 한마디는 무엇인가요?",
-    ),
+    currentQuestion: String,
+    isLoadingQuestion: Boolean,
+    onNextQuestion: () -> Unit,
+    onSkipQuestion: () -> Unit,
     onBack: () -> Unit,
     onDone: () -> Unit,
 ) {
     val maxSkips = 2
-    val totalQuestions = questionTexts.size
+    val totalQuestions = 7
     val requiredProgressCount = 5
     var progressCount by remember { mutableIntStateOf(0) }
     var skipRemaining by remember { mutableIntStateOf(maxSkips) }
@@ -70,11 +66,11 @@ fun DiaryWriteScreen(
     val background = androidx.compose.runtime.remember {
         resolveDiaryWriteDrawableId("diary_write_background", R.drawable.diary_write_background)
     }
-    val progressFraction = if (totalQuestions == 0) 0f else progressCount.toFloat() / totalQuestions.toFloat()
-    val currentQuestionText = if (progressCount < totalQuestions) {
-        questionTexts[progressCount]
-    } else {
-        "질문을 모두 확인했어요. 완료 버튼으로 결과 페이지를 볼 수 있어요."
+    val progressFraction = progressCount.toFloat() / totalQuestions.toFloat()
+    val currentQuestionText = when {
+        isLoadingQuestion -> "질문을 불러오는 중..."
+        progressCount >= totalQuestions -> "질문을 모두 확인했어요. 완료 버튼으로 결과 페이지를 볼 수 있어요."
+        else -> currentQuestion
     }
 
     BoxWithConstraints(
@@ -127,27 +123,36 @@ fun DiaryWriteScreen(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            Text(
-                text = currentQuestionText,
-                color = Color(0xFF5B4737),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = AppBodyFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.8f,
-                ),
-                modifier = Modifier
-                    .offset(x = sx(16f), y = sy(66f))
-                    .width(sx(286f))
-                    .clickable(
-                        enabled = progressCount < totalQuestions,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        if (progressCount < totalQuestions) {
-                            progressCount += 1
-                        }
-                    },
-            )
+            if (isLoadingQuestion) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .offset(x = sx(120f), y = sy(90f)),
+                    color = Color(0xFFB79A76),
+                )
+            } else {
+                Text(
+                    text = currentQuestionText,
+                    color = Color(0xFF5B4737),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = AppBodyFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.8f,
+                    ),
+                    modifier = Modifier
+                        .offset(x = sx(16f), y = sy(66f))
+                        .width(sx(286f))
+                        .clickable(
+                            enabled = progressCount < totalQuestions,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            if (progressCount < totalQuestions) {
+                                progressCount += 1
+                                onNextQuestion()
+                            }
+                        },
+                )
+            }
         }
 
         Box(
@@ -173,11 +178,12 @@ fun DiaryWriteScreen(
             y = sy(705f),
             width = sx(61f),
             height = sy(37f),
-            enabled = skipRemaining > 0 && progressCount < totalQuestions,
+            enabled = skipRemaining > 0 && progressCount < totalQuestions && !isLoadingQuestion,
             onClick = {
                 if (skipRemaining > 0 && progressCount < totalQuestions) {
                     skipRemaining -= 1
                     progressCount = (progressCount + 1).coerceAtMost(totalQuestions)
+                    onSkipQuestion()
                 }
             },
         )
@@ -268,6 +274,10 @@ private fun LabelButton(
 @Composable
 private fun DiaryWriteScreenPreview() {
     DiaryWriteScreen(
+        currentQuestion = "오늘 하루에서 가장 먼저 떠오르는 장면은 무엇인가요?",
+        isLoadingQuestion = false,
+        onNextQuestion = {},
+        onSkipQuestion = {},
         onBack = {},
         onDone = {},
     )

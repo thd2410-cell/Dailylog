@@ -101,3 +101,15 @@ class InsightViewModelFactory(
         throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
     }
 }
+
+class DiaryWriteViewModelFactory(
+    private val checkinRepository: CheckinRepository,
+    private val userId: String,
+) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(DiaryWriteViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST") return DiaryWriteViewModel(checkinRepository, userId) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
+    }
+}

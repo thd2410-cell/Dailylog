@@ -53,6 +53,9 @@ import com.dailylog.ui.CheckinScreen
 import com.dailylog.ui.CheckinUiState
 import com.dailylog.ui.CheckinViewModel
 import com.dailylog.ui.CheckinViewModelFactory
+import com.dailylog.ui.DiaryWriteUiState
+import com.dailylog.ui.DiaryWriteViewModel
+import com.dailylog.ui.DiaryWriteViewModelFactory
 import com.dailylog.ui.CustomForgotPasswordScreen
 import com.dailylog.ui.CustomLoginScreen
 import com.dailylog.ui.CustomRegisterScreen
@@ -510,6 +513,10 @@ private data class AppDependencies(
         return CheckinViewModelFactory(checkinRepository, userId)
     }
 
+    fun diaryWriteFactory(userId: String): DiaryWriteViewModelFactory {
+        return DiaryWriteViewModelFactory(checkinRepository, userId)
+    }
+
     fun feedbackFactory(userId: String): FeedbackViewModelFactory {
         return FeedbackViewModelFactory(feedbackRepository, userId)
     }
@@ -773,6 +780,7 @@ private fun MainContent(
     micPermGranted: Boolean,
 ) {
     val checkinVm: CheckinViewModel = viewModel(factory = dependencies.checkinFactory(userId))
+    val diaryWriteVm: DiaryWriteViewModel = viewModel(factory = dependencies.diaryWriteFactory(userId))
     val feedbackVm: FeedbackViewModel = viewModel(factory = dependencies.feedbackFactory(userId))
     val calendarVm: CalendarViewModel = viewModel(factory = dependencies.calendarFactory)
     val profileVm: ProfileViewModel = viewModel(factory = dependencies.profileFactory)
@@ -781,6 +789,7 @@ private fun MainContent(
 
     val checkinState by checkinVm.state.collectAsStateWithLifecycle()
     val filledSlots by checkinVm.filledSlots.collectAsStateWithLifecycle()
+    val diaryWriteState by diaryWriteVm.state.collectAsStateWithLifecycle()
     val feedbackState by feedbackVm.state.collectAsStateWithLifecycle()
     val calMonth by calendarVm.month.collectAsStateWithLifecycle()
     val calEntries by calendarVm.entries.collectAsStateWithLifecycle()
@@ -1017,10 +1026,22 @@ private fun MainContent(
             }
         }
 
-        AppScreen.DIARY_WRITE -> DiaryWriteScreen(
-            onBack = { onScreen(AppScreen.HOME) },
-            onDone = { onScreen(AppScreen.DIARY_RESULT) },
-        )
+        AppScreen.DIARY_WRITE -> {
+            val dwState = diaryWriteState
+            androidx.compose.runtime.LaunchedEffect(Unit) { diaryWriteVm.start() }
+            DiaryWriteScreen(
+                currentQuestion = when (dwState) {
+                    is DiaryWriteUiState.Question -> dwState.text
+                    is DiaryWriteUiState.Error    -> "질문을 불러오지 못했어요. 다시 시도해 주세요."
+                    else                          -> ""
+                },
+                isLoadingQuestion = dwState is DiaryWriteUiState.Loading,
+                onNextQuestion = { diaryWriteVm.advance() },
+                onSkipQuestion = { diaryWriteVm.skip() },
+                onBack = { onScreen(AppScreen.HOME) },
+                onDone = { onScreen(AppScreen.DIARY_RESULT) },
+            )
+        }
 
         AppScreen.DIARY_EDIT -> {
             val entry = if (isMockDiaryMode) mockCurrentEntry else currentDiaryEntry
