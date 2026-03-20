@@ -474,6 +474,73 @@ class CheckinViewModel(
     }
 }
 
+// ── DiaryWriteViewModel ───────────────────────────────────────────────────────
+
+sealed class DiaryWriteUiState {
+    object Loading                           : DiaryWriteUiState()
+    data class Question(val text: String)    : DiaryWriteUiState()
+    data class Error(val msg: String)        : DiaryWriteUiState()
+}
+
+class DiaryWriteViewModel(
+    private val checkinRepository: CheckinRepository,
+    private val userId: String,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow<DiaryWriteUiState>(DiaryWriteUiState.Loading)
+    val state: StateFlow<DiaryWriteUiState> = _state.asStateFlow()
+
+    private var sessionId: String? = null
+    private var currentQuestion: NextQuestionRes? = null
+
+    fun start() {
+        viewModelScope.launch {
+            _state.value = DiaryWriteUiState.Loading
+            try {
+                val sess = checkinRepository.start(LocalDate.now().toString())
+                sessionId = sess.sessionId
+                fetchNextQuestion()
+            } catch (e: Exception) {
+                _state.value = DiaryWriteUiState.Error(e.message ?: "네트워크 오류")
+            }
+        }
+    }
+
+    /** 질문 클릭(답변 완료) — placeholder 답변을 제출하고 다음 질문 fetch */
+    fun advance() {
+        val sid = sessionId ?: return
+        val q   = currentQuestion ?: return
+        viewModelScope.launch {
+            _state.value = DiaryWriteUiState.Loading
+            try {
+                checkinRepository.submitAnswer(userId, sid, q, mapOf("text" to "넘어가기"))
+            } catch (_: Exception) { /* 제출 실패해도 다음 질문은 가져옴 */ }
+            fetchNextQuestion()
+        }
+    }
+
+    /** 스킵 — 답변 제출 없이 다음 질문 fetch */
+    fun skip() {
+        viewModelScope.launch {
+            fetchNextQuestion()
+        }
+    }
+
+    private suspend fun fetchNextQuestion() {
+        val sid = sessionId ?: return
+        _state.value = DiaryWriteUiState.Loading
+        try {
+            val q = checkinRepository.nextQuestion(sid)
+            currentQuestion = q
+            val text = if (q.type == "finish") "질문을 모두 확인했어요."
+                       else q.question ?: "질문을 불러오는 중..."
+            _state.value = DiaryWriteUiState.Question(text)
+        } catch (e: Exception) {
+            _state.value = DiaryWriteUiState.Error(e.message ?: "질문 로딩 실패")
+        }
+    }
+}
+
 // ── DiaryViewModel (di-f-003 + di-f-002) ─────────────────────────────────────
 
 sealed class DiaryEditState {

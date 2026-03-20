@@ -58,7 +58,7 @@ android {
         debug {
             isMinifyEnabled = false
             // Fix 2: 에뮬레이터 주소는 debug에서만 사용
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
+            buildConfigField("String", "API_BASE_URL", "\"http://192.168.100.106:8080/\"")
         }
         release {
             isMinifyEnabled = true
@@ -137,6 +137,8 @@ dependencies {
 
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("com.google.android.material:material:1.12.0")
+
+    implementation("com.bihe0832.android:lib-sherpa-onnx:8.2.0")
 
     testImplementation("junit:junit:4.13.2")
 }

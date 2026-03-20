@@ -7,6 +7,9 @@ here = os.path.dirname(os.path.abspath(__file__))
 os.chdir(here)
 sys.path.insert(0, here)
 
+from dotenv import load_dotenv
+load_dotenv(os.path.join(here, ".env"))
+
 import uvicorn
 
 if __name__ == "__main__":
