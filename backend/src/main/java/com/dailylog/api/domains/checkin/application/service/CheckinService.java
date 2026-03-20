@@ -146,8 +146,17 @@ public class CheckinService implements CheckinUseCase {
                 .map(m -> Map.of("role", m.getRole(), "content", m.getContent()))
                 .toList();
 
+        int turnCount = messageList.size() / 2;
+
         AiResponse.CheckinNext aiResponse = aiServerClient.checkinNext(
                 AiRequest.CheckinNext.builder()
+                        .userKey(userId.toString())
+                        .sessionId(session.getSessionId().hashCode())
+                        .dateLocal(session.getSessionDate().toString())
+                        .turnCount(turnCount)
+                        .turnLimit(TURN_LIMIT)
+                        .alreadyExtracted(slotStatus)
+                        .conversationHistory(messageList)
                         .messages(messageList)
                         .currentSlot(nextSlot)
                         .build()
@@ -261,7 +270,11 @@ public class CheckinService implements CheckinUseCase {
 
         Map<String, Object> slotsData = buildSlotsData(session.getSessionId());
         AiResponse.DiaryGenerate aiResult = aiServerClient.diaryGenerate(
-                AiRequest.DiaryGenerate.builder().slots(slotsData).build()
+                AiRequest.DiaryGenerate.builder()
+                        .userKey(userId.toString())
+                        .sessionId(session.getSessionId().toString())
+                        .slots(slotsData)
+                        .build()
         );
 
         if (aiResult == null) {
