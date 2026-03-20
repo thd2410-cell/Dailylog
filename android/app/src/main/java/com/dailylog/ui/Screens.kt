@@ -1588,7 +1588,7 @@ private val PreviewFeedback = FeedbackRes(
         RecItem(itemId = "rec-1", title = "따뜻한 차 마시며 하루 정리", desc = "5분만 조용히 오늘을 돌아보세요.", category = "rest", duration = 5),
         RecItem(itemId = "rec-2", title = "가벼운 산책", desc = "기분 전환과 활력 회복에 도움이 됩니다.", category = "exercise", duration = 15),
     ),
-    recId = "feedback-1",
+    recId = 1,
     wellnessMetrics = mapOf(
         "stability" to 0.78,
         "achievement" to 0.64,

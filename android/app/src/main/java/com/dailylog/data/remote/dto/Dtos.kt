@@ -198,6 +198,8 @@ data class RecItem(
     val desc: String = "",
     val targetAxis: String = "",
     val itemId: String = "",
+    val category: String = "",
+    val duration: Int = 15,
 )
 
 data class RateReq(val recId: Int, val score: Int)
