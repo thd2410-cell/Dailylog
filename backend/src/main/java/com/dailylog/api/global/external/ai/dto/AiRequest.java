@@ -10,20 +10,32 @@ public class AiRequest {
 
     @Getter @Builder
     public static class CheckinNext {
+        private String userKey;
+        private Integer sessionId;
+        private String dateLocal;
+        private int turnCount;
+        private int turnLimit;
+        private Map<String, String> alreadyExtracted;
+        private List<Map<String, String>> conversationHistory;
+        // 하위 호환
         private List<Map<String, String>> messages;
         private String currentSlot;
     }
 
     @Getter @Builder
     public static class DiaryGenerate {
+        private String userKey;
+        private String sessionId;
         private Map<String, Object> slots;
+        private Map<String, String> stylePrefs;
     }
 
     @Getter @Builder
     public static class Insight {
-        private String userId;
+        private String userKey;
         private String selectedAxis;
         private Map<String, Double> wellnessScores;
+        private Map<String, Double> ekmanEmotions;
     }
 
     @Getter @Builder
