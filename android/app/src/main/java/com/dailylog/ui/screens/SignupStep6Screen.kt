@@ -51,6 +51,7 @@ fun SignupStep6Screen(
     onConsentToggle: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onStatusDismiss: () -> Unit,
 ) {
     MaterialTheme {
         Box(
@@ -69,6 +70,7 @@ fun SignupStep6Screen(
                     onConsentToggle = onConsentToggle,
                     onPrev = onPrev,
                     onNext = onNext,
+                    onStatusDismiss = onStatusDismiss,
                 )
             }
         }
@@ -84,6 +86,7 @@ private fun SignupStep6Stage(
     onConsentToggle: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onStatusDismiss: () -> Unit,
 ) {
     val stageHeight = stageWidth * (SignupStep6HeightPx / SignupStep6WidthPx)
     val titleSize = fontScale(20f, stageWidth)
@@ -218,6 +221,7 @@ private fun SignupStep6Stage(
             message = statusMessage,
             width = sx(285f),
             textSize = fontScale(20f, stageWidth),
+            onDismiss = onStatusDismiss,
         )
 
         SignupStepNavButton(
@@ -288,5 +292,6 @@ private fun SignupStep6ScreenPreview() {
         onConsentToggle = {},
         onPrev = {},
         onNext = {},
+        onStatusDismiss = {},
     )
 }

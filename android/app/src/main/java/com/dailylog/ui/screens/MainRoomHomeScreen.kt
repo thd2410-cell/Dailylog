@@ -189,9 +189,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.diary_view_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
-                    onClick = {
-                        if (todayEntry != null) onViewDiary()
-                    },
+                    onClick = onViewDiary,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
@@ -263,7 +261,7 @@ fun MainRoomHomeScreen(
             y = sy(620f),
             width = sx(184f),
             height = sy(87.4f),
-            onClick = if (todayEntry != null) onViewDiary else null,
+            onClick = onViewDiary,
             zIndex = 1.1f,
         )
     }

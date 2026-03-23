@@ -45,6 +45,7 @@ import com.dailylog.data.remote.dto.DiaryEntryRes
 import com.dailylog.data.remote.dto.CalendarDayRes
 import com.dailylog.data.remote.dto.CalendarEventRes
 import com.dailylog.data.remote.dto.CalendarItem
+import com.dailylog.data.remote.dto.CommonCodeRes
 import com.dailylog.data.remote.dto.ProfileRes
 import com.dailylog.R
 import com.dailylog.data.repository.AuthRepository
@@ -291,6 +292,7 @@ private val mockStoreUsers = listOf(
         label = "스토어 유저 1",
         profile = ProfileRes(
             userId = "mock-user-a",
+            email = "user-a@example.com",
             username = "jiwon_daily",
             nickname = "박지원",
             name = "박지원",
@@ -299,49 +301,15 @@ private val mockStoreUsers = listOf(
             job = "브랜드 디자이너",
             region = "서울",
             createdAt = "2026-03-17T09:00:00",
-            purposes = listOf("꾸준히 기록하기"),
-            interests = listOf("전시", "산책", "사진"),
+            purposes = listOf(CommonCodeRes(codeId = "steady", codeName = "꾸준히 기록하기")),
+            interests = listOf(
+                CommonCodeRes(codeId = "exhibition", codeName = "전시"),
+                CommonCodeRes(codeId = "walk", codeName = "산책"),
+                CommonCodeRes(codeId = "photo", codeName = "사진"),
+            ),
         ),
         representativeEmotion = "joy",
         streakDays = 14,
-    ),
-    MockStoreUser(
-        id = "user-b",
-        label = "스토어 유저 2",
-        profile = ProfileRes(
-            userId = "mock-user-b",
-            username = "minho_memo",
-            nickname = "김민호",
-            name = "김민호",
-            gender = "남",
-            birthDate = "1996-11-03",
-            job = "백엔드 개발자",
-            region = "대전",
-            createdAt = "2026-03-17T09:00:00",
-            purposes = listOf("기분 정리하기"),
-            interests = listOf("러닝", "독서", "테크"),
-        ),
-        representativeEmotion = "stability",
-        streakDays = 21,
-    ),
-    MockStoreUser(
-        id = "user-c",
-        label = "스토어 유저 3",
-        profile = ProfileRes(
-            userId = "mock-user-c",
-            username = "yuna_notes",
-            nickname = "한유나",
-            name = "한유나",
-            gender = "여",
-            birthDate = "2001-07-26",
-            job = "대학생",
-            region = "부산",
-            createdAt = "2026-03-17T09:00:00",
-            purposes = listOf("하루 돌아보기"),
-            interests = listOf("영화", "요리", "웹툰"),
-        ),
-        representativeEmotion = "happy",
-        streakDays = 8,
     ),
 )
 
@@ -726,7 +694,10 @@ private fun ProfileEditPreviewRoute(
 private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     val dependencies = rememberAppDependencies()
 
-    var screen by remember { mutableStateOf(AppScreen.DEV_HUB) }
+    val initialScreen = remember(dependencies.sessionStore) {
+        if (dependencies.sessionStore.token().isNullOrBlank()) AppScreen.LOGIN else AppScreen.HOME
+    }
+    var screen by remember { mutableStateOf(initialScreen) }
     var userId by remember { mutableStateOf<String?>(null) }
     var pendingOnboardingPurpose by remember { mutableStateOf<String?>(null) }
     var selectedMockUserId by remember { mutableStateOf(mockStoreUsers.first().id) }
@@ -750,10 +721,10 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     val authState by authVm.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(authState) {
-        if (authState is AuthUiState.Success) {
+        if (authState is AuthUiState.Success && screen != AppScreen.REGISTER) {
             userId = dependencies.sessionStore.userId()
             authVm.resetState()
-            screen = if (!dependencies.sessionStore.onboardingDone()) AppScreen.ONBOARDING else AppScreen.HOME
+            screen = AppScreen.HOME
         }
     }
 
@@ -807,6 +778,12 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
                 pendingOnboardingPurpose = purpose
                 authVm.register(req)
             },
+            onRegisterCompleted = { purpose ->
+                pendingOnboardingPurpose = purpose
+                authVm.resetState()
+                screen = AppScreen.LOGIN
+            },
+            onResetAuthState = authVm::resetState,
             onBack = { authVm.resetState(); screen = AppScreen.LOGIN },
         )
 
@@ -1087,10 +1064,16 @@ private fun MainContent(
                         mockCurrentEntryId = entry.entryId
                         mockSelectedDate = entry.createdAt.take(10)
                         onScreen(AppScreen.DIARY)
+                    } ?: run {
+                        homeStatusMessage = "일기가 없습니다. 일기를 먼저 작성해주세요."
                     }
                 } else {
                     diaryVm.loadLatestEntry { entry ->
-                        if (entry != null) onScreen(AppScreen.DIARY)
+                        if (entry != null) {
+                            onScreen(AppScreen.DIARY)
+                        } else {
+                            homeStatusMessage = "일기가 없습니다. 일기를 먼저 작성해주세요."
+                        }
                     }
                 }
             },

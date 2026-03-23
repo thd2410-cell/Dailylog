@@ -4,7 +4,6 @@ import android.content.Context
 import com.dailylog.BuildConfig
 import com.dailylog.data.remote.SessionStore
 import com.fasterxml.jackson.databind.DeserializationFeature
-import com.fasterxml.jackson.databind.PropertyNamingStrategies
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import okhttp3.Interceptor
@@ -56,7 +55,6 @@ object RetrofitProvider {
 
         val mapper = jacksonObjectMapper()
             .registerKotlinModule()
-            .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
 
         return Retrofit.Builder()

@@ -64,6 +64,7 @@ fun SignupStep1Screen(
     onNameChange: (String) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onStatusDismiss: () -> Unit,
 ) {
     MaterialTheme {
         Box(
@@ -89,6 +90,7 @@ fun SignupStep1Screen(
                     onNameChange = onNameChange,
                     onPrev = onPrev,
                     onNext = onNext,
+                    onStatusDismiss = onStatusDismiss,
                 )
             }
         }
@@ -110,6 +112,7 @@ private fun SignupStep1Stage(
     onNameChange: (String) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onStatusDismiss: () -> Unit,
 ) {
     val stageHeight = stageWidth * (StageHeightPx / StageWidthPx)
     val statusFontSize = fontScale(14f, stageWidth)
@@ -239,6 +242,7 @@ private fun SignupStep1Stage(
             width = sx(285f),
             textSize = fontScale(20f, stageWidth),
             textColor = SignupStatusColor,
+            onDismiss = onStatusDismiss,
         )
 
         if (isLoading) {
@@ -415,5 +419,6 @@ private fun SignupStep1ScreenPreview() {
         onNameChange = {},
         onPrev = {},
         onNext = {},
+        onStatusDismiss = {},
     )
 }

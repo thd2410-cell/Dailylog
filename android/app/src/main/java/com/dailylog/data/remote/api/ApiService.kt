@@ -17,7 +17,7 @@ interface ApiService {
 
     // Checkin
     @POST("checkin/start")          suspend fun checkinStart(@Body req: StartCheckinReq): ApiEnvelope<CheckinStartPayload>
-    @GET("checkin/next")            suspend fun checkinNext(@Query("session_id") sessionId: String): ApiEnvelope<NextQuestionRes>
+    @GET("checkin/next")            suspend fun checkinNext(@Query("sessionId") sessionId: String): ApiEnvelope<NextQuestionRes>
     @POST("checkin/answer")         suspend fun checkinAnswer(@Body req: CheckinAnswerRequest): ApiEnvelope<CheckinAnswerPayload>
     @POST("checkin/finish")         suspend fun checkinFinish(@Body req: FinishReq): ApiEnvelope<FinishRes>
 
@@ -47,7 +47,7 @@ interface ApiService {
     @GET("insight/graph")      suspend fun insightGraph(@Query("range") range: String = "week"): ApiEnvelope<InsightGraphRes>
 
     // Events (오프라인 큐 — 서버는 항상 {inserted:0, skipped:N} 반환)
-    @POST("events/bulk")       suspend fun eventsBulk(@Body req: BulkEventsReq): ApiEnvelope<BulkEventsRes>
+    @POST("events/bulk")       suspend fun eventsBulk(@Body req: List<EventItem>): ApiEnvelope<BulkEventsRes>
 
     // Calendar
     @GET("calendar")           suspend fun calendarMonth(@Query("month") month: String): ApiEnvelope<CalendarMonthRes>

@@ -3,6 +3,7 @@
 
 # Gradle
 .gradle/
+backend/.gradle-home/
 **/local.properties
 
 # Created by https://www.toptal.com/developers/gitignore/api/kotlin,java,python,intellij

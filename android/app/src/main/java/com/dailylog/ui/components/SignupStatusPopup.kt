@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -25,10 +26,18 @@ fun SignupStatusPopup(
     width: Dp,
     textSize: androidx.compose.ui.unit.TextUnit,
     textColor: Color = Color(0xFF6E4F2A),
+    onDismiss: () -> Unit = {},
 ) {
     if (message.isBlank()) return
 
-    Dialog(onDismissRequest = {}) {
+    LaunchedEffect(message) {
+        kotlinx.coroutines.delay(3000)
+        if (message.isNotBlank()) {
+            onDismiss()
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
         Box(
             modifier = Modifier
                 .width(width)

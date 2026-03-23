@@ -18,10 +18,18 @@ import com.dailylog.ui.screens.SignupStep5Screen
 import com.dailylog.ui.screens.SignupStep6Screen
 
 private fun displayGenderToServer(value: String): String = when (value) {
-    "남" -> "man"
-    "여" -> "woman"
-    else -> ""
+    "남" -> "male"
+    "여" -> "female"
+    else -> "other"
 }
+
+private fun formatBirthDateForServer(value: String): String? {
+    val digits = value.filter { it.isDigit() }
+    if (digits.length != 8) return value.trim().ifBlank { null }
+    return "${digits.substring(0, 4)}-${digits.substring(4, 6)}-${digits.substring(6, 8)}"
+}
+
+private val EmailRegex = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")
 
 @Composable
 fun CustomLoginScreen(
@@ -31,7 +39,7 @@ fun CustomLoginScreen(
     onForgotPassword: () -> Unit,
     onOpenDevHub: () -> Unit,
 ) {
-    val usernameState = rememberSaveable { mutableStateOf("") }
+    val emailState = rememberSaveable { mutableStateOf("") }
     val passwordState = rememberSaveable { mutableStateOf("") }
     val statusMessageState = rememberSaveable { mutableStateOf("") }
 
@@ -50,13 +58,13 @@ fun CustomLoginScreen(
     }
 
     CustomLoginLayout(
-        idValue = usernameState.value,
+        idValue = emailState.value,
         passwordValue = passwordState.value,
         isLoading = state is AuthUiState.Loading,
         statusMessage = statusMessageState.value,
-        onIdChange = { usernameState.value = it },
+        onIdChange = { emailState.value = it },
         onPasswordChange = { passwordState.value = it },
-        onLogin = { onLogin(usernameState.value.trim(), passwordState.value) },
+        onLogin = { onLogin(emailState.value.trim(), passwordState.value) },
         onGoSignup = onRegister,
         onForgotPassword = onForgotPassword,
         onOpenDevHub = onOpenDevHub,
@@ -106,6 +114,8 @@ fun CustomForgotPasswordScreen(
 fun CustomRegisterScreen(
     state: AuthUiState,
     onRegister: (RegisterReq, String) -> Unit,
+    onRegisterCompleted: (String) -> Unit,
+    onResetAuthState: () -> Unit,
     onBack: () -> Unit,
 ) {
     val stepState = rememberSaveable { mutableIntStateOf(0) }
@@ -126,19 +136,40 @@ fun CustomRegisterScreen(
     val notificationMinuteState = rememberSaveable { mutableIntStateOf(30) }
     val consentCheckedState = rememberSaveable { mutableStateOf(false) }
     val localErrorState = rememberSaveable { mutableStateOf("") }
+    val remoteErrorState = rememberSaveable { mutableStateOf("") }
 
-    val remoteError = (state as? AuthUiState.Error)?.msg.orEmpty()
-    val statusMessage = localErrorState.value.ifBlank { remoteError }
-
-    fun clearError() {
-        if (localErrorState.value.isNotBlank()) localErrorState.value = ""
+    val statusMessage = localErrorState.value.ifBlank { remoteErrorState.value }
+    val purposeLabel = when (purposeState.value) {
+        "steady" -> "꾸준히 일기 써보기"
+        "mood" -> "나의 기분을 정리하기"
+        else -> "오늘 있었던 일을 정리하기"
     }
 
-    LaunchedEffect(localErrorState.value) {
-        if (localErrorState.value.isBlank()) return@LaunchedEffect
-        delay(2000)
-        if (localErrorState.value.isNotBlank()) {
-            localErrorState.value = ""
+    fun dismissStatus() {
+        if (localErrorState.value.isNotBlank()) localErrorState.value = ""
+        if (remoteErrorState.value.isNotBlank()) remoteErrorState.value = ""
+    }
+
+    fun clearError() {
+        dismissStatus()
+    }
+
+    LaunchedEffect(state) {
+        when (state) {
+            is AuthUiState.Error -> remoteErrorState.value = state.msg
+            is AuthUiState.Success -> {
+                dismissStatus()
+                stepState.intValue = 6
+            }
+            else -> Unit
+        }
+    }
+
+    LaunchedEffect(localErrorState.value, remoteErrorState.value) {
+        if (statusMessage.isBlank()) return@LaunchedEffect
+        delay(3000)
+        if (statusMessage.isNotBlank()) {
+            dismissStatus()
         }
     }
 
@@ -159,12 +190,15 @@ fun CustomRegisterScreen(
                 localErrorState.value = when {
                     usernameState.value.isBlank() || passwordState.value.isBlank() || passwordConfirmState.value.isBlank() || nicknameState.value.isBlank() -> "모든 항목을 입력해 주세요."
                     usernameState.value.length < 3 -> "아이디는 3자 이상이어야 합니다."
+                    usernameState.value.trim().length > 30 -> "아이디는 30자 이하여야 합니다."
+                    nicknameState.value.trim().length > 30 -> "닉네임은 30자 이하여야 합니다."
                     passwordState.value.length < 6 -> "비밀번호는 6자 이상이어야 합니다."
                     passwordState.value != passwordConfirmState.value -> "비밀번호 확인이 일치하지 않습니다."
                     else -> ""
                 }
                 if (localErrorState.value.isBlank()) stepState.intValue = 1
             },
+            onStatusDismiss = ::dismissStatus,
         )
 
         1 -> SignupStep2Screen(
@@ -184,13 +218,18 @@ fun CustomRegisterScreen(
             onNext = {
                 localErrorState.value = when {
                     emailState.value.isBlank() -> "이메일을 입력해주세요."
+                    !EmailRegex.matches(emailState.value.trim()) -> "이메일 형식이 올바르지 않습니다."
+                    emailState.value.trim().length > 30 -> "이메일은 30자 이하여야 합니다."
                     birthDateState.value.isBlank() -> "생년월일을 입력해주세요."
                     !birthDateState.value.matches(Regex("\\d{8}")) -> "생년월일이 유효하지 않습니다."
                     genderState.value.isBlank() -> "성별을 선택해주세요."
+                    jobState.value.trim().length > 30 -> "직업은 30자 이하여야 합니다."
+                    regionState.value.trim().length > 100 -> "지역은 100자 이하여야 합니다."
                     else -> ""
                 }
                 if (localErrorState.value.isBlank()) stepState.intValue = 2
             },
+            onStatusDismiss = ::dismissStatus,
         )
 
         2 -> SignupStep3Screen(
@@ -203,6 +242,7 @@ fun CustomRegisterScreen(
                 localErrorState.value = if (purposeState.value.isBlank()) "목적을 선택해주세요." else ""
                 if (localErrorState.value.isBlank()) stepState.intValue = 3
             },
+            onStatusDismiss = ::dismissStatus,
         )
 
         3 -> SignupStep4Screen(
@@ -226,6 +266,7 @@ fun CustomRegisterScreen(
                 }
                 if (localErrorState.value.isBlank()) stepState.intValue = 4
             },
+            onStatusDismiss = ::dismissStatus,
         )
 
         4 -> SignupStep5Screen(
@@ -252,35 +293,33 @@ fun CustomRegisterScreen(
             onPrev = { stepState.intValue = 4 },
             onNext = {
                 localErrorState.value = if (!consentCheckedState.value) "개인정보 수집 동의가 필요합니다." else ""
-                if (localErrorState.value.isBlank()) stepState.intValue = 6
+                if (localErrorState.value.isBlank()) {
+                    onRegister(
+                        RegisterReq(
+                            username = usernameState.value.trim(),
+                            email = emailState.value.trim(),
+                            password = passwordState.value,
+                            name = nicknameState.value.trim(),
+                            nickname = nicknameState.value.trim(),
+                            birthDate = formatBirthDateForServer(birthDateState.value),
+                            gender = displayGenderToServer(genderState.value),
+                            job = jobState.value.trim().ifBlank { null },
+                            region = regionState.value.trim().ifBlank { null },
+                        ),
+                        purposeLabel,
+                    )
+                }
             },
+            onStatusDismiss = ::dismissStatus,
         )
 
         else -> SignupCompleteScreen(
             isLoading = state is AuthUiState.Loading,
             onPrev = { stepState.intValue = 5 },
             onComplete = {
-                if (localErrorState.value.isBlank()) {
-                    onRegister(
-                        RegisterReq(
-                            username = usernameState.value.trim(),
-                            password = passwordState.value,
-                            passwordConfirm = passwordConfirmState.value,
-                            name = nicknameState.value.trim(),
-                            nickname = nicknameState.value.trim(),
-                            birthDate = birthDateState.value.trim().ifBlank { null },
-                            gender = displayGenderToServer(genderState.value),
-                            job = jobState.value.trim().ifBlank { null },
-                            region = regionState.value.trim().ifBlank { null },
-                        ),
-                        when (purposeState.value) {
-                            "steady" -> "꾸준히 일기 써보기"
-                            "mood" -> "나의 기분을 정리하기"
-                            else -> "오늘 있었던 일을 정리하기"
-                        },
-                    )
-                }
-            },
+                onResetAuthState()
+                onRegisterCompleted(purposeLabel)
+            }
         )
     }
 }

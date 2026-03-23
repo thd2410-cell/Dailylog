@@ -14,19 +14,19 @@ import java.time.YearMonth
 class DiaryRepository(
     private val api: ApiService,
 ) {
-    suspend fun getTodayEntry(): DiaryEntryRes = api.diaryToday().requireData()
+    suspend fun getTodayEntry(): DiaryEntryRes = api.diaryToday().requireData().normalized()
 
-    suspend fun getEntryById(entryId: String): DiaryEntryRes = api.diaryById(entryId).requireData()
+    suspend fun getEntryById(entryId: String): DiaryEntryRes = api.diaryById(entryId).requireData().normalized()
 
     suspend fun editDiary(entryId: String, req: DiaryEditReq): DiaryEntryRes {
-        return api.editDiary(entryId, req).requireData()
+        return api.editDiary(entryId, req).requireData().normalized()
     }
 
     suspend fun archiveDiary(entryId: String) {
         api.archiveDiary(entryId).requireSuccess()
     }
 
-    suspend fun getPhotos(entryId: String): List<DiaryPhotoRes> = api.getPhotos(entryId).requireData()
+    suspend fun getPhotos(entryId: String): List<DiaryPhotoRes> = api.getPhotos(entryId).requireData().map { it.normalized() }
 
     suspend fun uploadPhoto(
         entryId: String,
@@ -34,7 +34,7 @@ class DiaryRepository(
         sortOrder: Int = 0,
         rotation: Int = 0,
     ): DiaryPhotoRes {
-        return api.uploadPhoto(entryId, file, sortOrder, rotation).requireData()
+        return api.uploadPhoto(entryId, file, sortOrder, rotation).requireData().normalized()
     }
 
     suspend fun deletePhoto(entryId: String, photoId: String) {
@@ -71,5 +71,16 @@ class DiaryRepository(
             dominantEmotion = dominantEmotion ?: "neutral",
             wellnessMetrics = if (wellnessMetrics.isNotEmpty()) wellnessMetrics else wellnessScores,
         )
+    }
+
+    private fun DiaryEntryRes.normalized(): DiaryEntryRes {
+        return copy(
+            content = content.ifBlank { body },
+            photos = photos.map { it.normalized() },
+        )
+    }
+
+    private fun DiaryPhotoRes.normalized(): DiaryPhotoRes {
+        return copy(url = url.ifBlank { imageUrl })
     }
 }

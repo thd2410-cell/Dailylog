@@ -57,6 +57,7 @@ fun DiaryWriteScreen(
     val requiredProgressCount = 5
     var progressCount by remember { mutableIntStateOf(0) }
     var skipRemaining by remember { mutableIntStateOf(maxSkips) }
+    var isAnswering by remember { androidx.compose.runtime.mutableStateOf(false) }
     val catFace = androidx.compose.runtime.remember {
         resolveDiaryWriteDrawableId("diary_cat_face", R.drawable.diary_cat_face)
     }
@@ -189,6 +190,20 @@ fun DiaryWriteScreen(
         )
 
         LabelButton(
+            label = if (isAnswering) "답변종료" else "답변시작",
+            x = sx(143f),
+            y = sy(705f),
+            width = sx(104f),
+            height = sy(37f),
+            enabled = progressCount < totalQuestions && !isLoadingQuestion,
+            backgroundColor = if (isAnswering) Color(0xFFE18E8A) else Color(0xFFF1D0A9),
+            disabledBackgroundColor = if (isAnswering) Color(0xFFE6C1BE) else Color(0xFFE3D5C6),
+            contentColor = if (isAnswering) Color(0xFF7A1F1A) else Color(0xFF4F3C2C),
+            disabledContentColor = if (isAnswering) Color(0xFFB07E79) else Color(0xFF9F8A76),
+            onClick = { isAnswering = !isAnswering },
+        )
+
+        LabelButton(
             label = "완료",
             x = sx(285f),
             y = sy(705f),
@@ -240,6 +255,10 @@ private fun LabelButton(
     width: Dp,
     height: Dp,
     enabled: Boolean = true,
+    backgroundColor: Color = Color(0xFFF1D0A9),
+    disabledBackgroundColor: Color = Color(0xFFE3D5C6),
+    contentColor: Color = Color(0xFF4F3C2C),
+    disabledContentColor: Color = Color(0xFF9F8A76),
     onClick: () -> Unit,
 ) {
     Box(
@@ -248,7 +267,7 @@ private fun LabelButton(
             .width(width)
             .height(height)
             .clip(RoundedCornerShape(8.dp))
-            .background(if (enabled) Color(0xFFF1D0A9) else Color(0xFFE3D5C6))
+            .background(if (enabled) backgroundColor else disabledBackgroundColor)
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -259,7 +278,7 @@ private fun LabelButton(
     ) {
         Text(
             text = label,
-            color = if (enabled) Color(0xFF4F3C2C) else Color(0xFF9F8A76),
+            color = if (enabled) contentColor else disabledContentColor,
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.Bold,

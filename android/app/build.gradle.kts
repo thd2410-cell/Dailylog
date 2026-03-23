@@ -57,8 +57,8 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            // Fix 2: 에뮬레이터 주소는 debug에서만 사용
-            buildConfigField("String", "API_BASE_URL", "\"http://192.168.100.106:8080/\"")
+            // Android emulator accesses the host machine via 10.0.2.2.
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
         }
         release {
             isMinifyEnabled = true

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import android.widget.NumberPicker
@@ -82,21 +83,59 @@ private val WellnessKo = mapOf(
 )
 private val EkmanKo = mapOf(
     "anger"     to "분노",
+    "angry"     to "분노",
     "disgust"   to "혐오",
     "fear"      to "두려움",
+    "fearful"   to "두려움",
     "happiness" to "행복",
+    "happy"     to "행복",
     "sadness"   to "슬픔",
+    "sad"       to "슬픔",
     "surprise"  to "놀람",
+    "surprised" to "놀람",
     "neutral"   to "평범",
 )
-private fun ekmanEmoji(emotion: String) = when (emotion) {
-    "anger"     -> "😡"
-    "disgust"   -> "🤢"
-    "fear"      -> "😨"
-    "happiness" -> "😊"
-    "sadness"   -> "😢"
-    "surprise"  -> "😮"
-    else        -> "😐"
+
+private fun emotionIconRes(emotion: String): Int? = when (emotion.lowercase()) {
+    "anger", "angry" -> R.drawable.emotion_angry
+    "disgust" -> R.drawable.emotion_disgust
+    "fear", "fearful" -> R.drawable.emotion_fearful
+    "happiness", "happy", "joy" -> R.drawable.emotion_happy
+    "sadness", "sad" -> R.drawable.emotion_sad
+    "surprise", "surprised" -> R.drawable.emotion_surprised
+    else -> null
+}
+
+private fun fallbackEmotionEmoji(emotion: String) = when (emotion.lowercase()) {
+    "anger", "angry" -> "😡"
+    "disgust" -> "🤢"
+    "fear", "fearful" -> "😨"
+    "happiness", "happy", "joy" -> "😊"
+    "sadness", "sad" -> "😢"
+    "surprise", "surprised" -> "😮"
+    else -> "😐"
+}
+
+@Composable
+private fun EmotionIcon(
+    emotion: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val iconRes = emotionIconRes(emotion)
+    if (iconRes != null) {
+        Image(
+            painter = painterResource(id = iconRes),
+            contentDescription = emotion,
+            modifier = modifier.size(size),
+        )
+    } else {
+        Text(
+            text = fallbackEmotionEmoji(emotion),
+            fontSize = (size.value * 0.75f).sp,
+            modifier = modifier,
+        )
+    }
 }
 
 private fun genderToDisplay(value: String) = when (value.lowercase()) {
@@ -334,7 +373,9 @@ fun RegisterScreen(
                     if (!validatePage()) return@Button
                     if (page < 4) { page++ } else {
                         onRegister(RegisterReq(
-                            username = username, password = password, passwordConfirm = passwordConfirm,
+                            username = username,
+                            email = email,
+                            password = password,
                             name = nickname, nickname = nickname,
                             birthDate = birthday.ifBlank { null },
                             gender = gender.ifBlank { "OTHER" },
@@ -469,7 +510,7 @@ fun HomeScreen(
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(ekmanEmoji(todayEntry.dominantEmotion), fontSize = 24.sp)
+                                EmotionIcon(todayEntry.dominantEmotion, size = 24.dp)
                                 Spacer(Modifier.width(8.dp))
                                 Text(todayEntry.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -657,7 +698,7 @@ fun DiaryScreen(
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize().padding(padding)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(ekmanEmoji(entry.dominantEmotion), fontSize = 32.sp)
+                    EmotionIcon(entry.dominantEmotion, size = 32.dp)
                     Column {
                         Text(runCatching { LocalDate.parse(entry.createdAt.take(10)).format(DateTimeFormatter.ofPattern("M월 d일 EEEE", java.util.Locale.KOREAN)) }.getOrDefault(entry.createdAt.take(10)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(EkmanKo[entry.dominantEmotion] ?: entry.dominantEmotion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
@@ -933,7 +974,7 @@ fun CalendarScreen(
                     Box(Modifier.aspectRatio(1f).padding(2.dp).clip(CircleShape).background(when { isSelected -> MaterialTheme.colorScheme.primaryContainer; isToday -> MaterialTheme.colorScheme.secondaryContainer; else -> Color.Transparent }).clickable { selectedDate = dateStr; onDay(dateStr) }, contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(day.toString(), style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal))
-                            if (hasEntry) Text(ekmanEmoji(emotion), fontSize = 10.sp)
+                            if (hasEntry) EmotionIcon(emotion, size = 12.dp)
                         }
                     }
                 }
@@ -1616,6 +1657,7 @@ private val PreviewCalendarDay = CalendarDayRes(
 
 private val PreviewProfile = ProfileRes(
     userId = "user-1",
+    email = "preview@example.com",
     username = "dailylog_user",
     nickname = "하루",
     name = "홍길동",
@@ -1624,8 +1666,11 @@ private val PreviewProfile = ProfileRes(
     job = "개발자",
     region = "서울",
     createdAt = "2026-01-01T00:00:00",
-    purposes = listOf("꾸준히 일기 써보기"),
-    interests = listOf("독서", "러닝"),
+    purposes = listOf(CommonCodeRes(codeId = "steady", codeName = "꾸준히 일기 써보기")),
+    interests = listOf(
+        CommonCodeRes(codeId = "book", codeName = "독서"),
+        CommonCodeRes(codeId = "run", codeName = "러닝"),
+    ),
 )
 
 private val PreviewInsightGraph = InsightGraphRes(

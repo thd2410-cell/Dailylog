@@ -63,6 +63,7 @@ fun SignupStep4Screen(
     statusMessage: String,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onStatusDismiss: () -> Unit,
 ) {
     MaterialTheme {
         Box(
@@ -81,6 +82,7 @@ fun SignupStep4Screen(
                     statusMessage = statusMessage,
                     onPrev = onPrev,
                     onNext = onNext,
+                    onStatusDismiss = onStatusDismiss,
                 )
             }
         }
@@ -97,6 +99,7 @@ private fun SignupStep4Stage(
     statusMessage: String,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onStatusDismiss: () -> Unit,
 ) {
     val baseStageHeight = stageWidth * (SignupStep4HeightPx / SignupStep4WidthPx)
     val chipTextSize = fontScale(17f, stageWidth)
@@ -180,6 +183,7 @@ private fun SignupStep4Stage(
             message = statusMessage,
             width = sx(285f),
             textSize = fontScale(20f, stageWidth),
+            onDismiss = onStatusDismiss,
         )
 
         if (isLoading) {
@@ -292,5 +296,6 @@ private fun SignupStep4ScreenPreview() {
         statusMessage = "",
         onPrev = {},
         onNext = {},
+        onStatusDismiss = {},
     )
 }

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.*
 import androidx.work.*
 import com.dailylog.data.remote.api.RetrofitProvider  // Fix 8: import 추가
-import com.dailylog.data.remote.dto.BulkEventsReq
 import com.dailylog.data.remote.dto.EventItem
 import com.dailylog.data.remote.dto.requireSuccess
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +51,7 @@ class EventSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
         if (pending.isEmpty()) return@withContext Result.success()
 
         return@withContext try {
-            val req = BulkEventsReq(pending.map { e ->
+            val req = pending.map { e ->
                 EventItem(
                     idempotencyKey = e.idempotencyKey,
                     timestamp      = e.timestamp,
@@ -62,7 +61,7 @@ class EventSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     // Fix 7: JSONObject로 Map 복원 (kotlinx.serialization은 Map<String,Any> 미지원)
                     payload        = jsonToMap(e.payloadJson),
                 )
-            })
+            }
             api.eventsBulk(req).requireSuccess()
             db.offlineEventDao().markSynced(pending.map { it.idempotencyKey })
             db.offlineEventDao().clearSynced()

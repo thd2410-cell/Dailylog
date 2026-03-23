@@ -3,8 +3,8 @@ package com.dailylog.data.repository
 import android.content.Context
 import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.dto.FeedbackRes
+import com.dailylog.data.remote.dto.RecItem
 import com.dailylog.data.remote.dto.RateReq
-import com.dailylog.data.remote.dto.requireData
 import com.dailylog.data.remote.dto.requireSuccess
 import com.dailylog.data.worker.OfflineQueue
 
@@ -14,7 +14,27 @@ class FeedbackRepository(
 ) {
     private val appContext = context.applicationContext
 
-    suspend fun loadToday(): FeedbackRes = api.feedbackToday().requireData()
+    suspend fun loadToday(): FeedbackRes {
+        val envelope = api.feedbackToday()
+        if (!envelope.success) {
+            throw IllegalStateException(envelope.error?.message?.ifBlank { null } ?: "피드백 로딩 실패")
+        }
+        val data = envelope.data ?: return FeedbackRes()
+        val synthesizedRecommendations = if (data.recommendations.isNotEmpty() || data.title.isBlank()) {
+            data.recommendations
+        } else {
+            listOf(
+                RecItem(
+                    activityId = data.activityId,
+                    title = data.title,
+                    desc = data.description,
+                    targetAxis = data.selectedAxis,
+                    itemId = data.activityId.takeIf { it != 0 }?.toString().orEmpty(),
+                )
+            )
+        }
+        return data.copy(recommendations = synthesizedRecommendations)
+    }
 
     suspend fun trackItemChosen(userId: String, recId: String, itemId: String) {
         OfflineQueue.enqueue(

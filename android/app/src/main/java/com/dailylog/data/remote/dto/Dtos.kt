@@ -27,8 +27,8 @@ fun ApiEnvelope<*>.requireSuccess() {
 // ── Auth ──────────────────────────────────────────────────────────────────────
 data class RegisterReq(
     val username: String,
+    val email: String,
     val password: String,
-    val passwordConfirm: String,
     val name: String,
     val nickname: String? = null,
     val birthDate: String? = null,   // "YYYY-MM-DD"
@@ -47,8 +47,17 @@ data class LoginRes(
     val onboardingDone: Boolean = false,
 )
 
+data class CommonCodeRes(
+    val codeId: String = "",
+    val groupCode: String = "",
+    val codeName: String = "",
+    val sortOrder: Int? = null,
+    val isUse: Boolean? = null,
+)
+
 data class ProfileRes(
     val userId: String,
+    val email: String = "",
     val username: String,
     val nickname: String,
     val name: String,
@@ -56,9 +65,9 @@ data class ProfileRes(
     val birthDate: String? = null,
     val job: String? = null,
     val region: String? = null,
-    val createdAt: String,
-    val purposes: List<String> = emptyList(),
-    val interests: List<String> = emptyList(),
+    val createdAt: String = "",
+    val purposes: List<CommonCodeRes> = emptyList(),
+    val interests: List<CommonCodeRes> = emptyList(),
 )
 data class ProfileUpdateReq(
     val nickname: String? = null,
@@ -73,11 +82,11 @@ data class ChangePasswordReq(val currentPassword: String, val newPassword: Strin
 data class OnboardingReq(val purposeCodeIds: List<String>, val interestCodeIds: List<String>)
 
 // ── Checkin ───────────────────────────────────────────────────────────────────
-data class StartCheckinReq(val dateLocal: String, val mode: String = "default")
+data class StartCheckinReq(val dateLocal: String)
 data class StartCheckinRes(val sessionId: String, val entryId: String? = null, val status: String, val turnCount: Int, val turnLimit: Int)
 data class AnswerReq(val sessionId: String, val slot: String, val questionText: String, val answerPayload: Map<String, Any>)
 data class AnswerRes(val ok: Boolean, val turnCount: Int, val status: String, val filledCount: Int = 0)
-data class FinishReq(val sessionId: String, val ragSnippets: List<String> = emptyList(), val stylePrefs: Map<String, String> = mapOf("tone" to "warm"))
+data class FinishReq(val sessionId: String)
 
 data class NextQuestionRes(
     val type: String,
@@ -135,6 +144,7 @@ data class FinishRes(val entryId: String, val diary: DiaryData)
 data class DiaryPhotoRes(
     val photoId: String,
     val url: String,
+    val imageUrl: String = "",
     val sortOrder: Int = 0,
     val displayOrder: Int = 0,
     val uploadedAt: String = "",
@@ -148,6 +158,7 @@ data class DiaryEntryRes(
     val entryId: String,
     val title: String,
     val content: String,
+    val body: String = "",
     val tags: List<String> = emptyList(),
     val moodVector: Map<String, Double> = emptyMap(),
     val dominantEmotion: String = "neutral",
@@ -264,8 +275,8 @@ data class CalendarMonthItemRes(
 
 data class CalendarDayRes(
     val date: String,
-    val diaries: List<DiaryEntryRes>,
-    val events: List<CalendarEventRes>,
+    val diaries: List<DiaryEntryRes> = emptyList(),
+    val events: List<CalendarEventRes> = emptyList(),
 )
 
 // CalendarEvent (하위 호환 — todo_items를 같은 형식으로 반환)
@@ -301,5 +312,4 @@ data class EventItem(
     val modelVersion: String? = null,
     val payload: Map<String, Any> = emptyMap(),
 )
-data class BulkEventsReq(val events: List<EventItem>)
 data class BulkEventsRes(val inserted: Int, val skipped: Int)

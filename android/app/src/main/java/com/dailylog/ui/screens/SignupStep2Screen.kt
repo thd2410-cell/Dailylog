@@ -71,6 +71,7 @@ fun SignupStep2Screen(
     onRegionChange: (String) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onStatusDismiss: () -> Unit,
 ) {
     MaterialTheme {
         Box(
@@ -98,6 +99,7 @@ fun SignupStep2Screen(
                     onRegionChange = onRegionChange,
                     onPrev = onPrev,
                     onNext = onNext,
+                    onStatusDismiss = onStatusDismiss,
                 )
             }
         }
@@ -121,6 +123,7 @@ private fun SignupStep2Stage(
     onRegionChange: (String) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onStatusDismiss: () -> Unit,
 ) {
     val stageHeight = stageWidth * (SignupStep2HeightPx / SignupStep2WidthPx)
     val labelSize = fontScale(22f, stageWidth)
@@ -245,6 +248,7 @@ private fun SignupStep2Stage(
             width = sx(285f),
             textSize = fontScale(20f, stageWidth),
             textColor = SignupStatusColor,
+            onDismiss = onStatusDismiss,
         )
 
         if (isLoading) {
@@ -543,5 +547,6 @@ private fun SignupStep2ScreenPreview() {
         onRegionChange = {},
         onPrev = {},
         onNext = {},
+        onStatusDismiss = {},
     )
 }

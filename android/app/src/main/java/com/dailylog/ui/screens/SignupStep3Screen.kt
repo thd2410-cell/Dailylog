@@ -54,6 +54,7 @@ fun SignupStep3Screen(
     isLoading: Boolean,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onStatusDismiss: () -> Unit,
 ) {
     MaterialTheme {
         Box(
@@ -72,6 +73,7 @@ fun SignupStep3Screen(
                     isLoading = isLoading,
                     onPrev = onPrev,
                     onNext = onNext,
+                    onStatusDismiss = onStatusDismiss,
                 )
             }
         }
@@ -93,6 +95,7 @@ fun SignupStep3Screen(
         isLoading = isLoading,
         onPrev = onPrev,
         onNext = onNext,
+        onStatusDismiss = {},
     )
 }
 
@@ -105,6 +108,7 @@ private fun SignupStep3Stage(
     isLoading: Boolean,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onStatusDismiss: () -> Unit,
 ) {
     val baseStageHeight = stageWidth * (SignupStep3HeightPx / SignupStep3WidthPx)
     val verticalScale = 1f
@@ -207,6 +211,7 @@ private fun SignupStep3Stage(
             message = statusMessage,
             width = sx(285f),
             textSize = fontScale(20f, stageWidth),
+            onDismiss = onStatusDismiss,
         )
 
         SignupStepNavButton(
@@ -343,5 +348,6 @@ private fun SignupStep3ScreenPreview() {
         isLoading = false,
         onPrev = {},
         onNext = {},
+        onStatusDismiss = {},
     )
 }

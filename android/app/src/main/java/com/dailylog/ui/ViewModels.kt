@@ -91,11 +91,10 @@ class AuthViewModel(
     private fun parseError(e: Exception, fallback: String): String {
         val msg = e.message ?: fallback
         return when {
-            "409" in msg || "username_already_exists" in msg  -> "이미 사용 중인 아이디입니다."
-            "401" in msg || "invalid_credentials" in msg      -> "아이디 또는 비밀번호가 올바르지 않습니다."
-            "passwords_do_not_match" in msg                   -> "비밀번호가 일치하지 않습니다."
-            "400" in msg                                       -> "입력값을 확인해주세요."
-            else                                               -> fallback
+            "409" in msg || "USER_ALREADY_EXISTS" in msg || "User already exists" in msg -> "이미 사용 중인 이메일입니다."
+            "401" in msg || "invalid_credentials" in msg      -> "이메일 또는 비밀번호가 올바르지 않습니다."
+            "400" in msg                                       -> msg
+            else                                               -> msg
         }
     }
 }

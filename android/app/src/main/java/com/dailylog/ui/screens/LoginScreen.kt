@@ -199,7 +199,7 @@ fun LoginScreen(
         AuthInputField(
             value = idValue,
             onValueChange = onIdChange,
-            placeholder = "ID",
+            placeholder = "이메일",
             textSize = ssp(24f, 19.2f, 26.4f),
             borderWidth = sx(4f).coerceAtLeast(2.dp),
             cornerRadius = sx(9f),

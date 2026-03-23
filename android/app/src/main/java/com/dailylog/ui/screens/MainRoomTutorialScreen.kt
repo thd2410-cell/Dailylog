@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -77,6 +78,7 @@ private data class HomeTutorialStep(
     val bubbleX: Float,
     val bubbleY: Float,
     val bubbleWidth: Float,
+    val connectorInsetFraction: Float = 0.18f,
     val description: String,
 )
 
@@ -101,6 +103,7 @@ private val HomeTutorialSteps = listOf(
         bubbleX = 74f,
         bubbleY = 352f,
         bubbleWidth = 236f,
+        connectorInsetFraction = 0.5f,
         description = "일기장을 누르면 최근 일기를\n빠르게 확인할 수 있습니다.",
     ),
     HomeTutorialStep(
@@ -123,6 +126,7 @@ private val HomeTutorialSteps = listOf(
         bubbleX = 84f,
         bubbleY = 160f,
         bubbleWidth = 218f,
+        connectorInsetFraction = 0.38f,
         description = "오른쪽 위 버튼으로 메뉴를 열면\n프로필과 주요 기능으로 이동할 수 있습니다.",
     ),
 )
@@ -458,14 +462,24 @@ private fun TutorialBubble(
             val bubbleTop = with(density) { bubbleY.toPx() }
             val bubbleWidthPx = with(density) { bubbleWidth.toPx() }
             val bubbleHeightPx = with(density) { bubbleHeight.toPx() }
-            val start = Offset(
-                x = size.width * ((step.x + (step.width * 0.52f)) / tutorialCanvasWidth),
-                y = size.height * ((step.y + (step.height * 0.32f)) / tutorialCanvasHeight),
+            val targetRect = Rect(
+                left = size.width * (step.x / tutorialCanvasWidth),
+                top = size.height * (step.y / tutorialCanvasHeight),
+                right = size.width * ((step.x + step.width) / tutorialCanvasWidth),
+                bottom = size.height * ((step.y + step.height) / tutorialCanvasHeight),
             )
-            val end = Offset(
-                x = bubbleLeft + (bubbleWidthPx * 0.30f),
-                y = bubbleTop + bubbleHeightPx,
+            val bubbleRect = Rect(
+                left = bubbleLeft,
+                top = bubbleTop,
+                right = bubbleLeft + bubbleWidthPx,
+                bottom = bubbleTop + bubbleHeightPx,
             )
+            val start = insetTowardCenter(
+                point = nearestEdgePoint(targetRect, bubbleRect.center),
+                rect = targetRect,
+                fraction = step.connectorInsetFraction,
+            )
+            val end = nearestEdgePoint(bubbleRect, targetRect.center)
 
             drawLine(
                 color = tutorialBubbleColor,
@@ -518,6 +532,34 @@ private fun TutorialBubble(
             )
         }
     }
+}
+
+private fun nearestEdgePoint(rect: Rect, target: Offset): Offset {
+    val clampedX = target.x.coerceIn(rect.left, rect.right)
+    val clampedY = target.y.coerceIn(rect.top, rect.bottom)
+    val candidates = listOf(
+        Offset(clampedX, rect.top),
+        Offset(clampedX, rect.bottom),
+        Offset(rect.left, clampedY),
+        Offset(rect.right, clampedY),
+    )
+    return candidates.minByOrNull { candidate ->
+        val dx = candidate.x - target.x
+        val dy = candidate.y - target.y
+        (dx * dx) + (dy * dy)
+    } ?: rect.center
+}
+
+private fun insetTowardCenter(
+    point: Offset,
+    rect: Rect,
+    fraction: Float,
+): Offset {
+    val center = rect.center
+    return Offset(
+        x = point.x + ((center.x - point.x) * fraction),
+        y = point.y + ((center.y - point.y) * fraction),
+    )
 }
 
 private fun createWobbleRectPath(

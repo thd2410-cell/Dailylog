@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.dailylog.R
+import com.dailylog.data.remote.dto.CommonCodeRes
 import com.dailylog.data.remote.dto.ProfileRes
 import com.dailylog.ui.ProfileDashboardData
 import com.dailylog.ui.ProfileFilterColors
@@ -607,6 +608,7 @@ private fun chartColor(key: String): Color = Color(ProfileFilterColors[key] ?: 0
 
 private val PreviewProfile = ProfileRes(
     userId = "user-1",
+    email = "preview@example.com",
     username = "preview_user",
     nickname = "김싸피",
     name = "김싸피",
@@ -615,8 +617,11 @@ private val PreviewProfile = ProfileRes(
     job = "대학생",
     region = "서울",
     createdAt = "2026-03-17T09:00:00",
-    purposes = listOf("꾸준히 일기 써보기"),
-    interests = listOf("독서", "산책"),
+    purposes = listOf(CommonCodeRes(codeId = "steady", codeName = "꾸준히 일기 써보기")),
+    interests = listOf(
+        CommonCodeRes(codeId = "book", codeName = "독서"),
+        CommonCodeRes(codeId = "walk", codeName = "산책"),
+    ),
 )
 
 private val PreviewDashboard = ProfileDashboardData(
