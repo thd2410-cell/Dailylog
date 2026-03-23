@@ -57,6 +57,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import com.dailylog.R
 import com.dailylog.data.remote.dto.CommonCodeRes
 import com.dailylog.data.remote.dto.ProfileRes
@@ -92,13 +93,22 @@ fun CustomProfileScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds,
         )
+        Image(
+            painter = painterResource(id = R.drawable.back_icon1),
+            contentDescription = "뒤로가기",
+            modifier = Modifier
+                .zIndex(3f)
+                .padding(start = 12.dp, top = 18.dp)
+                .size(72.dp)
+                .clickable(onClick = onBack),
+        )
         when (profileState) {
             is ProfileUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Color(0xFFE5B84F))
             }
-            is ProfileUiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(text = profileState.msg, color = Color.White)
-            }
+            is ProfileUiState.Error -> ProfileErrorContent(
+                message = profileState.msg,
+            )
             is ProfileUiState.Ready -> ProfileContent(
                 profile = profileState.profile,
                 dashboard = dashboard,
@@ -112,6 +122,25 @@ fun CustomProfileScreen(
                 onBack = onBack,
             )
         }
+    }
+}
+
+@Composable
+private fun ProfileErrorContent(
+    message: String,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = message,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -132,16 +161,7 @@ private fun ProfileContent(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
-            Image(
-                painter = painterResource(id = R.drawable.back_icon1),
-                contentDescription = "뒤로가기",
-                modifier = Modifier
-                    .padding(start = 12.dp, top = 18.dp)
-                    .size(72.dp)
-                    .clickable(onClick = onBack),
-            )
-        }
+        item { Spacer(Modifier.height(82.dp)) }
         item {
             Box(
                 modifier = Modifier

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -42,11 +45,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dailylog.data.remote.SessionStore
 import com.dailylog.data.remote.api.RetrofitProvider
 import com.dailylog.data.remote.dto.DiaryEntryRes
-import com.dailylog.data.remote.dto.CalendarDayRes
-import com.dailylog.data.remote.dto.CalendarEventRes
-import com.dailylog.data.remote.dto.CalendarItem
-import com.dailylog.data.remote.dto.CommonCodeRes
-import com.dailylog.data.remote.dto.ProfileRes
 import com.dailylog.R
 import com.dailylog.data.repository.AuthRepository
 import com.dailylog.data.repository.CalendarRepository
@@ -79,8 +77,6 @@ import com.dailylog.ui.OnboardingScreen
 import com.dailylog.ui.OnboardingUiState
 import com.dailylog.ui.OnboardingViewModel
 import com.dailylog.ui.OnboardingViewModelFactory
-import com.dailylog.ui.ProfileDashboardData
-import com.dailylog.ui.ProfileGraphPoint
 import com.dailylog.ui.ProfileUiState
 import com.dailylog.ui.ProfileViewModel
 import com.dailylog.ui.ProfileViewModelFactory
@@ -95,8 +91,6 @@ import com.dailylog.ui.screens.CustomCalendarScreen
 import com.dailylog.ui.screens.CustomDiaryScreen
 import com.dailylog.ui.screens.CustomProfileEditScreen
 import com.dailylog.ui.screens.CustomProfileScreen
-import com.dailylog.ui.screens.DevHubDestination
-import com.dailylog.ui.screens.DevHubScreen
 import com.dailylog.ui.screens.DiaryEditScreen
 import com.dailylog.ui.screens.DiaryResultScreen
 import com.dailylog.ui.screens.DiaryWriteScreen
@@ -254,6 +248,10 @@ private fun DailyLogLoadingScreen(
                     fontWeight = FontWeight.Bold,
                     fontSize = 28.sp,
                 ),
+                textAlign = TextAlign.Start,
+                modifier = Modifier
+                    .offset(x = 5.dp, y = (-20).dp)
+                    .width(160.dp),
             )
         }
 
@@ -273,278 +271,9 @@ private fun DailyLogLoadingScreen(
 }
 
 private enum class AppScreen {
-    DEV_HUB, SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING,
-    HOME, HOME_TUTORIAL, CHECKIN, DIARY, DIARY_PREVIEW, DIARY_EDIT, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR,
-    PROFILE, PROFILE_PREVIEW, PROFILE_EDIT, PROFILE_EDIT_PREVIEW, INSIGHT_GRAPH,
-}
-
-private data class MockStoreUser(
-    val id: String,
-    val label: String,
-    val profile: ProfileRes,
-    val representativeEmotion: String,
-    val streakDays: Int,
-)
-
-private val mockStoreUsers = listOf(
-    MockStoreUser(
-        id = "user-a",
-        label = "스토어 유저 1",
-        profile = ProfileRes(
-            userId = "mock-user-a",
-            email = "user-a@example.com",
-            username = "jiwon_daily",
-            nickname = "박지원",
-            name = "박지원",
-            gender = "여",
-            birthDate = "1999-04-12",
-            job = "브랜드 디자이너",
-            region = "서울",
-            createdAt = "2026-03-17T09:00:00",
-            purposes = listOf(CommonCodeRes(codeId = "steady", codeName = "꾸준히 기록하기")),
-            interests = listOf(
-                CommonCodeRes(codeId = "exhibition", codeName = "전시"),
-                CommonCodeRes(codeId = "walk", codeName = "산책"),
-                CommonCodeRes(codeId = "photo", codeName = "사진"),
-            ),
-        ),
-        representativeEmotion = "joy",
-        streakDays = 14,
-    ),
-)
-
-private fun buildMockProfileDashboard(
-    user: MockStoreUser,
-    weekStart: LocalDate,
-    monthCursor: YearMonth,
-    weeklyFilters: List<String>,
-    monthlyFilters: List<String>,
-): ProfileDashboardData {
-    return ProfileDashboardData(
-        representativeEmotion = user.representativeEmotion,
-        streakDays = user.streakDays,
-        weeklyTitle = "${weekStart.monthValue}월 ${((weekStart.dayOfMonth + weekStart.withDayOfMonth(1).dayOfWeek.value - 2) / 7) + 1}주차",
-        monthlyTitle = "${monthCursor.year}년 ${monthCursor.monthValue}월",
-        weeklyPoints = (0..6).map { offset ->
-            ProfileGraphPoint(
-                date = weekStart.plusDays(offset.toLong()),
-                values = mapOf(
-                    "happy" to listOf(0.7f, 0.55f, 0.82f, 0.46f, 0.74f, 0.63f, 0.88f)[offset],
-                    "joy" to listOf(0.58f, 0.41f, 0.72f, 0.51f, 0.67f, 0.59f, 0.79f)[offset],
-                    "ease" to listOf(0.49f, 0.62f, 0.45f, 0.71f, 0.57f, 0.77f, 0.61f)[offset],
-                    "sad" to listOf(0.18f, 0.24f, 0.12f, 0.31f, 0.17f, 0.22f, 0.15f)[offset],
-                    "angry" to listOf(0.08f, 0.11f, 0.05f, 0.13f, 0.09f, 0.07f, 0.06f)[offset],
-                    "surprised" to listOf(0.22f, 0.19f, 0.26f, 0.21f, 0.29f, 0.18f, 0.24f)[offset],
-                    "fearful" to listOf(0.1f, 0.09f, 0.07f, 0.14f, 0.08f, 0.13f, 0.1f)[offset],
-                    "disgust" to listOf(0.03f, 0.05f, 0.02f, 0.06f, 0.04f, 0.03f, 0.02f)[offset],
-                    "stability" to listOf(0.61f, 0.66f, 0.58f, 0.69f, 0.63f, 0.74f, 0.67f)[offset],
-                    "achievement" to listOf(0.52f, 0.49f, 0.71f, 0.46f, 0.64f, 0.57f, 0.76f)[offset],
-                    "energy" to listOf(0.55f, 0.44f, 0.68f, 0.48f, 0.72f, 0.59f, 0.74f)[offset],
-                    "connection" to listOf(0.47f, 0.39f, 0.63f, 0.41f, 0.58f, 0.52f, 0.69f)[offset],
-                )
-            )
-        },
-        monthlyPoints = (1..monthCursor.lengthOfMonth()).map { day ->
-            val base = (((day % 6) + 3) / 10f).coerceIn(0.25f, 0.9f)
-            ProfileGraphPoint(
-                date = monthCursor.atDay(day),
-                values = mapOf(
-                    "happy" to base,
-                    "joy" to (base - 0.08f).coerceAtLeast(0.2f),
-                    "ease" to (0.95f - base / 2f).coerceIn(0.2f, 0.9f),
-                    "sad" to (0.45f - base / 3f).coerceIn(0.05f, 0.4f),
-                    "angry" to (0.25f - base / 4f).coerceIn(0.03f, 0.22f),
-                    "surprised" to (base - 0.18f).coerceIn(0.1f, 0.7f),
-                    "fearful" to (0.3f - base / 5f).coerceIn(0.04f, 0.22f),
-                    "disgust" to (0.12f - base / 8f).coerceIn(0.01f, 0.1f),
-                    "stability" to (0.88f - base / 3f).coerceIn(0.3f, 0.9f),
-                    "achievement" to (base - 0.04f).coerceIn(0.2f, 0.9f),
-                    "energy" to (base + 0.02f).coerceIn(0.2f, 0.92f),
-                    "connection" to (base - 0.1f).coerceIn(0.18f, 0.8f),
-                )
-            )
-        },
-        weeklyFilters = weeklyFilters,
-        monthlyFilters = monthlyFilters,
-    )
-}
-
-private fun toggleMockFilter(current: List<String>, key: String): List<String> {
-    if (key in current) return current - key
-    if (current.size >= 3) return current
-    return current + key
-}
-
-private fun sampleDiaryEntry(): DiaryEntryRes {
-    return DiaryEntryRes(
-        entryId = "sample-entry",
-        title = "샘플 일기",
-        content = "임시 페이지 확인용 일기입니다.",
-        tags = listOf("샘플", "테스트"),
-        dominantEmotion = "happiness",
-        ekmanEmotions = mapOf("happiness" to 0.8, "neutral" to 0.2),
-        wellnessMetrics = mapOf(
-            "stability" to 0.72,
-            "achievement" to 0.61,
-            "energy" to 0.55,
-            "connection" to 0.58,
-            "joy" to 0.76,
-            "ease" to 0.69,
-        ),
-        highlights = listOf("메인 화면 확인", "레이아웃 점검"),
-        challenges = listOf("임시 허브 구성"),
-        tomorrowAction = mapOf("text" to "원래 시작 흐름으로 복구하기"),
-        createdAt = "2026-03-15T09:00:00",
-        updatedAt = "2026-03-15T09:00:00",
-    )
-}
-
-private fun buildMockDiaryEntry(
-    date: LocalDate,
-    index: Int,
-    title: String,
-    content: String,
-    dominantEmotion: String,
-    tags: List<String>,
-    highlights: List<String>,
-    tomorrowAction: String,
-): DiaryEntryRes {
-    val metricSeed = 0.48 + (index % 5) * 0.06
-    return DiaryEntryRes(
-        entryId = "mock-user-a-entry-${date}",
-        title = title,
-        content = content,
-        tags = tags,
-        moodVector = mapOf(
-            "happy" to (metricSeed + 0.18).coerceAtMost(0.92),
-            "ease" to (metricSeed + 0.09).coerceAtMost(0.88),
-            "sad" to (0.24 - index * 0.01).coerceAtLeast(0.06),
-        ),
-        dominantEmotion = dominantEmotion,
-        ekmanEmotions = mapOf(
-            "happy" to (metricSeed + 0.18).coerceAtMost(0.92),
-            "sad" to (0.18 - index * 0.008).coerceAtLeast(0.04),
-        ),
-        wellnessMetrics = mapOf(
-            "stability" to metricSeed.coerceAtMost(0.9),
-            "achievement" to (metricSeed + 0.05).coerceAtMost(0.92),
-            "energy" to (metricSeed + 0.08).coerceAtMost(0.95),
-            "connection" to (metricSeed + 0.03).coerceAtMost(0.9),
-            "joy" to (metricSeed + 0.12).coerceAtMost(0.95),
-            "ease" to (metricSeed + 0.07).coerceAtMost(0.93),
-        ),
-        highlights = highlights,
-        challenges = listOf("작은 피로감 다독이기"),
-        tomorrowAction = mapOf("text" to tomorrowAction),
-        createdAt = "${date}T21:00:00",
-        updatedAt = "${date}T21:00:00",
-    )
-}
-
-private fun buildMockUserOneEntries(): List<DiaryEntryRes> {
-    val start = LocalDate.of(2026, 3, 5)
-    val titles = listOf(
-        "전시 포스터 시안 정리",
-        "산책하면서 정리한 생각",
-        "브랜드 레퍼런스 모으기",
-        "작은 성취가 있었던 날",
-        "회의 후 마음 다잡기",
-        "좋아하는 색을 오래 본 하루",
-        "집중이 잘 됐던 오전",
-        "커피 한 잔으로 환기한 오후",
-        "관찰이 잘된 날의 기록",
-        "디자인 피드백을 소화한 날",
-        "리듬을 다시 찾은 하루",
-        "감정이 차분했던 저녁",
-        "작은 산책이 준 안정감",
-        "꾸준함이 보인 오늘",
-    )
-    val emotions = listOf(
-        "joy", "ease", "happy", "joy", "ease", "happy", "joy",
-        "ease", "happy", "joy", "ease", "happy", "joy", "happy",
-    )
-    val contents = listOf(
-        "전시 포스터 시안을 다듬으면서 화면의 균형을 오래 바라봤다. 작은 정렬 하나가 인상을 크게 바꾼다는 걸 다시 느꼈다.",
-        "점심 이후 가볍게 산책을 했더니 답답했던 생각이 많이 풀렸다. 복잡했던 우선순위가 정리되는 느낌이었다.",
-        "브랜드 레퍼런스를 모으며 내가 좋아하는 톤이 분명해졌다. 차분하지만 지나치게 무겁지 않은 방향을 계속 붙잡고 싶다.",
-        "해야 할 일을 미루지 않고 끝낸 덕분에 마음이 한결 가벼웠다. 오늘은 작지만 분명한 성취가 있었다.",
-        "회의에서 받은 피드백을 처음엔 어렵게 느꼈지만, 하나씩 풀어보니 고칠 방향이 선명해졌다.",
-        "좋아하는 색 조합을 오래 보다 보니 작업 의욕이 살아났다. 눈이 편안한 화면이 주는 힘이 있다.",
-        "오전 시간에 방해 없이 집중해서 중요한 수정 사항을 많이 끝냈다. 몰입이 잘되는 리듬을 다시 확인했다.",
-        "커피를 마시며 잠깐 쉬고 나니 다시 화면이 보이기 시작했다. 쉬는 시간을 아끼지 않는 게 더 도움이 됐다.",
-        "오늘은 사람들의 반응을 유심히 관찰했다. 왜 어떤 화면은 편안하게 느껴지는지 감각적으로 이해한 하루였다.",
-        "피드백을 바로 방어하지 않고 듣는 연습을 했다. 덕분에 다음 수정 방향을 담담하게 잡을 수 있었다.",
-        "오전과 오후의 리듬 차이를 인정하니 무리하지 않게 됐다. 내 템포를 지키는 게 오히려 생산적이었다.",
-        "저녁엔 억지로 더 하지 않고, 오늘의 감정을 차분히 정리했다. 조용한 시간이 마음을 안정시켰다.",
-        "짧은 산책만으로도 몸의 긴장이 꽤 풀렸다. 생각보다 작은 루틴이 오래 가는 힘이 된다.",
-        "3월 초부터 매일 기록을 쌓은 덕분에 오늘은 스스로를 조금 믿게 됐다. 꾸준함이 눈에 보이는 날이다.",
-    )
-
-    return (0 until 14).map { index ->
-        val date = start.plusDays(index.toLong())
-        buildMockDiaryEntry(
-            date = date,
-            index = index,
-            title = titles[index],
-            content = contents[index],
-            dominantEmotion = emotions[index],
-            tags = listOf("디자인", "기록", "3월"),
-            highlights = listOf("하루 기록", "감정 정리"),
-            tomorrowAction = "내일도 10분은 산책하고 하루를 정리하기",
-        )
-    }
-}
-
-private fun DiaryEntryRes.toCalendarItem(): CalendarItem {
-    return CalendarItem(
-        date = createdAt.take(10),
-        entryId = entryId,
-        title = title,
-        moodVector = moodVector,
-        dominantEmotion = dominantEmotion,
-        wellnessMetrics = wellnessMetrics,
-    )
-}
-
-private fun buildMockUserOneEvents(): Map<String, List<CalendarEventRes>> {
-    return mapOf(
-        "2026-03-18" to listOf(
-            CalendarEventRes(
-                eventId = "mock-event-0318-1",
-                dateLocal = "2026-03-18",
-                title = "포트폴리오 시안 점검",
-                startTime = "14:00",
-                endTime = "15:00",
-                source = "manual",
-            )
-        ),
-        "2026-03-12" to listOf(
-            CalendarEventRes(
-                eventId = "mock-event-0312-1",
-                dateLocal = "2026-03-12",
-                title = "산책 일정",
-                startTime = "18:30",
-                endTime = "19:00",
-                source = "manual",
-            )
-        ),
-    )
-}
-
-private fun buildMockCalendarDay(
-    date: String,
-    entries: List<DiaryEntryRes>,
-    eventsByDate: Map<String, List<CalendarEventRes>>,
-): CalendarDayRes {
-    return CalendarDayRes(
-        date = date,
-        diaries = entries.filter { it.createdAt.startsWith(date) },
-        events = eventsByDate[date].orEmpty(),
-    )
-}
-
-private fun mockProfileState(user: MockStoreUser): ProfileUiState {
-    return ProfileUiState.Ready(user.profile)
+    SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING,
+    HOME, HOME_TUTORIAL, CHECKIN, DIARY, DIARY_EDIT, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR,
+    PROFILE, PROFILE_EDIT, INSIGHT_GRAPH,
 }
 
 private data class AppDependencies(
@@ -641,56 +370,6 @@ private fun rememberAppDependencies(): AppDependencies {
 }
 
 @Composable
-private fun ProfilePreviewRoute(
-    mockUser: MockStoreUser,
-    onScreen: (AppScreen) -> Unit,
-) {
-    var mockWeekStart by remember { mutableStateOf(LocalDate.of(2026, 3, 16)) }
-    var mockMonthCursor by remember { mutableStateOf(YearMonth.of(2026, 3)) }
-    var mockWeeklyFilters by remember { mutableStateOf(listOf("happy", "joy", "ease")) }
-    var mockMonthlyFilters by remember { mutableStateOf(listOf("happy", "joy", "ease")) }
-    val dashboard = remember(mockUser, mockWeekStart, mockMonthCursor, mockWeeklyFilters, mockMonthlyFilters) {
-        buildMockProfileDashboard(
-            user = mockUser,
-            weekStart = mockWeekStart,
-            monthCursor = mockMonthCursor,
-            weeklyFilters = mockWeeklyFilters,
-            monthlyFilters = mockMonthlyFilters,
-        )
-    }
-
-    CustomProfileScreen(
-        profileState = mockProfileState(mockUser),
-        dashboard = dashboard,
-        updating = false,
-        onOpenEdit = { onScreen(AppScreen.PROFILE_EDIT_PREVIEW) },
-        onToggleWeeklyFilter = { key -> mockWeeklyFilters = toggleMockFilter(mockWeeklyFilters, key) },
-        onToggleMonthlyFilter = { key -> mockMonthlyFilters = toggleMockFilter(mockMonthlyFilters, key) },
-        onPrevWeek = { mockWeekStart = mockWeekStart.minusWeeks(1) },
-        onNextWeek = { mockWeekStart = mockWeekStart.plusWeeks(1) },
-        onPrevMonth = { mockMonthCursor = mockMonthCursor.minusMonths(1) },
-        onNextMonth = { mockMonthCursor = mockMonthCursor.plusMonths(1) },
-        onBack = { onScreen(AppScreen.DEV_HUB) },
-    )
-}
-
-@Composable
-private fun ProfileEditPreviewRoute(
-    mockUser: MockStoreUser,
-    onScreen: (AppScreen) -> Unit,
-) {
-    CustomProfileEditScreen(
-        profileState = mockProfileState(mockUser),
-        updating = false,
-        onSaveProfile = { _, _, _ -> },
-        onChangePassword = { _, _, onDone -> onDone(true, "목업 모드") },
-        onLogout = { done -> done(true) },
-        onDeleteAccount = { done -> done(false) },
-        onBack = { onScreen(AppScreen.PROFILE_PREVIEW) },
-    )
-}
-
-@Composable
 private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     val dependencies = rememberAppDependencies()
 
@@ -700,10 +379,6 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     var screen by remember { mutableStateOf(initialScreen) }
     var userId by remember { mutableStateOf<String?>(null) }
     var pendingOnboardingPurpose by remember { mutableStateOf<String?>(null) }
-    var selectedMockUserId by remember { mutableStateOf(mockStoreUsers.first().id) }
-    val selectedMockUser = remember(selectedMockUserId) {
-        mockStoreUsers.firstOrNull { it.id == selectedMockUserId } ?: mockStoreUsers.first()
-    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -713,7 +388,7 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     }
 
     if (screen == AppScreen.SPLASH) {
-        DailyLogLoadingScreen(onBack = { screen = AppScreen.DEV_HUB })
+        DailyLogLoadingScreen(onBack = { screen = AppScreen.LOGIN })
         return
     }
 
@@ -729,47 +404,12 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     }
 
     when (screen) {
-        AppScreen.DEV_HUB -> DevHubScreen(
-            destinations = listOf(
-                DevHubDestination("로그인") { screen = AppScreen.LOGIN },
-                DevHubDestination("회원가입") { screen = AppScreen.REGISTER },
-                DevHubDestination("비밀번호 찾기") { screen = AppScreen.FORGOT_PASSWORD },
-                DevHubDestination("온보딩") { screen = AppScreen.ONBOARDING },
-                DevHubDestination("홈") {
-                    selectedMockUserId = "user-a"
-                    userId = mockStoreUsers.first { it.id == "user-a" }.profile.userId
-                    screen = AppScreen.HOME
-                },
-                DevHubDestination("체크인") { screen = AppScreen.CHECKIN },
-                DevHubDestination("일기 보기") { screen = AppScreen.DIARY_PREVIEW },
-                DevHubDestination("일기 작성") { screen = AppScreen.DIARY_WRITE },
-                DevHubDestination("일기 결과") { screen = AppScreen.DIARY_RESULT },
-                DevHubDestination("피드백") { screen = AppScreen.FEEDBACK },
-                DevHubDestination("캘린더") { screen = AppScreen.CALENDAR },
-                DevHubDestination("로딩 화면") { screen = AppScreen.SPLASH },
-                DevHubDestination("프로필") { screen = AppScreen.PROFILE_PREVIEW },
-                DevHubDestination("스토어 유저 1") {
-                    selectedMockUserId = "user-a"
-                    screen = AppScreen.PROFILE_PREVIEW
-                },
-                DevHubDestination("스토어 유저 2") {
-                    selectedMockUserId = "user-b"
-                    screen = AppScreen.PROFILE_PREVIEW
-                },
-                DevHubDestination("스토어 유저 3") {
-                    selectedMockUserId = "user-c"
-                    screen = AppScreen.PROFILE_PREVIEW
-                },
-                DevHubDestination("인사이트 그래프") { screen = AppScreen.INSIGHT_GRAPH },
-            ),
-        )
-
         AppScreen.LOGIN -> CustomLoginScreen(
             state = authState,
             onLogin = { username, pw -> authVm.login(username, pw) },
             onRegister = { authVm.resetState(); screen = AppScreen.REGISTER },
             onForgotPassword = { authVm.resetState(); screen = AppScreen.FORGOT_PASSWORD },
-            onOpenDevHub = { authVm.resetState(); screen = AppScreen.DEV_HUB },
+            onOpenDevHub = {},
         )
 
         AppScreen.REGISTER -> CustomRegisterScreen(
@@ -813,31 +453,12 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
             )
         }
 
-        AppScreen.DIARY_PREVIEW -> CustomDiaryScreen(
-            entry = sampleDiaryEntry(),
-            onBack = { screen = AppScreen.CALENDAR },
-            onCreateEvent = {},
-            onEdit = {},
-            onArchive = {},
-        )
-
-        AppScreen.PROFILE_PREVIEW -> ProfilePreviewRoute(
-            mockUser = selectedMockUser,
-            onScreen = { screen = it },
-        )
-
-        AppScreen.PROFILE_EDIT_PREVIEW -> ProfileEditPreviewRoute(
-            mockUser = selectedMockUser,
-            onScreen = { screen = it },
-        )
-
         AppScreen.SPLASH -> Unit
 
         else -> MainContent(
             screen = screen,
             onScreen = { screen = it },
             userId = userId.orEmpty(),
-            activeMockUser = mockStoreUsers.firstOrNull { it.profile.userId == userId },
             dependencies = dependencies,
             sttManager = dependencies.sttManager,
             ttsManager = dependencies.ttsManager,
@@ -851,7 +472,6 @@ private fun MainContent(
     screen: AppScreen,
     onScreen: (AppScreen) -> Unit,
     userId: String,
-    activeMockUser: MockStoreUser?,
     dependencies: AppDependencies,
     sttManager: SttManager,
     ttsManager: TtsManager,
@@ -886,87 +506,25 @@ private fun MainContent(
     var pendingDiaryWriteAfterRating by remember { mutableStateOf(false) }
     var ratedRecommendationRecId by remember { mutableStateOf<Int?>(null) }
     var homeStatusMessage by remember { mutableStateOf("") }
-    val mockDiaryUser = activeMockUser?.takeIf { it.id == "user-a" }
-    val isMockDiaryMode = mockDiaryUser != null
 
-    var mockEntries by remember(mockDiaryUser?.id) {
-        mutableStateOf(if (isMockDiaryMode) buildMockUserOneEntries() else emptyList())
+    LaunchedEffect(profileState) {
+        val errorState = profileState as? ProfileUiState.Error ?: return@LaunchedEffect
+        val message = errorState.msg
+        if ("401" in message || "AUTH_UNAUTHORIZED" in message || "unauthorized" in message.lowercase()) {
+            dependencies.sessionRepository.clearSession()
+            onScreen(AppScreen.LOGIN)
+        }
     }
-    var mockEventsByDate by remember(mockDiaryUser?.id) {
-        mutableStateOf(if (isMockDiaryMode) buildMockUserOneEvents() else emptyMap())
-    }
-    var mockCurrentEntryId by remember(mockDiaryUser?.id) {
-        mutableStateOf(if (isMockDiaryMode) buildMockUserOneEntries().lastOrNull()?.entryId else null)
-    }
-    var mockCalendarMonth by remember(mockDiaryUser?.id) {
-        mutableStateOf(if (isMockDiaryMode) YearMonth.of(2026, 3) else YearMonth.now())
-    }
-    var mockSelectedDate by remember(mockDiaryUser?.id) {
-        mutableStateOf(if (isMockDiaryMode) "2026-03-18" else LocalDate.now().toString())
-    }
-    var mockWeekStart by remember(mockDiaryUser?.id) { mutableStateOf(LocalDate.of(2026, 3, 16)) }
-    var mockMonthCursor by remember(mockDiaryUser?.id) { mutableStateOf(YearMonth.of(2026, 3)) }
-    var mockWeeklyFilters by remember(mockDiaryUser?.id) { mutableStateOf(listOf("happy", "joy", "ease")) }
-    var mockMonthlyFilters by remember(mockDiaryUser?.id) { mutableStateOf(listOf("happy", "joy", "ease")) }
-    var mockRecommendationPending by remember(mockDiaryUser?.id) { mutableStateOf(isMockDiaryMode) }
-
-    val mockEntriesById = remember(mockEntries) { mockEntries.associateBy { it.entryId } }
-    val mockCurrentEntry = remember(mockCurrentEntryId, mockEntriesById) {
-        mockCurrentEntryId?.let(mockEntriesById::get)
-    }
-    val mockLatestEntry = remember(mockEntries) { mockEntries.maxByOrNull { it.createdAt } }
-    val mockCalendarEntries = remember(mockEntries, mockCalendarMonth) {
-        mockEntries
-            .filter {
-                runCatching { YearMonth.from(LocalDate.parse(it.createdAt.take(10))) }.getOrNull() == mockCalendarMonth
-            }
-            .map { it.toCalendarItem() }
-    }
-    val mockCalendarDayState = remember(mockSelectedDate, mockEntries, mockEventsByDate) {
-        CalendarDayState.Ready(
-            buildMockCalendarDay(
-                date = mockSelectedDate,
-                entries = mockEntries,
-                eventsByDate = mockEventsByDate,
-            )
-        )
-    }
-    val mockDashboard = remember(
-        mockDiaryUser,
-        mockWeekStart,
-        mockMonthCursor,
-        mockWeeklyFilters,
-        mockMonthlyFilters,
-    ) {
-        mockDiaryUser?.let {
-            buildMockProfileDashboard(
-                user = it,
-                weekStart = mockWeekStart,
-                monthCursor = mockMonthCursor,
-                weeklyFilters = mockWeeklyFilters,
-                monthlyFilters = mockMonthlyFilters,
-            )
-        } ?: ProfileDashboardData()
-    }
-    val mockCurrentEntryIndex = remember(mockCurrentEntryId, mockEntries) {
-        mockEntries.indexOfFirst { it.entryId == mockCurrentEntryId }
-    }
-    val mockHasPrevEntry = mockCurrentEntryIndex > 0
-    val mockHasNextEntry = mockCurrentEntryIndex >= 0 && mockCurrentEntryIndex < mockEntries.lastIndex
     val feedbackReadyState = feedbackState as? com.dailylog.ui.FeedbackUiState.Ready
     val activeFeedbackRecId = feedbackReadyState?.res?.recId
-    val hasPendingRecommendationRating = if (isMockDiaryMode) {
-        mockRecommendationPending
-    } else {
-        activeFeedbackRecId != null &&
-            feedbackReadyState.res.recommendations.isNotEmpty() &&
-            ratedRecommendationRecId != activeFeedbackRecId
-    }
+    val hasPendingRecommendationRating = activeFeedbackRecId != null &&
+        feedbackReadyState.res.recommendations.isNotEmpty() &&
+        ratedRecommendationRecId != activeFeedbackRecId
 
     val openDiaryWriteWithRatingGate = {
-        val todayEntry = if (isMockDiaryMode) mockLatestEntry else currentDiaryEntry
+        val todayEntry = currentDiaryEntry
         if (todayEntry != null && todayEntry.createdAt.startsWith(LocalDate.now().toString())) {
-            homeStatusMessage = "ì˜¤ëŠ˜ì˜ ì¼ê¸°ë¥¼ ì´ë¯¸ ìž‘ì„±í•˜ì˜€ìŠµë‹ˆë‹¤."
+            homeStatusMessage = "오늘의 일기를 이미 작성하였습니다."
         } else if (hasPendingRecommendationRating) {
             pendingDiaryWriteAfterRating = true
             showTempRecommendationRating = true
@@ -976,13 +534,12 @@ private fun MainContent(
     }
 
     LaunchedEffect(userId) {
-        if (userId.isNotBlank() && !isMockDiaryMode) {
+        if (userId.isNotBlank()) {
             diaryVm.loadTodayEntry()
         }
     }
 
     LaunchedEffect(checkinState) {
-        if (isMockDiaryMode) return@LaunchedEffect
         val state = checkinState
         if (state is CheckinUiState.DiaryReady) {
             diaryVm.resolveEntry(state.res.entryId) { entry ->
@@ -992,20 +549,16 @@ private fun MainContent(
     }
 
     LaunchedEffect(screen) {
-        if ((screen == AppScreen.FEEDBACK || screen == AppScreen.HOME) && !isMockDiaryMode) feedbackVm.load()
+        if (screen == AppScreen.FEEDBACK || screen == AppScreen.HOME) feedbackVm.load()
     }
 
     if (showTempRecommendationRating) {
         RecommendationRatingDialog(
             onSubmit = { rating ->
                 showTempRecommendationRating = false
-                if (isMockDiaryMode) {
-                    mockRecommendationPending = false
-                } else {
-                    val itemId = feedbackReadyState?.res?.recommendations?.firstOrNull()?.itemId.orEmpty()
-                    feedbackVm.submitRating(itemId, rating)
-                    ratedRecommendationRecId = activeFeedbackRecId
-                }
+                val itemId = feedbackReadyState?.res?.recommendations?.firstOrNull()?.itemId.orEmpty()
+                feedbackVm.submitRating(itemId, rating)
+                ratedRecommendationRecId = activeFeedbackRecId
                 if (pendingDiaryWriteAfterRating) {
                     pendingDiaryWriteAfterRating = false
                     onScreen(AppScreen.DIARY_WRITE)
@@ -1031,49 +584,21 @@ private fun MainContent(
 
     when (screen) {
         AppScreen.HOME -> MainRoomHomeScreen(
-            todayEntry = if (isMockDiaryMode) mockLatestEntry else currentDiaryEntry,
-            calendarMonth = if (isMockDiaryMode) mockCalendarMonth else calMonth,
-            calendarEntries = if (isMockDiaryMode) mockCalendarEntries else calEntries,
-            holidayDates = if (isMockDiaryMode) setOf("2026-03-01") else calHolidayDates,
+            todayEntry = currentDiaryEntry,
+            calendarMonth = calMonth,
+            calendarEntries = calEntries,
+            holidayDates = calHolidayDates,
             onViewProfile = { onScreen(AppScreen.PROFILE) },
             onViewTutorial = { onScreen(AppScreen.HOME_TUTORIAL) },
-            onOpenTempPage = { onScreen(AppScreen.DEV_HUB) },
-            onOpenRecommendationRating = { openDiaryWriteWithRatingGate() /*
-                if (isMockDiaryMode && mockRecommendationPending) {
-                    showTempRecommendationRating = true
-                } else {
-                    val todayEntry = if (isMockDiaryMode) mockLatestEntry else currentDiaryEntry
-                    if (todayEntry != null && todayEntry.createdAt.startsWith(LocalDate.now().toString())) {
-                        homeStatusMessage = "오늘의 일기를 이미 작성하였습니다."
-                    } else {
-                        onScreen(AppScreen.DIARY_WRITE)
-                    }
-                }
-            */ },
-            onStartCheckIn = { openDiaryWriteWithRatingGate() /*
-                val todayEntry = if (isMockDiaryMode) mockLatestEntry else currentDiaryEntry
-                if (todayEntry != null && todayEntry.createdAt.startsWith(LocalDate.now().toString())) {
-                    homeStatusMessage = "오늘의 일기를 이미 작성하였습니다."
-                } else {
-                    onScreen(AppScreen.DIARY_WRITE)
-                }
-            */ },
+            onOpenTempPage = {},
+            onOpenRecommendationRating = { openDiaryWriteWithRatingGate() },
+            onStartCheckIn = { openDiaryWriteWithRatingGate() },
             onViewDiary = {
-                if (isMockDiaryMode) {
-                    mockLatestEntry?.let { entry ->
-                        mockCurrentEntryId = entry.entryId
-                        mockSelectedDate = entry.createdAt.take(10)
+                diaryVm.loadLatestEntry { entry ->
+                    if (entry != null) {
                         onScreen(AppScreen.DIARY)
-                    } ?: run {
+                    } else {
                         homeStatusMessage = "일기가 없습니다. 일기를 먼저 작성해주세요."
-                    }
-                } else {
-                    diaryVm.loadLatestEntry { entry ->
-                        if (entry != null) {
-                            onScreen(AppScreen.DIARY)
-                        } else {
-                            homeStatusMessage = "일기가 없습니다. 일기를 먼저 작성해주세요."
-                        }
                     }
                 }
             },
@@ -1097,62 +622,22 @@ private fun MainContent(
         )
 
         AppScreen.DIARY -> {
-            val entry = if (isMockDiaryMode) mockCurrentEntry else currentDiaryEntry
+            val entry = currentDiaryEntry
             if (entry != null) {
                 CustomDiaryScreen(
                     entry = entry,
                     onBack = { onScreen(AppScreen.HOME) },
-                    onCreateEvent = { req ->
-                        if (isMockDiaryMode) {
-                            val nextEvent = CalendarEventRes(
-                                eventId = "mock-event-${System.currentTimeMillis()}",
-                                dateLocal = req.dateLocal,
-                                title = req.title,
-                                description = req.description.orEmpty(),
-                                startTime = req.startTime.orEmpty(),
-                                endTime = req.endTime.orEmpty(),
-                                source = "manual",
-                            )
-                            mockEventsByDate = mockEventsByDate + (
-                                req.dateLocal to (mockEventsByDate[req.dateLocal].orEmpty() + nextEvent)
-                            )
-                            mockSelectedDate = req.dateLocal
-                        } else {
-                            calendarVm.createEvent(req)
-                        }
-                    },
+                    onCreateEvent = { req -> calendarVm.createEvent(req) },
                     onEdit = { onScreen(AppScreen.DIARY_EDIT) },
                     onArchive = {
-                        if (isMockDiaryMode) {
-                            mockEntries = mockEntries.filterNot { it.entryId == entry.entryId }
-                            mockCurrentEntryId = mockEntries.lastOrNull { it.entryId != entry.entryId }?.entryId
-                            onScreen(AppScreen.HOME)
-                        } else {
-                            diaryVm.archiveDiary(entry.entryId) { ok ->
-                                if (ok) onScreen(AppScreen.HOME)
-                            }
+                        diaryVm.archiveDiary(entry.entryId) { ok ->
+                            if (ok) onScreen(AppScreen.HOME)
                         }
                     },
-                    hasPrevEntry = if (isMockDiaryMode) mockHasPrevEntry else false,
-                    hasNextEntry = if (isMockDiaryMode) mockHasNextEntry else false,
-                    onPrevEntry = if (isMockDiaryMode && mockHasPrevEntry) {
-                        {
-                            val prevEntry = mockEntries.getOrNull(mockCurrentEntryIndex - 1)
-                            if (prevEntry != null) {
-                                mockCurrentEntryId = prevEntry.entryId
-                                mockSelectedDate = prevEntry.createdAt.take(10)
-                            }
-                        }
-                    } else null,
-                    onNextEntry = if (isMockDiaryMode && mockHasNextEntry) {
-                        {
-                            val nextEntry = mockEntries.getOrNull(mockCurrentEntryIndex + 1)
-                            if (nextEntry != null) {
-                                mockCurrentEntryId = nextEntry.entryId
-                                mockSelectedDate = nextEntry.createdAt.take(10)
-                            }
-                        }
-                    } else null,
+                    hasPrevEntry = false,
+                    hasNextEntry = false,
+                    onPrevEntry = null,
+                    onNextEntry = null,
                 )
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1167,8 +652,8 @@ private fun MainContent(
             DiaryWriteScreen(
                 currentQuestion = when (dwState) {
                     is DiaryWriteUiState.Question -> dwState.text
-                    is DiaryWriteUiState.Error    -> "질문을 불러오지 못했어요. 다시 시도해 주세요."
-                    else                          -> ""
+                    is DiaryWriteUiState.Error -> "질문을 불러오지 못했어요. 다시 시도해 주세요."
+                    else -> ""
                 },
                 isLoadingQuestion = dwState is DiaryWriteUiState.Loading,
                 onNextQuestion = { diaryWriteVm.advance() },
@@ -1179,51 +664,21 @@ private fun MainContent(
         }
 
         AppScreen.DIARY_EDIT -> {
-            val entry = if (isMockDiaryMode) mockCurrentEntry else currentDiaryEntry
+            val entry = currentDiaryEntry
             if (entry != null) {
                 DiaryEditScreen(
                     entry = entry,
-                    isSaving = !isMockDiaryMode && diaryEditState is DiaryEditState.Loading,
+                    isSaving = diaryEditState is DiaryEditState.Loading,
                     onBack = { onScreen(AppScreen.DIARY) },
-                    onAttachPhoto = { file ->
-                        if (isMockDiaryMode) {
-                            mockEntries = mockEntries.map {
-                                if (it.entryId == entry.entryId) {
-                                    it.copy(
-                                        photos = it.photos + com.dailylog.data.remote.dto.DiaryPhotoRes(
-                                            photoId = "mock-photo-${System.currentTimeMillis()}",
-                                            url = file.absolutePath,
-                                            sortOrder = it.photos.size,
-                                            displayOrder = it.photos.size,
-                                            createdAt = "${LocalDate.now()}T21:40:00",
-                                        )
-                                    )
-                                } else {
-                                    it
-                                }
-                            }
-                        } else {
-                            diaryVm.uploadPhoto(entry.entryId, file)
-                        }
-                    },
+                    onAttachPhoto = { file -> diaryVm.uploadPhoto(entry.entryId, file) },
                     onSave = { content ->
-                        if (isMockDiaryMode) {
-                            mockEntries = mockEntries.map {
-                                if (it.entryId == entry.entryId) {
-                                    it.copy(
-                                        content = content,
-                                        updatedAt = "${LocalDate.now()}T21:35:00",
-                                    )
-                                } else {
-                                    it
-                                }
-                            }
-                        } else {
-                            diaryVm.editDiary(entry.entryId, com.dailylog.data.remote.dto.DiaryEditReq(
+                        diaryVm.editDiary(
+                            entry.entryId,
+                            com.dailylog.data.remote.dto.DiaryEditReq(
                                 title = entry.title,
                                 body = content,
-                            ))
-                        }
+                            )
+                        )
                         onScreen(AppScreen.DIARY)
                     },
                 )
@@ -1248,22 +703,17 @@ private fun MainContent(
             },
             onGraph = { onScreen(AppScreen.INSIGHT_GRAPH) },
             onAttachPhoto = { file ->
-                val entry = currentDiaryEntry
-                if (entry != null) {
+                currentDiaryEntry?.let { entry ->
                     diaryVm.uploadPhoto(entry.entryId, file)
                 }
             },
             onEdit = {
-                if (isMockDiaryMode) {
+                val loadedEntry = currentDiaryEntry
+                if (loadedEntry != null) {
                     onScreen(AppScreen.DIARY_EDIT)
                 } else {
-                    val loadedEntry = currentDiaryEntry
-                    if (loadedEntry != null) {
-                        onScreen(AppScreen.DIARY_EDIT)
-                    } else {
-                        diaryVm.loadLatestEntry { entry ->
-                            if (entry != null) onScreen(AppScreen.DIARY_EDIT)
-                        }
+                    diaryVm.loadLatestEntry { entry ->
+                        if (entry != null) onScreen(AppScreen.DIARY_EDIT)
                     }
                 }
             },
@@ -1283,203 +733,61 @@ private fun MainContent(
         )
 
         AppScreen.CALENDAR -> {
-            if (isMockDiaryMode) {
-                LaunchedEffect(mockSelectedDate) {
-                    calendarVm.openDate(mockSelectedDate)
-                }
-            }
-
-            val calendarScreenEntries = if (isMockDiaryMode) {
-                val mockDiaryCalendarEntries = mockEntries
-                    .filter {
-                        runCatching { YearMonth.from(LocalDate.parse(it.createdAt.take(10))) }.getOrNull() == calMonth
-                    }
-                    .map { it.toCalendarItem() }
-                (calEntries + mockDiaryCalendarEntries).distinctBy { "${it.date}:${it.entryId}" }
-            } else {
-                calEntries
-            }
-
-            val calendarScreenDayState = if (isMockDiaryMode) {
-                when (val state = calDayState) {
-                    is CalendarDayState.Ready -> {
-                        val mockDiariesForDate = mockEntries.filter { it.createdAt.take(10) == state.day.date }
-                        CalendarDayState.Ready(state.day.copy(diaries = mockDiariesForDate))
-                    }
-                    is CalendarDayState.Error -> state
-                    CalendarDayState.Loading -> CalendarDayState.Loading
-                    CalendarDayState.Idle -> CalendarDayState.Idle
-                }
-            } else {
-                calDayState
-            }
-
             CustomCalendarScreen(
-            month = calMonth,
-            entries = calendarScreenEntries,
-            holidayDates = calHolidayDates,
-            holidayNames = if (isMockDiaryMode) mapOf("2026-03-01" to "삼일절") else calHolidayNames,
-            dayState = calendarScreenDayState,
-            onPrev = {
-                if (isMockDiaryMode) {
-                    mockCalendarMonth = mockCalendarMonth.minusMonths(1)
-                }
-                calendarVm.prevMonth()
-            },
-            onNext = {
-                if (isMockDiaryMode) {
-                    mockCalendarMonth = mockCalendarMonth.plusMonths(1)
-                }
-                calendarVm.nextMonth()
-            },
-            onDay = { d ->
-                if (isMockDiaryMode) {
-                    mockSelectedDate = d
-                }
-                calendarVm.selectDay(d)
-            },
-            onViewEntry = { id ->
-                if (isMockDiaryMode) {
-                    mockEntriesById[id]?.let { entry ->
-                        mockCurrentEntryId = entry.entryId
-                        mockSelectedDate = entry.createdAt.take(10)
-                        onScreen(AppScreen.DIARY)
-                    }
-                } else {
+                month = calMonth,
+                entries = calEntries,
+                holidayDates = calHolidayDates,
+                holidayNames = calHolidayNames,
+                dayState = calDayState,
+                onPrev = { calendarVm.prevMonth() },
+                onNext = { calendarVm.nextMonth() },
+                onDay = { d -> calendarVm.selectDay(d) },
+                onViewEntry = { id ->
                     diaryVm.loadEntryById(id) { entry ->
                         if (entry != null) onScreen(AppScreen.DIARY)
                     }
-                }
-            },
-            onWriteDiary = { onScreen(AppScreen.DIARY_WRITE) },
-            onCreateEvent = { req ->
-                if (isMockDiaryMode) {
-                    mockSelectedDate = req.dateLocal
-                }
-                calendarVm.createEvent(req)
-            },
-            onDeleteEvent = { id ->
-                if (isMockDiaryMode) {
-                    mockEventsByDate = mockEventsByDate.mapValues { (_, events) ->
-                        events.filterNot { it.eventId == id }
-                    }
-                } else {
-                    calendarVm.deleteEvent(id)
-                }
-            },
-            onUpdateEvent = { id, req ->
-                if (isMockDiaryMode) {
-                    mockSelectedDate = req.dateLocal
-                    mockEventsByDate = mockEventsByDate.mapValues { (_, events) ->
-                        events.map { event ->
-                            if (event.eventId == id) {
-                                event.copy(
-                                    dateLocal = req.dateLocal,
-                                    title = req.title,
-                                    description = req.description.orEmpty(),
-                                    startTime = req.startTime.orEmpty(),
-                                    endTime = req.endTime.orEmpty(),
-                                )
-                            } else {
-                                event
-                            }
-                        }
-                    }
-                } else {
-                    calendarVm.updateEvent(id, req)
-                }
-            },
-            onBack = { onScreen(AppScreen.HOME) },
-        )
+                },
+                onWriteDiary = { onScreen(AppScreen.DIARY_WRITE) },
+                onCreateEvent = { req -> calendarVm.createEvent(req) },
+                onDeleteEvent = { id -> calendarVm.deleteEvent(id) },
+                onUpdateEvent = { id, req -> calendarVm.updateEvent(id, req) },
+                onBack = { onScreen(AppScreen.HOME) },
+            )
         }
 
         AppScreen.PROFILE -> CustomProfileScreen(
-            profileState = if (isMockDiaryMode) mockProfileState(mockDiaryUser!!) else profileState,
-            dashboard = if (isMockDiaryMode) mockDashboard else profileDashboard,
-            updating = if (isMockDiaryMode) false else updating,
+            profileState = profileState,
+            dashboard = profileDashboard,
+            updating = updating,
             onOpenEdit = { onScreen(AppScreen.PROFILE_EDIT) },
-            onToggleWeeklyFilter = { key ->
-                if (isMockDiaryMode) {
-                    mockWeeklyFilters = toggleMockFilter(mockWeeklyFilters, key)
-                } else {
-                    profileVm.toggleWeeklyFilter(key)
-                }
-            },
-            onToggleMonthlyFilter = { key ->
-                if (isMockDiaryMode) {
-                    mockMonthlyFilters = toggleMockFilter(mockMonthlyFilters, key)
-                } else {
-                    profileVm.toggleMonthlyFilter(key)
-                }
-            },
-            onPrevWeek = {
-                if (isMockDiaryMode) {
-                    mockWeekStart = mockWeekStart.minusWeeks(1)
-                } else {
-                    profileVm.prevWeek()
-                }
-            },
-            onNextWeek = {
-                if (isMockDiaryMode) {
-                    mockWeekStart = mockWeekStart.plusWeeks(1)
-                } else {
-                    profileVm.nextWeek()
-                }
-            },
-            onPrevMonth = {
-                if (isMockDiaryMode) {
-                    mockMonthCursor = mockMonthCursor.minusMonths(1)
-                } else {
-                    profileVm.prevMonth()
-                }
-            },
-            onNextMonth = {
-                if (isMockDiaryMode) {
-                    mockMonthCursor = mockMonthCursor.plusMonths(1)
-                } else {
-                    profileVm.nextMonth()
-                }
-            },
+            onToggleWeeklyFilter = { key -> profileVm.toggleWeeklyFilter(key) },
+            onToggleMonthlyFilter = { key -> profileVm.toggleMonthlyFilter(key) },
+            onPrevWeek = { profileVm.prevWeek() },
+            onNextWeek = { profileVm.nextWeek() },
+            onPrevMonth = { profileVm.prevMonth() },
+            onNextMonth = { profileVm.nextMonth() },
             onBack = { onScreen(AppScreen.HOME) },
         )
 
         AppScreen.PROFILE_EDIT -> CustomProfileEditScreen(
-            profileState = if (isMockDiaryMode) mockProfileState(mockDiaryUser!!) else profileState,
-            updating = if (isMockDiaryMode) false else updating,
+            profileState = profileState,
+            updating = updating,
             onSaveProfile = { nickname, job, region ->
-                if (isMockDiaryMode) {
-                    onScreen(AppScreen.PROFILE)
-                } else {
-                    profileVm.updateProfile(nickname, null, null, job, region) { _ -> }
-                }
+                profileVm.updateProfile(nickname, null, null, job, region) { _ -> }
             },
             onChangePassword = { cur, new, onDone ->
-                if (isMockDiaryMode) {
-                    onDone(true, "목업 유저는 비밀번호를 변경하지 않습니다.")
-                } else {
-                    profileVm.changePassword(cur, new, onDone)
-                }
+                profileVm.changePassword(cur, new, onDone)
             },
             onLogout = { onDone ->
-                if (isMockDiaryMode) {
-                    onDone(true)
-                    onScreen(AppScreen.LOGIN)
-                } else {
-                    dependencies.sessionRepository.clearSession()
-                    onDone(true)
-                    onScreen(AppScreen.LOGIN)
-                }
+                dependencies.sessionRepository.clearSession()
+                onDone(true)
+                onScreen(AppScreen.LOGIN)
             },
             onDeleteAccount = { onDone ->
-                if (isMockDiaryMode) {
-                    onDone(true)
-                    onScreen(AppScreen.LOGIN)
-                } else {
-                    profileVm.deleteAccount { ok ->
-                        onDone(ok)
-                        if (ok) {
-                            onScreen(AppScreen.LOGIN)
-                        }
+                profileVm.deleteAccount { ok ->
+                    onDone(ok)
+                    if (ok) {
+                        onScreen(AppScreen.LOGIN)
                     }
                 }
             },

@@ -100,11 +100,31 @@ fun CustomProfileEditScreen(
     initialPage: Int = 0,
 ) {
     when (profileState) {
-        is ProfileUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+        is ProfileUiState.Loading -> Box(Modifier.fillMaxSize()) {
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            Image(
+                painter = painterResource(id = R.drawable.profile_edit_back_button),
+                contentDescription = "뒤로가기",
+                modifier = Modifier
+                    .offset(x = 46.dp, y = 732.dp)
+                    .size(84.dp)
+                    .clickable { onBack() },
+            )
         }
-        is ProfileUiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(profileState.msg, fontFamily = AppBodyFamily)
+        is ProfileUiState.Error -> Box(Modifier.fillMaxSize()) {
+            Text(
+                profileState.msg,
+                fontFamily = AppBodyFamily,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            Image(
+                painter = painterResource(id = R.drawable.profile_edit_back_button),
+                contentDescription = "뒤로가기",
+                modifier = Modifier
+                    .offset(x = 46.dp, y = 732.dp)
+                    .size(84.dp)
+                    .clickable { onBack() },
+            )
         }
         is ProfileUiState.Ready -> CustomProfileEditContent(
             profile = profileState.profile,

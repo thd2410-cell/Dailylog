@@ -54,7 +54,7 @@ public class JwtTokenProvider {
         Date expiration = new Date(now.getTime() + expirationTime);
 
         return Jwts.builder()
-                .subject(user.getEmail())
+                .subject(user.getUsername())
                 .claim("authorities", authorities)
                 .claim("userId", user.getUserId().toString())
                 .issuedAt(now)
