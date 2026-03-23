@@ -130,7 +130,7 @@ fun MainRoomHomeScreen(
             horizontalAlignment = Alignment.End,
         ) {
             SceneObject(
-                drawableId = if (isMenuExpanded) R.drawable.arrow_up_button else R.drawable.arrow_down_button,
+                drawableId = R.drawable.paw_button,
                 contentDescription = "메뉴 열기",
                 x = 0.dp,
                 y = 0.dp,
@@ -158,7 +158,7 @@ fun MainRoomHomeScreen(
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
-                    label = "임시 페이지",
+                    label = "임시페이지",
                     iconId = R.drawable.tutorial_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
@@ -166,7 +166,7 @@ fun MainRoomHomeScreen(
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
-                    label = "추천 평가하기",
+                    label = "추천",
                     iconId = R.drawable.diary_view_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
@@ -185,7 +185,7 @@ fun MainRoomHomeScreen(
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
                 HomeMenuButton(
-                    label = "일기 보기",
+                    label = "일기장",
                     iconId = R.drawable.diary_view_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
@@ -511,8 +511,8 @@ private fun HomeMenuButton(
                 contentDescription = label,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .width(28.dp)
-                    .height(28.dp),
+                    .width(33.6.dp)
+                    .height(33.6.dp),
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
@@ -521,7 +521,7 @@ private fun HomeMenuButton(
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.2f,
+                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.56f,
                 ),
             )
         }

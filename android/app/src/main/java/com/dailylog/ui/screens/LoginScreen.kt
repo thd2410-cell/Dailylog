@@ -54,7 +54,6 @@ fun LoginScreen(
     onLogin: () -> Unit,
     onGoSignup: () -> Unit,
     onForgotPassword: () -> Unit,
-    onOpenDevHub: () -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val availableWidth = this.maxWidth
@@ -180,20 +179,6 @@ fun LoginScreen(
             fontFamily = AppBodyFamily,
             fontSize = ssp(32f, 20f, 34f),
             modifier = Modifier.offset(x = sx(168f), y = sy(165f)),
-        )
-
-        AuthActionButton(
-            text = "DEV",
-            textSize = ssp(16f, 13f, 18f),
-            enabled = !isLoading,
-            borderWidth = sx(3f).coerceAtLeast(2.dp),
-            cornerRadius = sx(8f),
-            modifier = Modifier
-                .zIndex(2f)
-                .offset(x = sx(500f), y = sy(34f))
-                .width(sx(84f).coerceAtLeast(64.dp))
-                .height(sy(42f).coerceAtLeast(34.dp)),
-            onClick = onOpenDevHub,
         )
 
         AuthInputField(
@@ -328,7 +313,6 @@ private fun LoginScreenActualPreview() {
             onLogin = {},
             onGoSignup = {},
             onForgotPassword = {},
-            onOpenDevHub = {},
         )
     }
 }

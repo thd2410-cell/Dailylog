@@ -91,6 +91,8 @@ import com.dailylog.ui.screens.CustomCalendarScreen
 import com.dailylog.ui.screens.CustomDiaryScreen
 import com.dailylog.ui.screens.CustomProfileEditScreen
 import com.dailylog.ui.screens.CustomProfileScreen
+import com.dailylog.ui.screens.DevHubDestination
+import com.dailylog.ui.screens.DevHubScreen
 import com.dailylog.ui.screens.DiaryEditScreen
 import com.dailylog.ui.screens.DiaryResultScreen
 import com.dailylog.ui.screens.DiaryWriteScreen
@@ -256,7 +258,7 @@ private fun DailyLogLoadingScreen(
         }
 
         Text(
-            text = "임시 페이지로 돌아가기",
+            text = "홈화면으로 돌아가기",
             color = Color(0xFFA36C3E),
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = AppBodyFamily,
@@ -271,7 +273,7 @@ private fun DailyLogLoadingScreen(
 }
 
 private enum class AppScreen {
-    SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING,
+    SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING, DEV_HUB,
     HOME, HOME_TUTORIAL, CHECKIN, DIARY, DIARY_EDIT, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR,
     PROFILE, PROFILE_EDIT, INSIGHT_GRAPH,
 }
@@ -388,7 +390,7 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     }
 
     if (screen == AppScreen.SPLASH) {
-        DailyLogLoadingScreen(onBack = { screen = AppScreen.LOGIN })
+        DailyLogLoadingScreen(onBack = { screen = AppScreen.HOME })
         return
     }
 
@@ -409,7 +411,6 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
             onLogin = { username, pw -> authVm.login(username, pw) },
             onRegister = { authVm.resetState(); screen = AppScreen.REGISTER },
             onForgotPassword = { authVm.resetState(); screen = AppScreen.FORGOT_PASSWORD },
-            onOpenDevHub = {},
         )
 
         AppScreen.REGISTER -> CustomRegisterScreen(
@@ -452,6 +453,19 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
                 },
             )
         }
+
+        AppScreen.DEV_HUB -> DevHubScreen(
+            destinations = listOf(
+                DevHubDestination("홈") { screen = AppScreen.HOME },
+                DevHubDestination("튜토리얼") { screen = AppScreen.HOME_TUTORIAL },
+                DevHubDestination("일기 작성") { screen = AppScreen.DIARY_WRITE },
+                DevHubDestination("일기 결과") { screen = AppScreen.DIARY_RESULT },
+                DevHubDestination("캘린더") { screen = AppScreen.CALENDAR },
+                DevHubDestination("프로필") { screen = AppScreen.PROFILE },
+                DevHubDestination("로딩") { screen = AppScreen.SPLASH },
+                DevHubDestination("로그인") { screen = AppScreen.LOGIN },
+            )
+        )
 
         AppScreen.SPLASH -> Unit
 
@@ -510,7 +524,8 @@ private fun MainContent(
     LaunchedEffect(profileState) {
         val errorState = profileState as? ProfileUiState.Error ?: return@LaunchedEffect
         val message = errorState.msg
-        if ("401" in message || "AUTH_UNAUTHORIZED" in message || "unauthorized" in message.lowercase()) {
+        val shouldForceLogin = screen == AppScreen.PROFILE || screen == AppScreen.PROFILE_EDIT
+        if (shouldForceLogin && ("401" in message || "AUTH_UNAUTHORIZED" in message || "unauthorized" in message.lowercase())) {
             dependencies.sessionRepository.clearSession()
             onScreen(AppScreen.LOGIN)
         }
@@ -590,7 +605,7 @@ private fun MainContent(
             holidayDates = calHolidayDates,
             onViewProfile = { onScreen(AppScreen.PROFILE) },
             onViewTutorial = { onScreen(AppScreen.HOME_TUTORIAL) },
-            onOpenTempPage = {},
+            onOpenTempPage = { onScreen(AppScreen.DEV_HUB) },
             onOpenRecommendationRating = { openDiaryWriteWithRatingGate() },
             onStartCheckIn = { openDiaryWriteWithRatingGate() },
             onViewDiary = {

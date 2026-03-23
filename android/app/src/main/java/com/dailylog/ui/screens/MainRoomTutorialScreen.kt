@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -112,7 +113,7 @@ private val TutorialSteps = listOf(
     ),
     TutorialStep(
         scene = TutorialScene.DIARY_WRITE,
-        drawableId = R.drawable.diary_question_box,
+        drawableId = 0,
         x = 32f,
         y = 382f,
         width = 325f,
@@ -250,9 +251,10 @@ private val TutorialSteps = listOf(
         y = 146f,
         width = 351f,
         height = 326.82f,
-        bubbleX = 150f,
-        bubbleY = 364f,
+        bubbleX = 144f,
+        bubbleY = 378f,
         bubbleWidth = 166f,
+        connectorInsetFraction = 0.08f,
         description = "벽 달력을 누르면 일정과 감정을\n캘린더에서 확인할 수 있습니다.",
     ),
     TutorialStep(
@@ -274,9 +276,10 @@ private val TutorialSteps = listOf(
         y = 154f,
         width = 318f,
         height = 254f,
-        bubbleX = 170f,
-        bubbleY = 418f,
+        bubbleX = 150f,
+        bubbleY = 430f,
         bubbleWidth = 176f,
+        connectorInsetFraction = 0.10f,
         description = "달력 칸을 눌러 날짜별 일기와 일정을 확인할 수 있습니다.",
     ),
     TutorialStep(
@@ -302,7 +305,7 @@ private val TutorialSteps = listOf(
         bubbleY = 144f,
         bubbleWidth = 248f,
         connectorInsetFraction = 0.30f,
-        description = "홈 메뉴에서는 프로필, 튜토리얼, 추천 평가, 일기 보기, 캘린더 같은 주요 기능으로 이동합니다.",
+        description = "홈 메뉴에서는 프로필, 튜토리얼, 임시페이지, 추천, 일기장, 캘린더 같은 주요 기능으로 이동합니다.",
     ),
 )
 
@@ -610,7 +613,7 @@ private fun MainRoomScene(
         TutorialSceneImage(R.drawable.wood_table, sx(134.4f), sy(620f), sx(233.24f), sy(131.67f), zIndex = 0.8f)
         TutorialSceneImage(R.drawable.diary, sx(169.4f), sy(620f), sx(174.8f), sy(83.03f), zIndex = 1f)
         TutorialSceneImage(
-            if (menuExpanded) R.drawable.arrow_up_button else R.drawable.arrow_down_button,
+            R.drawable.paw_button,
             sx(305f),
             sy(40f),
             sx(55f),
@@ -690,6 +693,445 @@ private fun TutorialSceneImage(
 }
 
 @Composable
+private fun TutorialQuestionHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(32f), y = sy(382f))
+            .width(sx(325f))
+            .height(sy(173f)),
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.diary_question_box),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        Text(
+            text = "오늘 기분은 어땠나요?",
+            color = Color(0xFF5B4737),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.8f,
+            ),
+            modifier = Modifier
+                .offset(x = sx(16f), y = sy(66f))
+                .width(sx(286f)),
+        )
+    }
+}
+
+@Composable
+private fun TutorialDiaryWriteCenterButtonHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(143f), y = sy(705f))
+            .width(sx(104f))
+            .height(sy(37f))
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFFF1D0A9)),
+    ) {
+        Text(
+            text = "답변시작",
+            color = Color(0xFF4F3C2C),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Bold,
+            ),
+            modifier = Modifier.align(Alignment.Center),
+        )
+    }
+}
+
+@Composable
+private fun TutorialDiaryWriteSkipButtonHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(47f), y = sy(705f))
+            .width(sx(61f))
+            .height(sy(37f))
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFFF1D0A9)),
+    ) {
+        Text(
+            text = "스킵 2/2",
+            color = Color(0xFF4F3C2C),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Bold,
+            ),
+            modifier = Modifier.align(Alignment.Center),
+        )
+    }
+}
+
+@Composable
+private fun TutorialDiaryWriteDoneButtonHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(285f), y = sy(705f))
+            .width(sx(61f))
+            .height(sy(37f))
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFFF1D0A9)),
+    ) {
+        Text(
+            text = "완료",
+            color = Color(0xFF4F3C2C),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Bold,
+            ),
+            modifier = Modifier.align(Alignment.Center),
+        )
+    }
+}
+
+@Composable
+private fun TutorialDiaryResultButtonsHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Row(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(24f), y = sy(730f))
+            .width(sx(324f))
+            .height(sy(78f)),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf("사진", "그래프", "홈", "캘린더").forEach { label ->
+            Box(
+                modifier = Modifier
+                    .width(sx(72f))
+                    .height(sy(52f))
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFF1D0A9)),
+            ) {
+                Text(
+                    text = label,
+                    color = Color(0xFF4F3C2C),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = AppBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TutorialDiaryViewMoreButtonHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(257f), y = sy(37f))
+            .width(sx(94f))
+            .height(sy(38f))
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFF1D0A9)),
+    ) {
+        Text(
+            text = "더보기",
+            color = Color(0xFF4F3C2C),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Bold,
+            ),
+            modifier = Modifier.align(Alignment.Center),
+        )
+    }
+}
+
+@Composable
+private fun TutorialDiaryViewScheduleCardHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(28f), y = sy(651f))
+            .width(sx(334f))
+            .height(sy(74f))
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFFF8E6C9)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = "17:00 팀 회고",
+                color = Color(0xFF6B4A2B),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+            Text(
+                text = "오늘 기록에서 연결된 일정 카드입니다.",
+                color = Color(0xFF8B6A45),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TutorialDiaryViewBottomButtonsHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Row(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(110f), y = sy(731f))
+            .width(sx(198f))
+            .height(sy(72f)),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf("그래프", "일정 추가").forEach { label ->
+            Box(
+                modifier = Modifier
+                    .width(sx(92f))
+                    .height(sy(52f))
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFF1D0A9)),
+            ) {
+                Text(
+                    text = label,
+                    color = Color(0xFF4F3C2C),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = AppBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TutorialCalendarHeaderHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Row(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(82f), y = sy(106f))
+            .width(sx(226f))
+            .height(sy(36f)),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("<", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "2026.03",
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
+        Text(">", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun TutorialCalendarGridHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(36f), y = sy(154f))
+            .width(sx(318f))
+            .height(sy(254f))
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFFF8F0E3)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            listOf(
+                "일 월 화 수 목 금 토",
+                "02 03 04 05 06 07 08",
+                "09 10 11 12 13 14 15",
+                "16 17 18 19 20 21 22",
+                "23 24 25 26 27 28 29",
+            ).forEachIndexed { index, row ->
+                Text(
+                    text = row,
+                    color = if (index == 0) Color(0xFF8B6A45) else Color(0xFF6B4A2B),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = AppBodyFamily,
+                        fontWeight = if (index == 0) FontWeight.Bold else FontWeight.SemiBold,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TutorialCalendarBottomHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(16f), y = sy(420f))
+            .width(sx(346f))
+            .height(sy(388f)),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = sx(8f), y = sy(12f))
+                .width(sx(244f))
+                .height(sy(41f))
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFFF8E6C9)),
+        ) {
+            Text(
+                text = "3월 22일",
+                color = Color(0xFF6B4A2B),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                ),
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .offset(x = sx(266f), y = sy(12f))
+                .width(sx(39.4f))
+                .height(sy(41f))
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFFF1D0A9)),
+        ) {
+            Text("+", color = Color(0xFF4F3C2C), fontSize = 26.sp, modifier = Modifier.align(Alignment.Center))
+        }
+        Box(
+            modifier = Modifier
+                .offset(x = sx(4f), y = sy(76f))
+                .width(sx(338f))
+                .height(sy(70.4f))
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFFF8E6C9)),
+        ) {
+            Text(
+                text = "17:00 팀 회고",
+                color = Color(0xFF6B4A2B),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                ),
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 18.dp),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .offset(x = sx(46f), y = sy(310f))
+                .width(sx(252f))
+                .height(sy(54f)),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf("일기 보기", "일기 작성").forEach { label ->
+                Box(
+                    modifier = Modifier
+                        .width(sx(118f))
+                        .height(sy(44f))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFFF1D0A9)),
+                ) {
+                    Text(
+                        text = label,
+                        color = Color(0xFF4F3C2C),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = AppBodyFamily,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TutorialHomeMenuHighlight(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(modifier = Modifier.fillMaxSize().zIndex(4f)) {
+        TutorialSceneImage(
+            R.drawable.paw_button,
+            sx(305f),
+            sy(40f),
+            sx(55f),
+            sy(55f),
+            zIndex = 4f,
+        )
+        Column(
+            modifier = Modifier
+                .offset(x = sx(182f), y = sy(103f))
+                .width(sx(178f))
+                .zIndex(4f),
+            verticalArrangement = Arrangement.spacedBy(sy(8f)),
+        ) {
+            TutorialMenuCard(label = "프로필", sx = sx, sy = sy)
+            TutorialMenuCard(label = "튜토리얼", sx = sx, sy = sy)
+            TutorialMenuCard(label = "임시페이지", sx = sx, sy = sy)
+            TutorialMenuCard(label = "추천", sx = sx, sy = sy)
+            TutorialMenuCard(label = "일기장", sx = sx, sy = sy)
+            TutorialMenuCard(label = "캘린더", sx = sx, sy = sy)
+        }
+    }
+}
+
+@Composable
 private fun TutorialHighlight(
     step: TutorialStep,
     sx: (Float) -> Dp,
@@ -702,6 +1144,113 @@ private fun TutorialHighlight(
             width = sx(step.width),
             zIndex = 4f,
         )
+    } else if (
+        step.scene == TutorialScene.DIARY_WRITE &&
+        step.x == 32f &&
+        step.y == 382f &&
+        step.width == 325f &&
+        step.height == 173f
+    ) {
+        TutorialQuestionHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.DIARY_WRITE &&
+        step.x == 143f &&
+        step.y == 705f &&
+        step.width == 104f &&
+        step.height == 37f
+    ) {
+        TutorialDiaryWriteCenterButtonHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.DIARY_WRITE &&
+        step.x == 47f &&
+        step.y == 705f &&
+        step.width == 61f &&
+        step.height == 37f
+    ) {
+        TutorialDiaryWriteSkipButtonHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.DIARY_WRITE &&
+        step.x == 285f &&
+        step.y == 705f &&
+        step.width == 61f &&
+        step.height == 37f
+    ) {
+        TutorialDiaryWriteDoneButtonHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.DIARY_RESULT &&
+        step.x == 24f &&
+        step.y == 730f &&
+        step.width == 324f &&
+        step.height == 78f
+    ) {
+        TutorialDiaryResultButtonsHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.DIARY_VIEW &&
+        step.x == 257f &&
+        step.y == 37f &&
+        step.width == 94f &&
+        step.height == 38f
+    ) {
+        TutorialDiaryViewMoreButtonHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.DIARY_VIEW &&
+        step.x == 28f &&
+        step.y == 651f &&
+        step.width == 334f &&
+        step.height == 74f
+    ) {
+        TutorialDiaryViewScheduleCardHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.DIARY_VIEW &&
+        step.x == 110f &&
+        step.y == 731f &&
+        step.width == 198f &&
+        step.height == 72f
+    ) {
+        TutorialDiaryViewBottomButtonsHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.HOME &&
+        step.x == 19.5f &&
+        step.y == 146f
+    ) {
+        TutorialWallCalendar(
+            x = sx(step.x),
+            y = sy(step.y),
+            width = sx(step.width),
+            zIndex = 4f,
+        )
+    } else if (
+        step.scene == TutorialScene.CALENDAR &&
+        step.x == 82f &&
+        step.y == 106f &&
+        step.width == 226f &&
+        step.height == 36f
+    ) {
+        TutorialCalendarHeaderHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.CALENDAR &&
+        step.x == 36f &&
+        step.y == 154f &&
+        step.width == 318f &&
+        step.height == 254f
+    ) {
+        TutorialCalendarGridHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.CALENDAR &&
+        step.x == 16f &&
+        step.y == 420f &&
+        step.width == 346f &&
+        step.height == 388f
+    ) {
+        TutorialCalendarBottomHighlight(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.HOME_MENU &&
+        step.x == 182f &&
+        step.y == 32f &&
+        step.width == 178f &&
+        step.height == 396f
+    ) {
+        TutorialHomeMenuHighlight(sx = sx, sy = sy)
     } else if (step.drawableId != 0) {
         TutorialSceneImage(
             drawableId = step.drawableId,
