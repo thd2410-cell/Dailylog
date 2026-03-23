@@ -14,17 +14,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +59,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
@@ -352,8 +355,8 @@ fun DiaryResultScreen(
     }
 
     if (showPhotoSourceDialog) {
-        AlertDialog(
-            onDismissRequest = closePhotoSourceDialog,
+        PhotoSourceDialog(
+            onDismiss = closePhotoSourceDialog,
             confirmButton = {
                 TextButton(onClick = {
                     closePhotoSourceDialog()
@@ -386,6 +389,13 @@ fun DiaryResultScreen(
         val availableHeight = this.maxHeight
         fun sx(px: Float): Dp = (availableWidth.value * (px / diaryResultWidth)).dp
         fun sy(px: Float): Dp = (availableHeight.value * (px / diaryResultHeight)).dp
+        val moreButtonX = sx(257f)
+        val moreButtonY = sy(37.35f)
+        val moreMenuWidth = sx(94f)
+        val moreMenuItemHeight = sy(42f)
+        val moreMenuGap = sy(4f)
+        val moreMenuStartY = moreButtonY + sy(42f)
+        val moreMenuZIndex = if (showGraphPopup) 0f else 3f
 
         Image(
             painter = painterResource(id = background),
@@ -408,31 +418,31 @@ fun DiaryResultScreen(
             IconAssetButton(
                 drawableId = editButton,
                 contentDescription = "편집",
-                x = sx(257f),
-                y = sy(56f),
-                width = sx(94f),
-                height = sy(42f),
-                zIndex = 3f,
+                x = moreButtonX,
+                y = moreMenuStartY,
+                width = moreMenuWidth,
+                height = moreMenuItemHeight,
+                zIndex = moreMenuZIndex,
                 onClick = onEdit,
             )
             IconAssetButton(
                 drawableId = saveButton,
                 contentDescription = "저장",
-                x = sx(257f),
-                y = sy(102f),
-                width = sx(94f),
-                height = sy(42f),
-                zIndex = 3f,
+                x = moreButtonX,
+                y = moreMenuStartY + moreMenuItemHeight + moreMenuGap,
+                width = moreMenuWidth,
+                height = moreMenuItemHeight,
+                zIndex = moreMenuZIndex,
                 onClick = onSave,
             )
             IconAssetButton(
                 drawableId = shareButton,
                 contentDescription = "공유",
-                x = sx(257f),
-                y = sy(148f),
-                width = sx(94f),
-                height = sy(42f),
-                zIndex = 3f,
+                x = moreButtonX,
+                y = moreMenuStartY + (moreMenuItemHeight + moreMenuGap) * 2,
+                width = moreMenuWidth,
+                height = moreMenuItemHeight,
+                zIndex = moreMenuZIndex,
                 onClick = onShare,
             )
         }
@@ -440,11 +450,11 @@ fun DiaryResultScreen(
         IconAssetButton(
             drawableId = moreButton,
             contentDescription = "더보기",
-            x = sx(257f),
-            y = sy(37.35f),
-            width = sx(94f),
+            x = moreButtonX,
+            y = moreButtonY,
+            width = moreMenuWidth,
             height = sy(38f),
-            zIndex = 3f,
+            zIndex = moreMenuZIndex,
             onClick = { isMoreExpanded = if (isMoreExpanded == 0) 1 else 0 },
         )
 
@@ -463,9 +473,9 @@ fun DiaryResultScreen(
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier
-                .offset(x = sx(266f), y = sy(116f))
-                .width(sx(50f))
-                .height(sy(50f)),
+                .offset(x = sx(266f), y = sy(100f))
+                .width(sx(60f))
+                .height(sy(60f)),
         )
 
         DiaryLinedContent(
@@ -541,6 +551,120 @@ fun DiaryResultScreen(
 }
 
 @Composable
+private fun PhotoSourceDialog(
+    onDismiss: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Box(
+            modifier = Modifier
+                .width(292.dp)
+                .height(264.dp),
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.calendar_event_popup_paper),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(y = 46.dp)
+                        .padding(horizontal = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        ProvidePhotoSourceTextStyle(
+                            color = Color(0xFF6F4B37),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 26.sp,
+                        ) {
+                            title()
+                        }
+                    }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        ProvidePhotoSourceTextStyle(
+                            color = Color(0xFF8B6753),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 16.sp,
+                            lineHeight = 22.sp,
+                        ) {
+                            text()
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 24.dp, bottom = 40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(Color(0xFFE8C6AA), RoundedCornerShape(18.dp))
+                            .padding(vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ProvidePhotoSourceTextStyle(
+                            color = Color(0xFF6A4A36),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        ) {
+                            dismissButton()
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(Color(0xFFF0D7BE), RoundedCornerShape(18.dp))
+                            .padding(vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ProvidePhotoSourceTextStyle(
+                            color = Color(0xFF6A4A36),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        ) {
+                            confirmButton()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProvidePhotoSourceTextStyle(
+    color: Color,
+    fontWeight: FontWeight,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    lineHeight: androidx.compose.ui.unit.TextUnit = fontSize,
+    content: @Composable () -> Unit,
+) {
+    androidx.compose.material3.ProvideTextStyle(
+        value = MaterialTheme.typography.bodyLarge.copy(
+            fontFamily = AppBodyFamily,
+            fontWeight = fontWeight,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            color = color,
+            textAlign = TextAlign.Center,
+        ),
+        content = content,
+    )
+}
+
+@Composable
 private fun DiaryGraphPopup(
     emotionIcon: Int,
     paperDrawableId: Int,
@@ -552,6 +676,7 @@ private fun DiaryGraphPopup(
     onDismiss: () -> Unit,
 ) {
     val scrollState = rememberScrollState()
+    var showMetricLabels by remember { mutableStateOf(false) }
     val normalizedMetrics = diaryMetricOrder.associateWith { key -> metrics[key] ?: 0.0 }
     val metricLabels = remember(normalizedMetrics) {
         diaryMetricOrder.map { key ->
@@ -599,7 +724,7 @@ private fun DiaryGraphPopup(
                     fontSize = 40.sp,
                 ),
                 modifier = Modifier
-                    .offset(x = sx(100f), y = sy(13f))
+                .offset(x = sx(16f), y = sy(34f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -612,13 +737,13 @@ private fun DiaryGraphPopup(
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .offset(x = sx(24f), y = sy(60f))
-                    .size(sx(91.2f)),
+                    .offset(x = sx(24f), y = sy(68f))
+                    .size(sx(129.6f)),
             )
 
             Box(
                 modifier = Modifier
-                    .offset(x = sx(162f), y = sy(44.5f))
+                    .offset(x = sx(162f), y = sy(68f))
                     .width(sx(129.6f))
                     .height(sy(129.6f)),
                 contentAlignment = Alignment.Center,
@@ -627,38 +752,52 @@ private fun DiaryGraphPopup(
                     painter = painterResource(id = graphFrameDrawableId),
                     contentDescription = null,
                     contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { showMetricLabels = !showMetricLabels },
+                        ),
                 )
                 DiaryWarmHexagonRadarChart(
                     metrics = normalizedMetrics,
-                    modifier = Modifier.size(sx(126f)),
+                    modifier = Modifier
+                        .size(sx(126f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { showMetricLabels = !showMetricLabels },
+                        ),
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .offset(x = sx(28f), y = sy(176f))
-                    .width(sx(250f)),
-                verticalArrangement = Arrangement.spacedBy(sy(4f)),
-            ) {
-                metricLabels.forEach { label ->
-                    Text(
-                        text = label,
-                        color = Color(0xFF5A4334),
-                        textAlign = TextAlign.Start,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = AppBodyFamily,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
+            if (showMetricLabels) {
+                Column(
+                    modifier = Modifier
+                        .offset(x = sx(28f), y = sy(208f))
+                        .width(sx(250f)),
+                    verticalArrangement = Arrangement.spacedBy(sy(4f)),
+                ) {
+                    metricLabels.forEach { label ->
+                        Text(
+                            text = label,
+                            color = Color(0xFF5A4334),
+                            textAlign = TextAlign.Start,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = AppBodyFamily,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
+                    }
                 }
             }
 
             Column(
                 modifier = Modifier
-                    .offset(x = sx(28f), y = sy(334f))
+                    .offset(x = sx(28f), y = if (showMetricLabels) sy(366f) else sy(208f))
                     .width(sx(250f))
-                    .height(sy(270f))
+                    .height(if (showMetricLabels) sy(270f) else sy(428f))
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(sy(12f)),
             ) {
@@ -781,7 +920,7 @@ private fun DiaryLinedContent(
     val textMeasurer = rememberTextMeasurer()
     val lineHeight = 28.sp
     val horizontalPadding = 8.dp
-    val curveHeight = 6.dp
+    val curveHeight = 4.5.dp
     val lineGapPx = with(density) { lineHeight.toPx() }
     val horizontalPaddingPx = with(density) { horizontalPadding.toPx() }
     val availableWidthPx = with(density) { width.toPx() } - (horizontalPaddingPx * 2f)

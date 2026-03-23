@@ -1158,7 +1158,7 @@ internal fun AddCalendarEventDialogContent(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 28.dp, bottom = 105.dp),
+                    .padding(end = 28.dp, bottom = 127.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1869,6 +1869,3 @@ private fun AddCalendarEventDialogPreview() {
         )
     }
 }
-
-
-

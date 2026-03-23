@@ -768,8 +768,9 @@ class CalendarViewModel(
     private val _entries  = MutableStateFlow<List<CalendarItem>>(emptyList())
     private val _dayState = MutableStateFlow<CalendarDayState>(CalendarDayState.Idle)
     private val _events   = MutableStateFlow<List<CalendarEventRes>>(emptyList())
-    private val _holidayDates = MutableStateFlow<Set<String>>(emptySet())
-    private val _holidayNames = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val initialHolidayNames = calendarRepository.getHolidayInfo(YearMonth.now())
+    private val _holidayDates = MutableStateFlow<Set<String>>(initialHolidayNames.keys)
+    private val _holidayNames = MutableStateFlow<Map<String, String>>(initialHolidayNames)
     private var selectedDate: String? = null
 
     val month    : StateFlow<YearMonth>           = _month.asStateFlow()
@@ -824,6 +825,9 @@ class CalendarViewModel(
         viewModelScope.launch {
             val success = calendarRepository.createEvent(req)
             selectedDate = req.dateLocal
+            if (success) {
+                loadMonth()
+            }
             refreshSelectedDay()
             onDone(success)
         }
@@ -834,6 +838,7 @@ class CalendarViewModel(
             calendarRepository.updateEvent(eventId, req)
                 .onSuccess { ev ->
                     _events.value = _events.value.map { if (it.eventId == eventId) ev else it }
+                    loadMonth()
                     refreshSelectedDay()
                     onDone(true)
                 }
@@ -848,6 +853,7 @@ class CalendarViewModel(
             val deleted = calendarRepository.deleteEvent(eventId)
             if (deleted) {
                 _events.value = _events.value.filter { it.eventId != eventId }
+                loadMonth()
                 refreshSelectedDay()
             }
             onDone(deleted)

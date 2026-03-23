@@ -8,6 +8,9 @@ import com.dailylog.data.remote.dto.CalendarEventReq
 import com.dailylog.data.remote.dto.CalendarEventRes
 import com.dailylog.data.remote.dto.CalendarItem
 import com.dailylog.data.remote.dto.requireData
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import java.time.YearMonth
 
 data class CalendarMonthData(
@@ -21,18 +24,50 @@ class CalendarRepository(
 ) {
     private val calendarProviderStore = CalendarProviderStore(context.applicationContext)
 
-    suspend fun loadMonth(month: YearMonth): CalendarMonthData {
-        val entries = runCatching {
-            api.calendarMonth(month.toString()).requireData().days.map { it.toCalendarItem() }
-        }.getOrDefault(emptyList())
-        val holidayNames = buildBaseHolidayInfo(month) + calendarProviderStore.getHolidayInfoForMonth(month)
-        return CalendarMonthData(entries = entries, holidayNames = holidayNames)
+    suspend fun loadMonth(month: YearMonth): CalendarMonthData = coroutineScope {
+        val remoteEntriesDeferred = async {
+            runCatching {
+                api.calendarMonth(month.toString()).requireData().days.map { it.toCalendarItem() }
+            }.getOrDefault(emptyList())
+        }
+        val providerEntriesDeferred = async(Dispatchers.IO) {
+            calendarProviderStore.getEventItemsForMonth(month)
+        }
+        val holidayNamesDeferred = async(Dispatchers.IO) {
+            getHolidayInfo(month)
+        }
+
+        val remoteEntries = remoteEntriesDeferred.await()
+        val providerEntries = providerEntriesDeferred.await()
+        val holidayNames = holidayNamesDeferred.await()
+        val entries = (remoteEntries + providerEntries).distinctBy { "${it.date}:${it.entryId}" }
+        CalendarMonthData(entries = entries, holidayNames = holidayNames)
     }
 
-    suspend fun loadDay(date: String): CalendarDayRes {
-        val remoteDay = api.calendarDay(date).requireData()
-        val deviceEvents = calendarProviderStore.getEventsForDay(date)
-        return remoteDay.copy(events = deviceEvents)
+    fun getHolidayInfo(month: YearMonth): Map<String, String> {
+        return buildBaseHolidayInfo(month) + calendarProviderStore.getHolidayInfoForMonth(month)
+    }
+
+    suspend fun loadDay(date: String): CalendarDayRes = coroutineScope {
+        val remoteDayDeferred = async {
+            runCatching { api.calendarDay(date).requireData() }.getOrNull()
+        }
+        val deviceEventsDeferred = async(Dispatchers.IO) {
+            calendarProviderStore.getEventsForDay(date)
+        }
+
+        val remoteDay = remoteDayDeferred.await()
+        val deviceEvents = deviceEventsDeferred.await()
+        val providerEvents = deviceEvents
+            .distinctBy { "${it.eventId}:${it.dateLocal}:${it.title}:${it.startTime}:${it.endTime}" }
+            .sortedWith(compareBy<CalendarEventRes> { it.startTime.ifBlank { "99:99" } }.thenBy { it.title })
+
+        remoteDay?.copy(events = providerEvents)
+            ?: CalendarDayRes(
+                date = date,
+                diaries = emptyList(),
+                events = providerEvents,
+            )
     }
 
     suspend fun createEvent(req: CalendarEventReq): Boolean {
@@ -41,9 +76,8 @@ class CalendarRepository(
 
     suspend fun updateEvent(eventId: String, req: CalendarEventReq): Result<CalendarEventRes> {
         return runCatching {
-            calendarProviderStore.deleteEvent(eventId)
-            calendarProviderStore.insertEvent(req)
-                ?: throw IllegalStateException("Failed to insert event into CalendarProvider")
+            calendarProviderStore.updateEvent(eventId, req)
+                ?: throw IllegalStateException("Failed to update event in CalendarProvider")
         }
     }
 

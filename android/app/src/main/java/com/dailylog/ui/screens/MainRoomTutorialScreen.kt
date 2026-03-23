@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.GenericShape
@@ -33,23 +35,38 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.dailylog.R
+import com.dailylog.data.remote.dto.CalendarItem
 import com.dailylog.ui.components.AppBodyFamily
+import kotlin.math.PI
+import kotlin.math.sin
+import java.time.YearMonth
 
 private const val tutorialCanvasWidth = 390f
 private const val tutorialCanvasHeight = 844f
+private const val tutorialBubbleWiggleFrequency = 0.75f
+private const val tutorialBubbleWiggleAmount = 0.50f
+private const val tutorialBubbleSmoothness = 0.50f
+private val tutorialBubbleColor = Color.White
 
 private data class HomeTutorialStep(
     val drawableId: Int,
@@ -66,32 +83,32 @@ private data class HomeTutorialStep(
 private val HomeTutorialSteps = listOf(
     HomeTutorialStep(
         drawableId = R.drawable.cat,
-        x = 77f,
-        y = 626f,
-        width = 87f,
-        height = 122f,
-        bubbleX = 76f,
-        bubbleY = 367f,
+        x = 0f,
+        y = 420f,
+        width = 240.12f,
+        height = 336.72f,
+        bubbleX = 86f,
+        bubbleY = 326f,
         bubbleWidth = 222f,
         description = "일기 작성을 도와주는 캐릭터입니다.\n터치로 대화를 시작할 수 있습니다.",
     ),
     HomeTutorialStep(
         drawableId = R.drawable.diary,
-        x = 187f,
-        y = 644f,
-        width = 80f,
-        height = 38f,
+        x = 185f,
+        y = 620f,
+        width = 184f,
+        height = 87.4f,
         bubbleX = 74f,
         bubbleY = 352f,
         bubbleWidth = 236f,
         description = "일기장을 누르면 최근 일기를\n빠르게 확인할 수 있습니다.",
     ),
     HomeTutorialStep(
-        drawableId = R.drawable.wall_calendar,
-        x = 33f,
-        y = 116f,
-        width = 118f,
-        height = 163f,
+        drawableId = R.drawable.image_15,
+        x = 19.5f,
+        y = 104f,
+        width = 351f,
+        height = 326.82f,
         bubbleX = 164f,
         bubbleY = 332f,
         bubbleWidth = 166f,
@@ -99,16 +116,43 @@ private val HomeTutorialSteps = listOf(
     ),
     HomeTutorialStep(
         drawableId = R.drawable.arrow_down_button,
-        x = 280f,
-        y = 23f,
-        width = 80f,
-        height = 80f,
+        x = 305f,
+        y = 32f,
+        width = 55f,
+        height = 55f,
         bubbleX = 84f,
         bubbleY = 160f,
         bubbleWidth = 218f,
         description = "오른쪽 위 버튼으로 메뉴를 열면\n프로필과 주요 기능으로 이동할 수 있습니다.",
     ),
 )
+
+private val tutorialCalendarEntries = listOf(
+    CalendarItem(date = "2026-03-03", entryId = "device:tutorial-1", title = "산책"),
+    CalendarItem(date = "2026-03-08", entryId = "device:tutorial-2", title = "카페"),
+    CalendarItem(date = "2026-03-14", entryId = "device:tutorial-3", title = "독서"),
+    CalendarItem(date = "2026-03-19", entryId = "device:tutorial-4", title = "일기"),
+    CalendarItem(date = "2026-03-24", entryId = "device:tutorial-5", title = "운동"),
+)
+
+@Composable
+private fun TutorialWallCalendar(
+    x: Dp,
+    y: Dp,
+    width: Dp,
+    zIndex: Float,
+) {
+    MainWallCalendar(
+        month = YearMonth.of(2026, 3),
+        entries = tutorialCalendarEntries,
+        holidayDates = setOf("2026-03-01"),
+        x = x,
+        y = y,
+        width = width,
+        onClick = {},
+        zIndex = zIndex,
+    )
+}
 
 @Composable
 fun MainRoomTutorialScreen(
@@ -254,45 +298,49 @@ private fun MainRoomScene(
             modifier = Modifier.fillMaxSize(),
         )
 
-        TutorialSceneImage(R.drawable.wall_calendar, sx(33f), sy(116f), sx(118f), sy(163f))
-
-        Box(
+        Column(
             modifier = Modifier
-                .offset(x = sx(193f), y = sy(141f))
-                .width(sx(142f))
-                .height(sy(140f))
-                .zIndex(0f),
+                .offset(x = sx(20f), y = sy(28f))
+                .zIndex(3f),
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.moonlit_garden_background),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = sy(3f))
-                    .width(sx(104f))
-                    .height(sy(102f)),
+            Text(
+                text = "DailyLog",
+                color = Color(0xFFA36C3E),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 36.96.sp,
+                ),
             )
-            Image(
-                painter = painterResource(id = R.drawable.window_culten),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.fillMaxSize(),
+            Text(
+                text = "2026.03.22",
+                color = Color(0xFFA36C3E),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 21.12.sp,
+                ),
             )
         }
 
+        TutorialWallCalendar(
+            x = sx(19.5f),
+            y = sy(104f),
+            width = sx(351f),
+            zIndex = 0f,
+        )
+
         TutorialSceneImage(R.drawable.rug, ((sx(390f) - sx(461f)) / 2), sy(652f), sx(461f), sy(162f))
-        TutorialSceneImage(R.drawable.flowerpot, sx(9f), sy(637f), sx(45f), sy(66f))
-        TutorialSceneImage(R.drawable.circular_sofa, sx(253f), sy(619f), sx(122f), sy(79f))
-        TutorialSceneImage(R.drawable.cat, sx(77f), sy(626f), sx(87f), sy(122f))
-        TutorialSceneImage(R.drawable.wood_table, sx(168f), sy(648f), sx(124f), sy(70f))
-        TutorialSceneImage(R.drawable.diary, sx(187f), sy(644f), sx(80f), sy(38f), zIndex = 1f)
+        TutorialSceneImage(R.drawable.flowerpot, sx(319f), sy(548f), sx(67.5f), sy(99f))
+        TutorialSceneImage(R.drawable.cat, sx(0f), sy(420f), sx(240.12f), sy(336.72f), zIndex = 0.5f)
+        TutorialSceneImage(R.drawable.wood_table, sx(150f), sy(620f), sx(245.52f), sy(138.6f), zIndex = 0.8f)
+        TutorialSceneImage(R.drawable.diary, sx(185f), sy(620f), sx(184f), sy(87.4f), zIndex = 1f)
         TutorialSceneImage(
             if (menuExpanded) R.drawable.arrow_up_button else R.drawable.arrow_down_button,
-            sx(280f),
-            sy(23f),
-            sx(80f),
-            sy(80f),
+            sx(305f),
+            sy(32f),
+            sx(55f),
+            sy(55f),
             zIndex = 3f,
         )
     }
@@ -325,14 +373,23 @@ private fun TutorialHighlight(
     sx: (Float) -> Dp,
     sy: (Float) -> Dp,
 ) {
-    TutorialSceneImage(
-        drawableId = step.drawableId,
-        x = sx(step.x),
-        y = sy(step.y),
-        width = sx(step.width),
-        height = sy(step.height),
-        zIndex = 4f,
-    )
+    if (step.drawableId == R.drawable.image_15) {
+        TutorialWallCalendar(
+            x = sx(step.x),
+            y = sy(step.y),
+            width = sx(step.width),
+            zIndex = 4f,
+        )
+    } else {
+        TutorialSceneImage(
+            drawableId = step.drawableId,
+            x = sx(step.x),
+            y = sy(step.y),
+            width = sx(step.width),
+            height = sy(step.height),
+            zIndex = 4f,
+        )
+    }
     Canvas(modifier = Modifier.fillMaxSize()) {
         val left = size.width * (step.x / tutorialCanvasWidth)
         val top = size.height * (step.y / tutorialCanvasHeight)
@@ -354,41 +411,174 @@ private fun TutorialBubble(
     sx: (Float) -> Dp,
     sy: (Float) -> Dp,
 ) {
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val start = Offset(
-            x = size.width * ((step.x + (step.width * 0.52f)) / tutorialCanvasWidth),
-            y = size.height * ((step.y + (step.height * 0.08f)) / tutorialCanvasHeight),
-        )
-        val end = Offset(
-            x = size.width * ((step.bubbleX + 52f) / tutorialCanvasWidth),
-            y = size.height * ((step.bubbleY + 108f) / tutorialCanvasHeight),
-        )
-        drawLine(
-            color = Color.White,
-            start = start,
-            end = end,
-            strokeWidth = 5f,
-            cap = StrokeCap.Round,
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(20f),
+    ) {
+        val density = LocalDensity.current
+        val bubbleMaxWidth = sx(step.bubbleWidth)
+        var measuredBubbleSize by remember(step.description) { mutableStateOf(IntSize.Zero) }
+        val measuredBubbleWidth = with(density) { measuredBubbleSize.width.toDp() }
+        val measuredBubbleHeight = with(density) { measuredBubbleSize.height.toDp() }
+        val bubbleWidth = measuredBubbleWidth.takeIf { measuredBubbleSize.width > 0 } ?: bubbleMaxWidth
+        val bubbleHeight = measuredBubbleHeight.takeIf { measuredBubbleSize.height > 0 } ?: 120.dp
+        val desiredBubbleX = sx(step.bubbleX)
+        val desiredBubbleY = sy(step.bubbleY)
+        val targetX = sx(step.x)
+        val targetY = sy(step.y)
+        val targetWidth = sx(step.width)
+        val targetHeight = sy(step.height)
+        val horizontalMargin = 12.dp
+        val verticalMargin = 16.dp
+        val maxBubbleX = (maxWidth - bubbleWidth - horizontalMargin).coerceAtLeast(horizontalMargin)
+        val maxBubbleY = (maxHeight - bubbleHeight - verticalMargin).coerceAtLeast(verticalMargin)
+        val desiredClampedX = desiredBubbleX.coerceIn(horizontalMargin, maxBubbleX)
+        val desiredClampedY = desiredBubbleY.coerceIn(verticalMargin, maxBubbleY)
+        val overlapsTarget =
+            desiredClampedX < targetX + targetWidth &&
+                desiredClampedX + bubbleWidth > targetX &&
+                desiredClampedY < targetY + targetHeight &&
+                desiredClampedY + bubbleHeight > targetY
+        val bubbleY = if (overlapsTarget) {
+            val aboveY = (targetY - bubbleHeight - 18.dp).coerceAtLeast(verticalMargin)
+            val belowY = (targetY + targetHeight + 18.dp).coerceAtMost(maxBubbleY)
+            if (aboveY > verticalMargin || targetY > maxHeight / 2) aboveY else belowY
+        } else {
+            desiredClampedY
+        }
+        val bubbleX = desiredClampedX
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(10f),
+        ) {
+            val bubbleLeft = with(density) { bubbleX.toPx() }
+            val bubbleTop = with(density) { bubbleY.toPx() }
+            val bubbleWidthPx = with(density) { bubbleWidth.toPx() }
+            val bubbleHeightPx = with(density) { bubbleHeight.toPx() }
+            val start = Offset(
+                x = size.width * ((step.x + (step.width * 0.52f)) / tutorialCanvasWidth),
+                y = size.height * ((step.y + (step.height * 0.32f)) / tutorialCanvasHeight),
+            )
+            val end = Offset(
+                x = bubbleLeft + (bubbleWidthPx * 0.30f),
+                y = bubbleTop + bubbleHeightPx,
+            )
+
+            drawLine(
+                color = tutorialBubbleColor,
+                start = start,
+                end = end,
+                strokeWidth = 15f,
+                cap = StrokeCap.Round,
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .zIndex(11f)
+                .offset(x = bubbleX, y = bubbleY)
+                .widthIn(max = bubbleMaxWidth)
+                .wrapContentHeight()
+                .drawBehind {
+                    drawPath(
+                        path = createWobbleRectPath(
+                            left = 3f,
+                            top = 3f,
+                            width = size.width - 6f,
+                            height = size.height - 6f,
+                            wiggleFrequency = tutorialBubbleWiggleFrequency,
+                            wiggleAmount = tutorialBubbleWiggleAmount,
+                            smoothness = tutorialBubbleSmoothness,
+                        ),
+                        color = tutorialBubbleColor,
+                        style = Stroke(
+                            width = 30f,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
+                }
+                .onGloballyPositioned { measuredBubbleSize = it.size },
+        ) {
+            Text(
+                text = step.description,
+                color = tutorialBubbleColor,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    lineHeight = 40.sp,
+                ),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+            )
+        }
+    }
+}
+
+private fun createWobbleRectPath(
+    left: Float,
+    top: Float,
+    width: Float,
+    height: Float,
+    wiggleFrequency: Float,
+    wiggleAmount: Float,
+    smoothness: Float,
+): Path {
+    val amplitude = width.coerceAtMost(height) * 0.028f * wiggleAmount
+    val horizontalSegments = (10 + (8 * wiggleFrequency)).toInt().coerceAtLeast(10)
+    val verticalSegments = (6 + (6 * wiggleFrequency)).toInt().coerceAtLeast(6)
+    val points = mutableListOf<Offset>()
+
+    for (index in 0..horizontalSegments) {
+        val progress = index / horizontalSegments.toFloat()
+        points += Offset(
+            x = left + (width * progress),
+            y = top + (sin(progress * PI.toFloat() * 3f) * amplitude),
         )
     }
 
-    Box(
-        modifier = Modifier
-            .zIndex(5f)
-            .offset(x = sx(step.bubbleX), y = sy(step.bubbleY))
-            .width(sx(step.bubbleWidth))
-            .background(Color.White, RoundedCornerShape(2.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Text(
-            text = step.description,
-            color = Color(0xFF2B241F),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = AppBodyFamily,
-                fontWeight = FontWeight.Bold,
-            ),
+    for (index in 1..verticalSegments) {
+        val progress = index / verticalSegments.toFloat()
+        points += Offset(
+            x = left + width + (sin(progress * PI.toFloat() * 2.5f) * amplitude),
+            y = top + (height * progress),
         )
     }
+
+    for (index in 1..horizontalSegments) {
+        val progress = index / horizontalSegments.toFloat()
+        points += Offset(
+            x = left + width - (width * progress),
+            y = top + height + (sin(progress * PI.toFloat() * 3.2f) * amplitude),
+        )
+    }
+
+    for (index in 1 until verticalSegments) {
+        val progress = index / verticalSegments.toFloat()
+        points += Offset(
+            x = left + (sin(progress * PI.toFloat() * 2.7f) * amplitude),
+            y = top + height - (height * progress),
+        )
+    }
+
+    val path = Path()
+    path.moveTo(points.first().x, points.first().y)
+    for (index in 1 until points.size) {
+        val previous = points[index - 1]
+        val current = points[index]
+        val mid = Offset(
+            x = previous.x + (current.x - previous.x) * smoothness,
+            y = previous.y + (current.y - previous.y) * smoothness,
+        )
+        path.quadraticBezierTo(previous.x, previous.y, mid.x, mid.y)
+    }
+    path.close()
+    return path
 }
 
 private enum class ArrowDirection { Left, Right }

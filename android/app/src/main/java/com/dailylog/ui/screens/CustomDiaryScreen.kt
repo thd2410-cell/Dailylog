@@ -254,6 +254,7 @@ fun CustomDiaryScreen(
         val availableHeight = this.maxHeight
         fun sx(px: Float): Dp = (availableWidth.value * (px / customDiaryWidth)).dp
         fun sy(px: Float): Dp = (availableHeight.value * (px / customDiaryHeight)).dp
+        val moreMenuZIndex = if (showGraphPopup) 0f else 3f
 
         Image(
             painter = painterResource(id = background),
@@ -282,30 +283,30 @@ fun CustomDiaryScreen(
                 drawableId = editButton,
                 contentDescription = "편집",
                 x = sx(257f),
-                y = sy(56f),
+                y = sy(62f),
                 width = sx(94f),
                 height = sy(42f),
-                zIndex = 3f,
+                zIndex = moreMenuZIndex,
                 onClick = onEdit,
             )
             CustomDiaryIconButton(
                 drawableId = saveButton,
                 contentDescription = "보관",
                 x = sx(257f),
-                y = sy(102f),
+                y = sy(108f),
                 width = sx(94f),
                 height = sy(42f),
-                zIndex = 3f,
+                zIndex = moreMenuZIndex,
                 onClick = openArchiveConfirm,
             )
             CustomDiaryIconButton(
                 drawableId = shareButton,
                 contentDescription = "그래프",
                 x = sx(257f),
-                y = sy(148f),
+                y = sy(154f),
                 width = sx(94f),
                 height = sy(42f),
-                zIndex = 3f,
+                zIndex = moreMenuZIndex,
                 onClick = openGraphPopup,
             )
         }
@@ -317,7 +318,7 @@ fun CustomDiaryScreen(
             y = sy(37.35f),
             width = sx(94f),
             height = sy(38f),
-            zIndex = 3f,
+            zIndex = moreMenuZIndex,
             onClick = { isMoreExpanded = if (isMoreExpanded == 0) 1 else 0 },
         )
 
@@ -494,6 +495,7 @@ private fun CustomDiaryGraphPopup(
     onDismiss: () -> Unit,
 ) {
     val scrollState = rememberScrollState()
+    var showMetricLabels by remember { mutableStateOf(false) }
     val normalizedMetrics = customDiaryMetricOrder.associateWith { key -> metrics[key] ?: 0.0 }
     val metricLabels = remember(normalizedMetrics) {
         customDiaryMetricOrder.map { key ->
@@ -541,7 +543,7 @@ private fun CustomDiaryGraphPopup(
                     fontSize = 40.sp,
                 ),
                 modifier = Modifier
-                    .offset(x = sx(100f), y = sy(13f))
+                .offset(x = sx(16f), y = sy(34f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -554,13 +556,13 @@ private fun CustomDiaryGraphPopup(
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .offset(x = sx(24f), y = sy(60f))
-                    .size(sx(91.2f)),
+                    .offset(x = sx(24f), y = sy(68f))
+                    .size(sx(129.6f)),
             )
 
             Box(
                 modifier = Modifier
-                    .offset(x = sx(162f), y = sy(44.5f))
+                    .offset(x = sx(162f), y = sy(68f))
                     .width(sx(129.6f))
                     .height(sy(129.6f)),
                 contentAlignment = Alignment.Center,
@@ -569,38 +571,52 @@ private fun CustomDiaryGraphPopup(
                     painter = painterResource(id = graphFrameDrawableId),
                     contentDescription = null,
                     contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { showMetricLabels = !showMetricLabels },
+                        ),
                 )
                 CustomDiaryWarmHexagonRadarChart(
                     metrics = normalizedMetrics,
-                    modifier = Modifier.size(sx(126f)),
+                    modifier = Modifier
+                        .size(sx(126f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { showMetricLabels = !showMetricLabels },
+                        ),
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .offset(x = sx(28f), y = sy(176f))
-                    .width(sx(250f)),
-                verticalArrangement = Arrangement.spacedBy(sy(4f)),
-            ) {
-                metricLabels.forEach { label ->
-                    Text(
-                        text = label,
-                        color = Color(0xFF5A4334),
-                        textAlign = TextAlign.Start,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = AppBodyFamily,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
+            if (showMetricLabels) {
+                Column(
+                    modifier = Modifier
+                        .offset(x = sx(28f), y = sy(208f))
+                        .width(sx(250f)),
+                    verticalArrangement = Arrangement.spacedBy(sy(4f)),
+                ) {
+                    metricLabels.forEach { label ->
+                        Text(
+                            text = label,
+                            color = Color(0xFF5A4334),
+                            textAlign = TextAlign.Start,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = AppBodyFamily,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
+                    }
                 }
             }
 
             Column(
                 modifier = Modifier
-                    .offset(x = sx(28f), y = sy(334f))
+                    .offset(x = sx(28f), y = if (showMetricLabels) sy(366f) else sy(208f))
                     .width(sx(250f))
-                    .height(sy(270f))
+                    .height(if (showMetricLabels) sy(270f) else sy(428f))
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(sy(12f)),
             ) {
@@ -724,7 +740,7 @@ private fun CustomDiaryLinedContent(
     val lineHeight = 28.sp
     val lineHeightDp = 24.dp
     val horizontalPadding = 8.dp
-    val curveHeight = 7.dp
+    val curveHeight = 5.5.dp
     val textStyle = TextStyle(
         color = Color(0xFF7B5843),
         fontSize = 14.sp,
