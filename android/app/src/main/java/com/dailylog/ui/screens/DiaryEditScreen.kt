@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -198,6 +200,16 @@ fun DiaryEditScreen(
                 .height(sy(381f)),
         ) {
             val scrollState = rememberScrollState()
+            val lineHeight = 28.sp
+            val horizontalPadding = 6.dp
+            val verticalPadding = 2.dp
+
+            DiaryEditStraightLines(
+                modifier = Modifier.fillMaxSize(),
+                lineHeight = lineHeight,
+                horizontalPadding = horizontalPadding,
+                verticalPadding = verticalPadding,
+            )
 
             BasicTextField(
                 value = content.value,
@@ -205,7 +217,7 @@ fun DiaryEditScreen(
                 textStyle = TextStyle(
                     color = Color(0xFF6F503D),
                     fontSize = 16.sp,
-                    lineHeight = 28.sp,
+                    lineHeight = lineHeight,
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.Medium,
                 ),
@@ -216,7 +228,7 @@ fun DiaryEditScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
                     ) {
                         if (content.value.isBlank()) {
                             Text(
@@ -224,7 +236,7 @@ fun DiaryEditScreen(
                                 color = Color(0xFFA8907E),
                                 style = TextStyle(
                                     fontSize = 16.sp,
-                                    lineHeight = 28.sp,
+                                    lineHeight = lineHeight,
                                     fontFamily = AppBodyFamily,
                                 ),
                             )
@@ -317,6 +329,33 @@ private fun copyDiaryEditUriToTempFile(context: Context, uri: Uri): File? = runC
     }
     target
 }.getOrNull()
+
+@Composable
+private fun DiaryEditStraightLines(
+    modifier: Modifier = Modifier,
+    lineHeight: androidx.compose.ui.unit.TextUnit,
+    horizontalPadding: Dp,
+    verticalPadding: Dp,
+) {
+    val density = LocalDensity.current
+    val lineGapPx = with(density) { lineHeight.toPx() }
+    val topInsetPx = with(density) { verticalPadding.toPx() }
+    val startX = with(density) { horizontalPadding.toPx() }
+
+    Canvas(modifier = modifier) {
+        val strokeColor = Color(0xFFD8B8A7)
+        var yPx = topInsetPx + lineGapPx
+        while (yPx < size.height) {
+            drawLine(
+                color = strokeColor,
+                start = androidx.compose.ui.geometry.Offset(startX, yPx),
+                end = androidx.compose.ui.geometry.Offset(size.width - startX, yPx),
+                strokeWidth = 1.dp.toPx(),
+            )
+            yPx += lineGapPx
+        }
+    }
+}
 
 @Composable
 private fun DiaryEditIconButton(

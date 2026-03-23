@@ -73,10 +73,12 @@ private const val diaryResultWidth = 390f
 private const val diaryResultHeight = 845f
 
 private data class DiaryResultItem(
+    val title: String,
     val emotion: String,
     val content: String,
     val metrics: Map<String, Double>,
     val recommendedTodo: String,
+    val photoCount: Int = 0,
 )
 
 private data class CurvedGlyph(
@@ -269,6 +271,7 @@ fun DiaryResultScreen(
     val diaries = remember {
         listOf(
             DiaryResultItem(
+                title = "반가운 일로 채워진 하루",
                 emotion = "happy",
                 content = "오늘은 반가운 일을 많이 만난 하루였다. 아침부터 마음이 가벼웠고, 작은 일에도 웃음이 났다. 점심 이후에는 생각보다 일이 술술 풀려서 성취감도 컸다.\n\n집에 돌아와서는 천천히 하루를 돌아봤다. 특별한 사건이 있던 건 아니지만, 사소한 순간들이 모여 좋은 하루를 만들었다는 느낌이 남는다. 이런 감정을 오래 기억하고 싶다.\n\n오전에는 창문 사이로 들어오는 햇살이 유난히 따뜻하게 느껴졌다. 평소와 다르지 않은 풍경인데도 오늘은 그 장면이 아주 선명하게 기억에 남았다. 커피를 내리는 동안 천천히 숨을 고르고, 오늘 해야 할 일들을 하나씩 정리해보니 막연했던 마음이 조금씩 단단해졌다.\n\n점심 무렵에는 예상보다 일이 빠르게 정리되었다. 미뤄두었던 작업을 끝내고 나니 작은 성취감이 밀려왔고, 그 덕분에 다음 일정까지도 가볍게 이어갈 수 있었다. 누군가와 나눈 짧은 대화도 좋았다. 대단한 내용은 아니었지만, 서로의 하루를 묻고 답하는 그 짧은 순간이 생각보다 오래 마음에 남았다.\n\n저녁에는 집에 돌아와 의자에 앉아 오늘 하루를 다시 떠올렸다. 분주했던 순간도 있었고 잠깐 멈춰 서 있던 순간도 있었지만, 전체적으로는 부드럽고 따뜻한 흐름 안에 있었던 것 같다. 이런 날은 기록으로 남겨두면 나중에 다시 꺼내봤을 때 큰 위로가 될 것 같다.\n\n지금의 나는 아주 대단한 변화를 바라기보다는, 이렇게 작지만 분명한 기쁨을 차곡차곡 쌓아가고 싶다. 오늘의 좋은 감정이 내일의 나에게도 자연스럽게 이어지길 바란다.",
                 metrics = mapOf(
@@ -280,8 +283,10 @@ fun DiaryResultScreen(
                     "ease" to 0.38,
                 ),
                 recommendedTodo = "오늘은 전반적으로 안정감과 성취감이 높은 흐름이었고, 여유와 활력은 상대적으로 낮게 나타났어요. 하루를 잘 해낸 힘은 충분히 있었지만, 회복을 위한 빈 공간은 조금 부족했던 것으로 보여요.\n\n내일은 해야 할 일을 빠르게 몰아서 하기보다, 오전에 가장 중요한 일 하나만 먼저 끝낸 뒤 짧게 바람을 쐬는 시간을 넣어보는 편이 좋아 보여요.\n\n추천 할 일: 점심 전에 10분만 산책하면서 머리를 환기하기",
+                photoCount = 2,
             ),
             DiaryResultItem(
+                title = "예상 밖 자극이 많았던 날",
                 emotion = "surprised",
                 content = "예상하지 못했던 연락을 받아 하루 분위기가 완전히 달라졌다. 순간적으로 놀랐지만, 곧 호기심이 생겼고 새로운 가능성을 상상하게 됐다.\n\n갑작스러운 변화는 늘 긴장되지만, 오늘은 그 안에서 신선한 에너지를 느꼈다.",
                 metrics = mapOf(
@@ -293,8 +298,10 @@ fun DiaryResultScreen(
                     "ease" to 0.42,
                 ),
                 recommendedTodo = "예상 밖 자극이 많았던 하루라 에너지는 높지만 안정감은 조금 흔들렸어요. 내일은 새롭게 시작하는 일보다 이미 잡아둔 계획을 정리하는 데 집중하면 흐름이 더 안정적일 수 있어요.\n\n추천 할 일: 아침에 내일 일정 우선순위를 3개만 적어두기",
+                photoCount = 1,
             ),
             DiaryResultItem(
+                title = "조용히 회복이 필요했던 저녁",
                 emotion = "sad",
                 content = "조용히 지나간 하루였지만 마음 한편이 조금 가라앉아 있었다. 이유를 딱 잘라 말하기는 어렵지만, 익숙한 것들이 멀어진 느낌이 들었다.\n\n그래도 이 감정을 억지로 밀어내지 않고 차분히 바라보려 했다. 그렇게 적어두는 것만으로도 조금은 정리되는 기분이다.",
                 metrics = mapOf(
@@ -306,6 +313,7 @@ fun DiaryResultScreen(
                     "ease" to 0.51,
                 ),
                 recommendedTodo = "감정의 파도가 크지 않아 보여도 전체적으로 에너지와 즐거움이 낮은 편이에요. 내일은 성과보다 회복 쪽에 무게를 두는 편이 좋겠습니다.\n\n추천 할 일: 저녁에 따뜻한 차를 마시며 15분 동안 아무것도 하지 않기",
+                photoCount = 0,
             ),
         )
     }
@@ -468,6 +476,28 @@ fun DiaryResultScreen(
             modifier = Modifier.offset(x = sx(128f), y = sy(116f)),
         )
 
+        Text(
+            text = diary.title.ifBlank { "오늘의 일기" },
+            color = Color(0xFF8A6247),
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp,
+            ),
+            modifier = Modifier.offset(x = sx(64f), y = sy(164f)),
+        )
+
+        Text(
+            text = "첨부 사진 ${diary.photoCount}장",
+            color = Color(0xFF8E6C55),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            modifier = Modifier.offset(x = sx(64f), y = sy(613f)),
+        )
+
         Image(
             painter = painterResource(id = emotionIcon),
             contentDescription = null,
@@ -481,9 +511,9 @@ fun DiaryResultScreen(
         DiaryLinedContent(
             text = diary.content,
             x = sx(68f),
-            y = sy(160f),
+            y = sy(194f),
             width = sx(232f),
-            height = sy(434.65f),
+            height = sy(395f),
         )
 
         IconAssetButton(

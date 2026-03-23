@@ -254,6 +254,14 @@ fun CustomDiaryScreen(
         val availableHeight = this.maxHeight
         fun sx(px: Float): Dp = (availableWidth.value * (px / customDiaryWidth)).dp
         fun sy(px: Float): Dp = (availableHeight.value * (px / customDiaryHeight)).dp
+        val bookTopY = sy(97.35f)
+        val bookHeight = sy(558f)
+        val moreButtonX = sx(257f)
+        val moreButtonY = sy(37.35f)
+        val moreMenuWidth = sx(94f)
+        val moreMenuItemHeight = sy(42f)
+        val moreMenuGap = sy(4f)
+        val moreMenuStartY = moreButtonY + sy(42f)
         val moreMenuZIndex = if (showGraphPopup) 0f else 3f
 
         Image(
@@ -282,30 +290,30 @@ fun CustomDiaryScreen(
             CustomDiaryIconButton(
                 drawableId = editButton,
                 contentDescription = "편집",
-                x = sx(257f),
-                y = sy(62f),
-                width = sx(94f),
-                height = sy(42f),
+                x = moreButtonX,
+                y = moreMenuStartY,
+                width = moreMenuWidth,
+                height = moreMenuItemHeight,
                 zIndex = moreMenuZIndex,
                 onClick = onEdit,
             )
             CustomDiaryIconButton(
                 drawableId = saveButton,
                 contentDescription = "보관",
-                x = sx(257f),
-                y = sy(108f),
-                width = sx(94f),
-                height = sy(42f),
+                x = moreButtonX,
+                y = moreMenuStartY + moreMenuItemHeight + moreMenuGap,
+                width = moreMenuWidth,
+                height = moreMenuItemHeight,
                 zIndex = moreMenuZIndex,
                 onClick = openArchiveConfirm,
             )
             CustomDiaryIconButton(
                 drawableId = shareButton,
                 contentDescription = "그래프",
-                x = sx(257f),
-                y = sy(154f),
-                width = sx(94f),
-                height = sy(42f),
+                x = moreButtonX,
+                y = moreMenuStartY + (moreMenuItemHeight + moreMenuGap) * 2,
+                width = moreMenuWidth,
+                height = moreMenuItemHeight,
                 zIndex = moreMenuZIndex,
                 onClick = openGraphPopup,
             )
@@ -314,9 +322,9 @@ fun CustomDiaryScreen(
         CustomDiaryIconButton(
             drawableId = moreButton,
             contentDescription = "더보기",
-            x = sx(257f),
-            y = sy(37.35f),
-            width = sx(94f),
+            x = moreButtonX,
+            y = moreButtonY,
+            width = moreMenuWidth,
             height = sy(38f),
             zIndex = moreMenuZIndex,
             onClick = { isMoreExpanded = if (isMoreExpanded == 0) 1 else 0 },
@@ -327,9 +335,9 @@ fun CustomDiaryScreen(
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
-                .offset(x = sx(10f), y = sy(97.35f))
+                .offset(x = sx(10f), y = bookTopY)
                 .width(sx(412f))
-                .height(sy(558f)),
+                .height(bookHeight),
         )
 
         Row(
@@ -375,6 +383,28 @@ fun CustomDiaryScreen(
             )
         }
 
+        Text(
+            text = entry.title.ifBlank { "오늘의 일기" },
+            color = Color(0xFF8A6247),
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp,
+            ),
+            modifier = Modifier.offset(x = sx(64f), y = sy(164f)),
+        )
+
+        Text(
+            text = "첨부 사진 ${entry.photos.size}장",
+            color = Color(0xFF8E6C55),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            modifier = Modifier.offset(x = sx(61f), y = bookTopY + (bookHeight * 0.86f)),
+        )
+
         Image(
             painter = painterResource(id = emotionDrawableFor(entry.dominantEmotion)),
             contentDescription = null,
@@ -388,9 +418,9 @@ fun CustomDiaryScreen(
         CustomDiaryLinedContent(
             text = entry.content,
             x = sx(57f),
-            y = sy(154f),
+            y = sy(194f),
             width = sx(273.6f),
-            height = sy(300f),
+            height = sy(370f),
         )
 
         val scheduleTitles = remember(entry) {
