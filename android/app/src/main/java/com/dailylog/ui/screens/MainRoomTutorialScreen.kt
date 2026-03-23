@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -102,10 +103,10 @@ private val TutorialSteps = listOf(
     TutorialStep(
         scene = TutorialScene.HOME,
         drawableId = R.drawable.cat,
-        x = 0f,
+        x = 15.6f,
         y = 420f,
-        width = 228.11f,
-        height = 336.72f,
+        width = 216.70f,
+        height = 319.88f,
         bubbleX = 86f,
         bubbleY = 326f,
         bubbleWidth = 222f,
@@ -186,7 +187,7 @@ private val TutorialSteps = listOf(
     TutorialStep(
         scene = TutorialScene.HOME,
         drawableId = R.drawable.diary,
-        x = 185f,
+        x = 169.4f,
         y = 620f,
         width = 174.8f,
         height = 83.03f,
@@ -301,9 +302,9 @@ private val TutorialSteps = listOf(
         y = 32f,
         width = 178f,
         height = 396f,
-        bubbleX = 34f,
-        bubbleY = 144f,
-        bubbleWidth = 248f,
+        bubbleX = 22f,
+        bubbleY = 132f,
+        bubbleWidth = 172f,
         connectorInsetFraction = 0.30f,
         description = "홈 메뉴에서는 프로필, 튜토리얼, 임시페이지, 추천, 일기장, 캘린더 같은 주요 기능으로 이동합니다.",
     ),
@@ -355,9 +356,9 @@ private val tutorialCalendarDayState = CalendarDayState.Ready(
                 startTime = "20:00",
                 endTime = "20:30",
                 source = "manual",
-            ),
+            )
         ),
-    )
+)
 )
 
 @Composable
@@ -396,7 +397,23 @@ fun MainRoomTutorialScreen(
         fun sx(px: Float): Dp = (maxWidth.value * (px / tutorialCanvasWidth)).dp
         fun sy(px: Float): Dp = (maxHeight.value * (px / tutorialCanvasHeight)).dp
 
-        TutorialSceneContent(step = step, sx = ::sx, sy = ::sy)
+        Box(
+            modifier = Modifier.zIndex(
+                if (
+                    step.scene == TutorialScene.CALENDAR &&
+                    step.x == 36f &&
+                    step.y == 154f &&
+                    step.width == 318f &&
+                    step.height == 254f
+                ) {
+                    2.1f
+                } else {
+                    0f
+                }
+            )
+        ) {
+            TutorialSceneContent(step = step, sx = ::sx, sy = ::sy)
+        }
 
         Row(
             modifier = Modifier
@@ -636,6 +653,24 @@ private fun MainRoomScene(
                 TutorialMenuCard(label = "캘린더", sx = sx, sy = sy)
             }
         }
+        Image(
+            painter = painterResource(id = R.drawable.arrow_up_button),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = sx(258f), y = sy(23f))
+                .width(sx(24f))
+                .height(sy(24f)),
+        )
+        Image(
+            painter = painterResource(id = R.drawable.arrow_down_button),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = sx(289f), y = sy(23f))
+                .width(sx(24f))
+                .height(sy(24f)),
+        )
     }
 }
 
@@ -645,6 +680,17 @@ private fun TutorialMenuCard(
     sx: (Float) -> Dp,
     sy: (Float) -> Dp,
 ) {
+    val iconId = when (label) {
+        "프로필" -> R.drawable.profile_menu_icon
+        "튜토리얼" -> R.drawable.tutorial_menu_icon
+        "임시페이지" -> R.drawable.tutorial_menu_icon
+        "추천", "추천 평가" -> R.drawable.diary_view_menu_icon
+        "일기 보기", "일기장" -> R.drawable.diary_view_menu_icon
+        "일기 작성" -> R.drawable.diary_write_menu_icon
+        "캘린더" -> R.drawable.calendar_menu_icon
+        else -> R.drawable.tutorial_menu_icon
+    }
+
     Box(
         modifier = Modifier
             .width(sx(178f))
@@ -656,18 +702,31 @@ private fun TutorialMenuCard(
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize(),
         )
-        Text(
-            text = label,
-            color = Color(0xFF8D5B23),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = AppBodyFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-            ),
+        Row(
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 28.dp),
-        )
+                .fillMaxSize()
+                .padding(start = 28.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                painter = painterResource(id = iconId),
+                contentDescription = label,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .width(33.6.dp)
+                    .height(33.6.dp),
+            )
+            Text(
+                text = label,
+                color = Color(0xFF8D5B23),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                ),
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
     }
 }
 
@@ -841,6 +900,39 @@ private fun TutorialDiaryResultButtonsHighlight(
 }
 
 @Composable
+private fun TutorialDiaryResultButtonsHighlightReal(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(24f), y = sy(730f))
+            .width(sx(324f))
+            .height(sy(78f)),
+    ) {
+        val buttons = listOf(
+            Triple(R.drawable.diary_photo_button, 4f, 72.45f),
+            Triple(R.drawable.diary_graph_button, 87f, 70.38f),
+            Triple(R.drawable.diary_home_button, 170f, 70.38f),
+            Triple(R.drawable.calendar_add_button, 251f, 68.31f),
+        )
+
+        buttons.forEach { (drawableId, x, width) ->
+            Image(
+                painter = painterResource(id = drawableId),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier
+                    .offset(x = sx(x), y = sy(2f))
+                    .width(sx(width))
+                    .height(sy(70.38f)),
+            )
+        }
+    }
+}
+
+@Composable
 private fun TutorialDiaryViewMoreButtonHighlight(
     sx: (Float) -> Dp,
     sy: (Float) -> Dp,
@@ -876,30 +968,35 @@ private fun TutorialDiaryViewScheduleCardHighlight(
             .zIndex(4f)
             .offset(x = sx(28f), y = sy(651f))
             .width(sx(334f))
-            .height(sy(74f))
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFFF8E6C9)),
+            .height(sy(74f)),
     ) {
-        Column(
+        Image(
+            painter = painterResource(id = R.drawable.calendar_schedule_card),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.Center,
+                .padding(horizontal = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "17:00 팀 회고",
-                color = Color(0xFF6B4A2B),
-                style = MaterialTheme.typography.bodyMedium.copy(
+                color = Color(0xFF16120F),
+                style = MaterialTheme.typography.headlineMedium.copy(
                     fontFamily = AppBodyFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Black,
                 ),
             )
             Text(
                 text = "오늘 기록에서 연결된 일정 카드입니다.",
-                color = Color(0xFF8B6A45),
-                style = MaterialTheme.typography.bodySmall.copy(
+                color = Color(0xFF16120F),
+                style = MaterialTheme.typography.headlineSmall.copy(
                     fontFamily = AppBodyFamily,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Black,
                 ),
             )
         }
@@ -1017,7 +1114,7 @@ private fun TutorialCalendarBottomHighlight(
     Box(
         modifier = Modifier
             .zIndex(4f)
-            .offset(x = sx(16f), y = sy(420f))
+            .offset(x = sx(16f), y = sy(429f))
             .width(sx(346f))
             .height(sy(388f)),
     ) {
@@ -1097,6 +1194,372 @@ private fun TutorialCalendarBottomHighlight(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TutorialDiaryViewBottomButtonsHighlightReal(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(110f), y = sy(731f))
+            .width(sx(198f))
+            .height(sy(72f)),
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.diary_graph_button),
+            contentDescription = "그래프 버튼",
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .width(sx(72f))
+                .height(sy(72f)),
+        )
+        Image(
+            painter = painterResource(id = R.drawable.calendar_add_button),
+            contentDescription = "일정 추가 버튼",
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = sx(126f))
+                .width(sx(72f))
+                .height(sy(72f)),
+        )
+    }
+}
+
+@Composable
+private fun TutorialCalendarHeaderHighlightReal(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    TutorialMonthHeaderReal(
+        month = YearMonth.of(2026, 3),
+        x = sx(82f),
+        y = sy(106f),
+        width = sx(226f),
+        arrowWidth = sx(16.83f),
+        arrowHeight = sy(19.89f),
+        arrowDrawableId = R.drawable.calendar_nav_arrow,
+        fontSize = sy(14f).value.sp,
+        zIndex = 4f,
+    )
+}
+
+@Composable
+private fun TutorialCalendarGridHighlightReal(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(35.6f), y = sy(153.7f))
+            .width(sx(317.9f))
+            .height(sy(254.1f)),
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.image_16),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+        )
+        TutorialCalendarGridReal(
+            month = YearMonth.of(2026, 3),
+            selectedDate = "2026-03-22",
+            today = "2026-03-22",
+            entryByDate = tutorialCalendarEntries.groupBy { it.date },
+            holidayDates = setOf("2026-03-01"),
+            pawStampDrawableId = R.drawable.paw_stamp,
+            weekCount = 5,
+            boardHeaderRatio = 34f / 423f,
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(1f),
+        )
+    }
+}
+
+@Composable
+private fun TutorialCalendarBottomHighlightReal(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4f)
+            .offset(x = sx(16f), y = sy(420f))
+            .width(sx(346f))
+            .height(sy(388f)),
+    ) {
+        TutorialCalendarInfoCardReal(
+            description = "2026년 3월 22일",
+            x = sx(2f),
+            y = sy(9f),
+            height = sy(41f),
+            backgroundDrawableId = R.drawable.signup1_progress_bg,
+            zIndex = 4f,
+        )
+        Image(
+            painter = painterResource(id = R.drawable.calendar_add_button),
+            contentDescription = "일정 추가",
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = sx(309f), y = sy(9f))
+                .width(sx(39.4f))
+                .height(sy(41f)),
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = sx(4f), y = sy(56f))
+                .width(sx(338f))
+                .height(sy(70.4f)),
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.calendar_schedule_card),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Text(
+                text = "17:00",
+                color = Color(0xFF16120F),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Black,
+                ),
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 22.dp),
+            )
+            Text(
+                text = "팀 회고",
+                color = Color(0xFF16120F),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Black,
+                ),
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 110.dp),
+            )
+        }
+        Image(
+            painter = painterResource(id = R.drawable.calendar_event_popup_paper),
+            contentDescription = "일기 보기 버튼",
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .offset(x = sx(214f), y = sy(300f))
+                .width(sx(125f))
+                .height(sy(55f)),
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = sx(214f), y = sy(300f))
+                .width(sx(125f))
+                .height(sy(55f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "일기 보기",
+                color = Color(0xFF4F3C2C),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TutorialMonthHeaderReal(
+    month: YearMonth,
+    x: Dp,
+    y: Dp,
+    width: Dp,
+    arrowWidth: Dp,
+    arrowHeight: Dp,
+    arrowDrawableId: Int,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    zIndex: Float = 0f,
+) {
+    Row(
+        modifier = Modifier
+            .offset(x = x, y = y)
+            .width(width)
+            .zIndex(zIndex),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(id = arrowDrawableId),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .width(arrowWidth)
+                .height(arrowHeight),
+        )
+        Text(
+            text = "${month.year}년 ${month.monthValue}월",
+            color = Color(0xFFA36C3E),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = fontSize * 1.25,
+            ),
+        )
+        Image(
+            painter = painterResource(id = arrowDrawableId),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .rotate(180f)
+                .width(arrowWidth)
+                .height(arrowHeight),
+        )
+    }
+}
+
+@Composable
+private fun TutorialCalendarGridReal(
+    month: YearMonth,
+    selectedDate: String,
+    today: String,
+    entryByDate: Map<String, List<CalendarItem>>,
+    holidayDates: Set<String>,
+    pawStampDrawableId: Int,
+    weekCount: Int,
+    boardHeaderRatio: Float,
+    modifier: Modifier,
+) {
+    val firstDay = month.atDay(1).dayOfWeek.value % 7
+    val firstVisibleDate = month.atDay(1).minusDays(firstDay.toLong())
+    val cells = buildList(weekCount * 7) {
+        repeat(weekCount * 7) { index ->
+            add(firstVisibleDate.plusDays(index.toLong()))
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier) {
+        val availableWidth = maxWidth
+        val availableHeight = maxHeight
+        val headerHeight = availableHeight * boardHeaderRatio
+        val gridBodyHeight = availableHeight - headerHeight
+        val rowHeight = gridBodyHeight / weekCount
+        val cellWidth = availableWidth / 7
+        val density = LocalDensity.current
+        val fontSize = with(density) { (rowHeight * 0.42f).toSp() }
+        val pawWidth = cellWidth * 0.52f
+        val pawHeight = rowHeight * 0.55f
+
+        Column(
+            modifier = Modifier
+                .offset(y = headerHeight)
+                .width(availableWidth)
+                .height(gridBodyHeight),
+        ) {
+            cells.chunked(7).forEach { week ->
+                Row(
+                    modifier = Modifier
+                        .width(availableWidth)
+                        .height(rowHeight),
+                ) {
+                    week.forEach { cellDate ->
+                        val dateStr = cellDate.toString()
+                        val inCurrentMonth = cellDate.month == month.month && cellDate.year == month.year
+                        val isToday = dateStr == today
+                        val isSelected = dateStr == selectedDate
+                        val isHoliday = dateStr in holidayDates
+                        val hasEntry = entryByDate[dateStr]?.isNotEmpty() == true
+                        val numberColor = when {
+                            !inCurrentMonth -> Color(0xFFBFAF9B)
+                            isHoliday || cellDate.dayOfWeek == java.time.DayOfWeek.SUNDAY -> Color(0xFFD06A62)
+                            cellDate.dayOfWeek == java.time.DayOfWeek.SATURDAY -> Color(0xFF6E9FD8)
+                            else -> Color(0xFFA36C3E)
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(cellWidth)
+                                .height(rowHeight),
+                        ) {
+                            if (isSelected || isToday) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .drawBehind {
+                                            drawRect(
+                                                color = Color(0xFFF7E5C3),
+                                                topLeft = Offset(0f, 2f),
+                                                size = androidx.compose.ui.geometry.Size(size.width, size.height - 2f),
+                                            )
+                                        },
+                                )
+                            }
+                            Text(
+                                text = cellDate.dayOfMonth.toString().padStart(2, '0'),
+                                color = numberColor,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(start = 4.dp, top = 2.dp),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = AppBodyFamily,
+                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                    fontSize = fontSize,
+                                ),
+                            )
+                            if (hasEntry) {
+                                Image(
+                                    painter = painterResource(id = pawStampDrawableId),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .width(pawWidth)
+                                        .height(pawHeight),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TutorialCalendarInfoCardReal(
+    description: String,
+    x: Dp,
+    y: Dp,
+    height: Dp,
+    backgroundDrawableId: Int,
+    zIndex: Float = 0f,
+) {
+    Box(
+        modifier = Modifier
+            .offset(x = x, y = y)
+            .width(170.dp)
+            .height(height)
+            .zIndex(zIndex),
+    ) {
+        Image(
+            painter = painterResource(id = backgroundDrawableId),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Text(
+            text = description,
+            color = Color(0xFF6B4A2B),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Bold,
+            ),
+            modifier = Modifier.align(Alignment.Center),
+        )
     }
 }
 
@@ -1183,7 +1646,7 @@ private fun TutorialHighlight(
         step.width == 324f &&
         step.height == 78f
     ) {
-        TutorialDiaryResultButtonsHighlight(sx = sx, sy = sy)
+        TutorialDiaryResultButtonsHighlightReal(sx = sx, sy = sy)
     } else if (
         step.scene == TutorialScene.DIARY_VIEW &&
         step.x == 257f &&
@@ -1207,7 +1670,7 @@ private fun TutorialHighlight(
         step.width == 198f &&
         step.height == 72f
     ) {
-        TutorialDiaryViewBottomButtonsHighlight(sx = sx, sy = sy)
+        TutorialDiaryViewBottomButtonsHighlightReal(sx = sx, sy = sy)
     } else if (
         step.scene == TutorialScene.HOME &&
         step.x == 19.5f &&
@@ -1226,7 +1689,7 @@ private fun TutorialHighlight(
         step.width == 226f &&
         step.height == 36f
     ) {
-        TutorialCalendarHeaderHighlight(sx = sx, sy = sy)
+        TutorialCalendarHeaderHighlightReal(sx = sx, sy = sy)
     } else if (
         step.scene == TutorialScene.CALENDAR &&
         step.x == 36f &&
@@ -1234,7 +1697,7 @@ private fun TutorialHighlight(
         step.width == 318f &&
         step.height == 254f
     ) {
-        TutorialCalendarGridHighlight(sx = sx, sy = sy)
+        TutorialCalendarGridHighlightReal(sx = sx, sy = sy)
     } else if (
         step.scene == TutorialScene.CALENDAR &&
         step.x == 16f &&
@@ -1242,7 +1705,7 @@ private fun TutorialHighlight(
         step.width == 346f &&
         step.height == 388f
     ) {
-        TutorialCalendarBottomHighlight(sx = sx, sy = sy)
+        TutorialCalendarBottomHighlightReal(sx = sx, sy = sy)
     } else if (
         step.scene == TutorialScene.HOME_MENU &&
         step.x == 182f &&
@@ -1261,27 +1724,63 @@ private fun TutorialHighlight(
             zIndex = 4f,
         )
     }
-    Canvas(modifier = Modifier.fillMaxSize()) {
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(
+                if (
+                    step.scene == TutorialScene.DIARY_VIEW &&
+                    step.x == 57f &&
+                    step.y == 194f &&
+                    step.width == 274f &&
+                    step.height == 370f
+                ) {
+                    6f
+                } else {
+                    5f
+                }
+            )
+    ) {
         val left = size.width * (step.x / tutorialCanvasWidth)
         val top = size.height * (step.y / tutorialCanvasHeight)
         val width = size.width * (step.width / tutorialCanvasWidth)
         val height = size.height * (step.height / tutorialCanvasHeight)
+        val isDiaryAreaHighlight =
+            step.scene == TutorialScene.DIARY_RESULT &&
+                step.x == 68f &&
+                step.y == 194f &&
+                step.width == 232f &&
+                step.height == 395f
+        val isDiaryViewAreaHighlight =
+            step.scene == TutorialScene.DIARY_VIEW &&
+                step.x == 57f &&
+                step.y == 194f &&
+                step.width == 274f &&
+                step.height == 370f
         val radius = androidx.compose.ui.geometry.CornerRadius(
             x = (width.coerceAtMost(height) * 0.18f).coerceIn(18f, 28f),
             y = (width.coerceAtMost(height) * 0.18f).coerceIn(18f, 28f),
         )
+        if (!isDiaryAreaHighlight && !isDiaryViewAreaHighlight) {
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.08f),
+                topLeft = Offset(left - 10f, top - 10f),
+                size = androidx.compose.ui.geometry.Size(width + 20f, height + 20f),
+                cornerRadius = radius,
+            )
+        }
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.08f),
-            topLeft = Offset(left - 10f, top - 10f),
-            size = androidx.compose.ui.geometry.Size(width + 20f, height + 20f),
-            cornerRadius = radius,
-        )
-        drawRoundRect(
-            color = Color.White,
+            color = if (isDiaryAreaHighlight || isDiaryViewAreaHighlight) Color(0xFFE35D5D) else Color.White,
             topLeft = Offset(left - 8f, top - 8f),
             size = androidx.compose.ui.geometry.Size(width + 16f, height + 16f),
             cornerRadius = radius,
-            style = Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f))),
+            style = if (isDiaryAreaHighlight) {
+                Stroke(width = 8f)
+            } else if (isDiaryViewAreaHighlight) {
+                Stroke(width = 4f)
+            } else {
+                Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)))
+            },
         )
     }
 }

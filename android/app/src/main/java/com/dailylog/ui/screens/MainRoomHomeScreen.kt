@@ -1,5 +1,10 @@
 package com.dailylog.ui.screens
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
@@ -78,6 +85,22 @@ fun MainRoomHomeScreen(
     onViewCalendar: () -> Unit,
 ) {
     var isMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var hintTriggerCount by rememberSaveable { mutableStateOf(0) }
+    var isHintActive by remember { mutableStateOf(false) }
+
+    fun triggerInteractionHint() {
+        hintTriggerCount += 1
+    }
+
+    LaunchedEffect(hintTriggerCount) {
+        if (hintTriggerCount == 0) return@LaunchedEffect
+        isHintActive = true
+        val currentTrigger = hintTriggerCount
+        kotlinx.coroutines.delay(5_000)
+        if (currentTrigger == hintTriggerCount) {
+            isHintActive = false
+        }
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -94,12 +117,23 @@ fun MainRoomHomeScreen(
             painter = painterResource(id = R.drawable.room_background),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = ::triggerInteractionHint,
+                ),
         )
 
         Column(
             modifier = Modifier
                 .offset(x = sx(20f), y = sy(36f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = ::triggerInteractionHint,
+                )
                 .zIndex(3f),
         ) {
             Text(
@@ -136,6 +170,7 @@ fun MainRoomHomeScreen(
                 y = 0.dp,
                 width = sx(55f),
                 height = sy(55f),
+                highlighted = isHintActive,
                 onClick = { isMenuExpanded = !isMenuExpanded },
             )
 
@@ -146,6 +181,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.profile_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
+                    highlighted = isHintActive,
                     onClick = onViewProfile,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
@@ -154,6 +190,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.tutorial_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
+                    highlighted = isHintActive,
                     onClick = onViewTutorial,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
@@ -162,6 +199,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.tutorial_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
+                    highlighted = isHintActive,
                     onClick = onOpenTempPage,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
@@ -170,6 +208,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.diary_view_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
+                    highlighted = isHintActive,
                     onClick = {
                         isMenuExpanded = false
                         onOpenRecommendationRating()
@@ -181,6 +220,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.diary_write_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
+                    highlighted = isHintActive,
                     onClick = onStartCheckIn,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
@@ -189,6 +229,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.diary_view_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
+                    highlighted = isHintActive,
                     onClick = onViewDiary,
                 )
                 Spacer(modifier = Modifier.height(sy(8f)))
@@ -197,6 +238,7 @@ fun MainRoomHomeScreen(
                     iconId = R.drawable.calendar_menu_icon,
                     width = sx(178f),
                     height = sy(56f),
+                    highlighted = isHintActive,
                     onClick = onViewCalendar,
                 )
             }
@@ -210,6 +252,7 @@ fun MainRoomHomeScreen(
             y = sy(112f),
             width = availableWidth * 0.855f,
             onClick = onViewCalendar,
+            highlighted = isHintActive,
             zIndex = 0.2f,
         )
 
@@ -221,7 +264,12 @@ fun MainRoomHomeScreen(
                 .align(Alignment.BottomCenter)
                 .offset(y = -sy(30f))
                 .width(sx(437.95f))
-                .height(sy(162f)),
+                .height(sy(162f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = ::triggerInteractionHint,
+                ),
         )
 
         SceneObject(
@@ -231,6 +279,7 @@ fun MainRoomHomeScreen(
             y = sy(548f),
             width = sx(67.5f),
             height = sy(99f),
+            onClick = ::triggerInteractionHint,
         )
 
         SceneObject(
@@ -240,6 +289,7 @@ fun MainRoomHomeScreen(
             y = sy(420f),
             width = sx(216.70f),
             height = sy(319.88f),
+            highlighted = isHintActive,
             onClick = onOpenRecommendationRating,
             zIndex = 0.5f,
         )
@@ -251,6 +301,7 @@ fun MainRoomHomeScreen(
             y = sy(620f),
             width = sx(233.24f),
             height = sy(131.67f),
+            onClick = ::triggerInteractionHint,
             zIndex = 0.8f,
         )
 
@@ -261,6 +312,7 @@ fun MainRoomHomeScreen(
             y = sy(620f),
             width = sx(174.8f),
             height = sy(83.03f),
+            highlighted = isHintActive,
             onClick = onViewDiary,
             zIndex = 1.1f,
         )
@@ -276,6 +328,7 @@ fun MainWallCalendar(
     y: Dp,
     width: Dp,
     onClick: () -> Unit,
+    highlighted: Boolean = false,
     zIndex: Float = 0f,
 ) {
     val today = LocalDate.now().toString()
@@ -302,6 +355,7 @@ fun MainWallCalendar(
             .offset(x = x, y = y)
             .width(width)
             .height(height)
+            .pulseHint(highlighted)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -482,12 +536,14 @@ private fun HomeMenuButton(
     iconId: Int,
     width: Dp,
     height: Dp,
+    highlighted: Boolean = false,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
             .width(width)
             .height(height)
+            .pulseHint(highlighted)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -536,6 +592,7 @@ private fun SceneObject(
     y: Dp,
     width: Dp,
     height: Dp,
+    highlighted: Boolean = false,
     onClick: (() -> Unit)? = null,
     zIndex: Float = 0f,
 ) {
@@ -558,8 +615,32 @@ private fun SceneObject(
             .offset(x = x, y = y)
             .width(width)
             .height(height)
+            .pulseHint(highlighted)
             .then(clickableModifier),
     )
+}
+
+@Composable
+private fun Modifier.pulseHint(active: Boolean): Modifier {
+    val transition = rememberInfiniteTransition(label = "home_hint_pulse")
+    val pulseScale by transition.animateFloat(
+        initialValue = 0.952f,
+        targetValue = 1.064f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "home_hint_scale",
+    )
+
+    return if (active) {
+        this.graphicsLayer {
+            scaleX = pulseScale
+            scaleY = pulseScale
+        }
+    } else {
+        this
+    }
 }
 
 @Composable

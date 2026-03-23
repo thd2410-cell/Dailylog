@@ -202,7 +202,7 @@ private fun DailyLogLoadingScreen(
         if (frames.isEmpty()) return@LaunchedEffect
         while (true) {
             frameIndex = (frameIndex + 1) % frames.size
-            delay(70)
+            delay(47)
         }
     }
 
@@ -226,6 +226,18 @@ private fun DailyLogLoadingScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Text(
+                text = "DailyLog",
+                color = Color(0xFFA36C3E),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 51.sp,
+                ),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+
             if (frames.isNotEmpty()) {
                 Image(
                     painter = painterResource(id = frames[frameIndex]),
@@ -250,9 +262,9 @@ private fun DailyLogLoadingScreen(
                     fontWeight = FontWeight.Bold,
                     fontSize = 28.sp,
                 ),
-                textAlign = TextAlign.Start,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .offset(x = 5.dp, y = (-20).dp)
+                    .offset(y = (-28).dp)
                     .width(160.dp),
             )
         }
