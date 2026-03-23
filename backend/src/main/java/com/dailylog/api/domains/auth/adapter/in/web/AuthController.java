@@ -51,7 +51,7 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse.Login>> login(
             @RequestBody AuthRequest.Login request) {
-        AuthResponse.Login result = loginUseCase.login(request.getEmail(), request.getPassword());
+        AuthResponse.Login result = loginUseCase.login(request.getUsername(), request.getPassword());
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
@@ -104,3 +104,4 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.ok(Map.of("ok", true)));
     }
 }
+

@@ -137,3 +137,4 @@ public ApiResponse<PhotoInfo> upload(
 ### 에러 응답 공통 정의
 `GlobalExceptionHandler`에서 반환하는 `ApiResponse.error()`가 자동으로 문서화됩니다.
 추가적으로 `@ApiResponse`로 도메인별 에러 코드를 명시하세요.
+

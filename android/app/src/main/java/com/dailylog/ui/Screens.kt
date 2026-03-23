@@ -174,7 +174,7 @@ fun LoginScreen(
 
             OutlinedTextField(
                 value = username, onValueChange = { username = it },
-                label = { Text("아이디 또는 이메일") },
+                label = { Text("아이디") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -1022,12 +1022,22 @@ fun CalendarScreen(
 // ── AddCalendarEventDialog ────────────────────────────────────────────────────
 
 @Composable
-fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Unit, onDismiss: () -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var place by remember { mutableStateOf("") }
-    var hasSpecificTime by remember { mutableStateOf(false) }
-    var hasAlarm by remember { mutableStateOf(false) }
-    var startTime by remember { mutableStateOf("") }
+fun AddCalendarEventDialog(
+    initialDate: String,
+    initialTitle: String = "",
+    initialPlace: String = "",
+    initialHasSpecificTime: Boolean = false,
+    initialHasAlarm: Boolean = false,
+    initialStartTime: String = "",
+    onDelete: (() -> Unit)? = null,
+    onSave: (CalendarEventReq) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var title by remember(initialTitle) { mutableStateOf(initialTitle) }
+    var place by remember(initialPlace) { mutableStateOf(initialPlace) }
+    var hasSpecificTime by remember(initialHasSpecificTime) { mutableStateOf(initialHasSpecificTime) }
+    var hasAlarm by remember(initialHasAlarm) { mutableStateOf(initialHasAlarm) }
+    var startTime by remember(initialStartTime) { mutableStateOf(initialStartTime) }
     var showTimePicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val context = LocalContext.current
@@ -1062,6 +1072,7 @@ fun AddCalendarEventDialog(initialDate: String, onSave: (CalendarEventReq) -> Un
             onStartTimeClick = { if (hasSpecificTime) showTimePicker = true },
             error = error,
             onDismiss = onDismiss,
+            onDelete = onDelete,
             onSaveClick = {
                 if (title.isBlank()) {
                     error = "제목을 입력해주세요."
@@ -1108,6 +1119,7 @@ internal fun AddCalendarEventDialogContent(
     onStartTimeClick: () -> Unit,
     error: String,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)?,
     onSaveClick: () -> Unit,
     popupPaper: Int = R.drawable.calendar_add_event_popup_background,
 ) {
@@ -1203,6 +1215,12 @@ internal fun AddCalendarEventDialogContent(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (onDelete != null) {
+                    TextButton(onClick = onDelete) {
+                        Text("삭제", fontFamily = AppBodyFamily, color = Color(0xFFD06A62))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
                 TextButton(onClick = onDismiss) {
                     Text("취소", fontFamily = AppBodyFamily, color = Color(0xFF8F6D5A))
                 }
@@ -1835,6 +1853,7 @@ private fun CalendarScreenWithAddEventPopupPreview() {
                     error = "",
                     onDismiss = {},
                     onSaveClick = {},
+                    onDelete = null,
                 )
             }
         }
@@ -1911,6 +1930,7 @@ private fun AddCalendarEventDialogPreview() {
             error = "",
             onDismiss = {},
             onSaveClick = {},
+            onDelete = null,
         )
     }
 }

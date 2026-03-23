@@ -99,7 +99,7 @@ fun MainRoomHomeScreen(
 
         Column(
             modifier = Modifier
-                .offset(x = sx(20f), y = sy(28f))
+                .offset(x = sx(20f), y = sy(36f))
                 .zIndex(3f),
         ) {
             Text(
@@ -124,7 +124,7 @@ fun MainRoomHomeScreen(
 
         Column(
             modifier = Modifier
-                .offset(x = sx(182f), y = sy(32f))
+                .offset(x = sx(182f), y = sy(40f))
                 .width(sx(178f))
                 .zIndex(3f),
             horizontalAlignment = Alignment.End,
@@ -206,9 +206,9 @@ fun MainRoomHomeScreen(
             month = calendarMonth,
             entries = calendarEntries,
             holidayDates = holidayDates,
-            x = availableWidth * 0.05f,
-            y = sy(104f),
-            width = availableWidth * 0.90f,
+            x = availableWidth * 0.0725f,
+            y = sy(112f),
+            width = availableWidth * 0.855f,
             onClick = onViewCalendar,
             zIndex = 0.2f,
         )
@@ -220,7 +220,7 @@ fun MainRoomHomeScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .offset(y = -sy(30f))
-                .width(sx(461f))
+                .width(sx(437.95f))
                 .height(sy(162f)),
         )
 
@@ -236,10 +236,10 @@ fun MainRoomHomeScreen(
         SceneObject(
             drawableId = R.drawable.cat,
             contentDescription = "고양이와 대화하기",
-            x = sx(0f),
+            x = sx(15.6f),
             y = sy(420f),
-            width = sx(240.12f),
-            height = sy(336.72f),
+            width = sx(216.70f),
+            height = sy(319.88f),
             onClick = onOpenRecommendationRating,
             zIndex = 0.5f,
         )
@@ -247,20 +247,20 @@ fun MainRoomHomeScreen(
         SceneObject(
             drawableId = R.drawable.wood_table,
             contentDescription = null,
-            x = sx(150f),
+            x = sx(134.4f),
             y = sy(620f),
-            width = sx(245.52f),
-            height = sy(138.6f),
+            width = sx(233.24f),
+            height = sy(131.67f),
             zIndex = 0.8f,
         )
 
         SceneObject(
             drawableId = R.drawable.diary,
             contentDescription = "최근 일기 보기",
-            x = sx(185f),
+            x = sx(169.4f),
             y = sy(620f),
-            width = sx(184f),
-            height = sy(87.4f),
+            width = sx(174.8f),
+            height = sy(83.03f),
             onClick = onViewDiary,
             zIndex = 1.1f,
         )

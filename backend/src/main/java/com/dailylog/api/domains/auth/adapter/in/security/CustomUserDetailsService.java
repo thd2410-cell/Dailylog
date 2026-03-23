@@ -17,11 +17,12 @@ public class CustomUserDetailsService implements UserDetailsService {
     private final LoadUserQuery loadUserQuery;
 
     @Override
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        log.debug("유저 정보 로딩 시도: {}", email);
-        User user = loadUserQuery.loadByEmail(email)
+    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+        log.debug("유저 정보 로딩 시도: {}", username);
+        User user = loadUserQuery.loadByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException(
-                        String.format("해당 사용자가 존재하지 않음: %s", email)));
+                        String.format("해당 사용자가 존재하지 않음: %s", username)));
         return new CustomUserDetails(user);
     }
 }
+

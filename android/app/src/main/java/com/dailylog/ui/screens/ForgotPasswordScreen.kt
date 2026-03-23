@@ -89,7 +89,7 @@ fun ForgotPasswordScreen(
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
-                .offset(x = sx(20f), y = sy(18f))
+                .offset(x = sx(20f), y = sy(36f))
                 .width(sx(580f))
                 .height(sy(680f)),
         )

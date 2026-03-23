@@ -56,10 +56,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.dailylog.R
+import com.dailylog.data.remote.dto.CalendarDayRes
+import com.dailylog.data.remote.dto.CalendarEventRes
 import com.dailylog.data.remote.dto.CalendarItem
+import com.dailylog.data.remote.dto.DiaryEntryRes
+import com.dailylog.ui.CalendarDayState
 import com.dailylog.ui.components.AppBodyFamily
 import kotlin.math.PI
 import kotlin.math.sin
+import java.time.LocalDate
 import java.time.YearMonth
 
 private const val tutorialCanvasWidth = 390f
@@ -69,7 +74,17 @@ private const val tutorialBubbleWiggleAmount = 0.50f
 private const val tutorialBubbleSmoothness = 0.50f
 private val tutorialBubbleColor = Color.White
 
-private data class HomeTutorialStep(
+private enum class TutorialScene {
+    HOME,
+    HOME_MENU,
+    DIARY_WRITE,
+    DIARY_RESULT,
+    DIARY_VIEW,
+    CALENDAR,
+}
+
+private data class TutorialStep(
+    val scene: TutorialScene,
     val drawableId: Int,
     val x: Float,
     val y: Float,
@@ -82,52 +97,212 @@ private data class HomeTutorialStep(
     val description: String,
 )
 
-private val HomeTutorialSteps = listOf(
-    HomeTutorialStep(
+private val TutorialSteps = listOf(
+    TutorialStep(
+        scene = TutorialScene.HOME,
         drawableId = R.drawable.cat,
         x = 0f,
         y = 420f,
-        width = 240.12f,
+        width = 228.11f,
         height = 336.72f,
         bubbleX = 86f,
         bubbleY = 326f,
         bubbleWidth = 222f,
         description = "일기 작성을 도와주는 캐릭터입니다.\n터치로 대화를 시작할 수 있습니다.",
     ),
-    HomeTutorialStep(
+    TutorialStep(
+        scene = TutorialScene.DIARY_WRITE,
+        drawableId = R.drawable.diary_question_box,
+        x = 32f,
+        y = 382f,
+        width = 325f,
+        height = 173f,
+        bubbleX = 56f,
+        bubbleY = 258f,
+        bubbleWidth = 250f,
+        description = "이 박스에서 오늘의 질문을 확인할 수 있습니다.\n질문을 읽고 답변 흐름을 따라가면 됩니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.DIARY_WRITE,
+        drawableId = 0,
+        x = 143f,
+        y = 705f,
+        width = 104f,
+        height = 37f,
+        bubbleX = 56f,
+        bubbleY = 608f,
+        bubbleWidth = 250f,
+        description = "가운데 버튼은 답변 시작과 종료를 전환합니다.\n음성 답변을 할 때 가장 먼저 보는 버튼입니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.DIARY_WRITE,
+        drawableId = 0,
+        x = 47f,
+        y = 705f,
+        width = 61f,
+        height = 37f,
+        bubbleX = 122f,
+        bubbleY = 620f,
+        bubbleWidth = 214f,
+        description = "스킵 버튼을 누르면 현재 질문을 건너뛰고\n다음 질문으로 넘어갈 수 있습니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.DIARY_WRITE,
+        drawableId = 0,
+        x = 285f,
+        y = 705f,
+        width = 61f,
+        height = 37f,
+        bubbleX = 82f,
+        bubbleY = 620f,
+        bubbleWidth = 220f,
+        description = "완료 버튼은 답변이 충분히 쌓였을 때 활성화되며\n일기 결과 페이지로 이동합니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.DIARY_RESULT,
+        drawableId = 0,
+        x = 68f,
+        y = 194f,
+        width = 232f,
+        height = 395f,
+        bubbleX = 44f,
+        bubbleY = 78f,
+        bubbleWidth = 294f,
+        description = "이 영역에서 생성된 일기 내용을 읽습니다.\n오늘의 감정과 흐름을 문장으로 정리해 보여줍니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.DIARY_RESULT,
+        drawableId = 0,
+        x = 24f,
+        y = 730f,
+        width = 324f,
+        height = 78f,
+        bubbleX = 54f,
+        bubbleY = 620f,
+        bubbleWidth = 258f,
+        description = "하단 버튼에서 사진 추가, 그래프 확인, 홈 이동, 캘린더 이동을 할 수 있습니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.HOME,
         drawableId = R.drawable.diary,
         x = 185f,
         y = 620f,
-        width = 184f,
-        height = 87.4f,
+        width = 174.8f,
+        height = 83.03f,
         bubbleX = 74f,
         bubbleY = 352f,
         bubbleWidth = 236f,
         connectorInsetFraction = 0.5f,
         description = "일기장을 누르면 최근 일기를\n빠르게 확인할 수 있습니다.",
     ),
-    HomeTutorialStep(
-        drawableId = R.drawable.image_15,
+    TutorialStep(
+        scene = TutorialScene.DIARY_VIEW,
+        drawableId = 0,
+        x = 257f,
+        y = 37f,
+        width = 94f,
+        height = 38f,
+        bubbleX = 54f,
+        bubbleY = 116f,
+        bubbleWidth = 258f,
+        description = "오른쪽 위 더보기 버튼으로 편집, 보관, 그래프 같은 추가 기능을 열 수 있습니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.DIARY_VIEW,
+        drawableId = 0,
+        x = 57f,
+        y = 194f,
+        width = 274f,
+        height = 370f,
+        bubbleX = 34f,
+        bubbleY = 44f,
+        bubbleWidth = 292f,
+        description = "일기 확인 화면에서는 제목, 감정, 본문을 다시 읽고\n이전 일기와 다음 일기도 넘겨볼 수 있습니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.DIARY_VIEW,
+        drawableId = 0,
+        x = 28f,
+        y = 651f,
+        width = 334f,
+        height = 74f,
+        bubbleX = 40f,
+        bubbleY = 560f,
+        bubbleWidth = 284f,
+        description = "이 일정 카드 영역에서 오늘 기록에서 뽑힌 일정이나\n하이라이트를 빠르게 확인할 수 있습니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.DIARY_VIEW,
+        drawableId = 0,
+        x = 110f,
+        y = 731f,
+        width = 198f,
+        height = 72f,
+        bubbleX = 40f,
+        bubbleY = 630f,
+        bubbleWidth = 286f,
+        description = "아래 버튼으로 그래프를 보거나 일정을 추가할 수 있습니다.\n일기 내용을 바로 행동으로 이어가는 영역입니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.HOME,
+        drawableId = 0,
         x = 19.5f,
-        y = 104f,
+        y = 146f,
         width = 351f,
         height = 326.82f,
-        bubbleX = 164f,
-        bubbleY = 332f,
+        bubbleX = 150f,
+        bubbleY = 364f,
         bubbleWidth = 166f,
         description = "벽 달력을 누르면 일정과 감정을\n캘린더에서 확인할 수 있습니다.",
     ),
-    HomeTutorialStep(
-        drawableId = R.drawable.arrow_down_button,
-        x = 305f,
+    TutorialStep(
+        scene = TutorialScene.CALENDAR,
+        drawableId = 0,
+        x = 82f,
+        y = 106f,
+        width = 226f,
+        height = 36f,
+        bubbleX = 46f,
+        bubbleY = 32f,
+        bubbleWidth = 282f,
+        description = "상단 월 이동 헤더에서 이전 달과 다음 달을 넘겨보며 기록을 탐색할 수 있습니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.CALENDAR,
+        drawableId = 0,
+        x = 36f,
+        y = 154f,
+        width = 318f,
+        height = 254f,
+        bubbleX = 170f,
+        bubbleY = 418f,
+        bubbleWidth = 176f,
+        description = "달력 칸을 눌러 날짜별 일기와 일정을 확인할 수 있습니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.CALENDAR,
+        drawableId = 0,
+        x = 16f,
+        y = 420f,
+        width = 346f,
+        height = 388f,
+        bubbleX = 52f,
+        bubbleY = 310f,
+        bubbleWidth = 270f,
+        description = "하단 영역에서는 선택한 날짜의 안내, 일정 목록, 일정 추가, 일기 보기/작성 버튼을 사용할 수 있습니다.",
+    ),
+    TutorialStep(
+        scene = TutorialScene.HOME_MENU,
+        drawableId = 0,
+        x = 182f,
         y = 32f,
-        width = 55f,
-        height = 55f,
-        bubbleX = 84f,
-        bubbleY = 160f,
-        bubbleWidth = 218f,
-        connectorInsetFraction = 0.38f,
-        description = "오른쪽 위 버튼으로 메뉴를 열면\n프로필과 주요 기능으로 이동할 수 있습니다.",
+        width = 178f,
+        height = 396f,
+        bubbleX = 34f,
+        bubbleY = 144f,
+        bubbleWidth = 248f,
+        connectorInsetFraction = 0.30f,
+        description = "홈 메뉴에서는 프로필, 튜토리얼, 추천 평가, 일기 보기, 캘린더 같은 주요 기능으로 이동합니다.",
     ),
 )
 
@@ -137,6 +312,49 @@ private val tutorialCalendarEntries = listOf(
     CalendarItem(date = "2026-03-14", entryId = "device:tutorial-3", title = "독서"),
     CalendarItem(date = "2026-03-19", entryId = "device:tutorial-4", title = "일기"),
     CalendarItem(date = "2026-03-24", entryId = "device:tutorial-5", title = "운동"),
+)
+
+private val tutorialDiaryEntry = DiaryEntryRes(
+    entryId = "tutorial-entry",
+    title = "오늘의 기록",
+    content = "아침에는 조금 분주했지만 점심쯤부터 흐름이 안정됐고, 해야 할 일을 하나씩 정리하면서 마음도 차분해졌습니다.\n\n퇴근 전에는 잠깐 산책을 하며 머리를 식혔고, 저녁에는 오늘 있었던 일들을 천천히 돌아보며 기록으로 남기고 싶다는 생각이 들었습니다.\n\n튜토리얼에서는 이런 식으로 제목, 감정, 본문, 일정 카드가 어떻게 배치되는지 먼저 익히면 됩니다.",
+    dominantEmotion = "happy",
+    highlights = listOf("산책하기", "메일 정리", "내일 일정 확인"),
+    wellnessMetrics = mapOf(
+        "stability" to 0.72,
+        "achievement" to 0.65,
+        "energy" to 0.58,
+        "connection" to 0.51,
+        "joy" to 0.76,
+        "ease" to 0.61,
+    ),
+    photos = emptyList(),
+    createdAt = "2026-03-22T09:00:00",
+)
+
+private val tutorialCalendarDayState = CalendarDayState.Ready(
+    CalendarDayRes(
+        date = "2026-03-22",
+        diaries = listOf(tutorialDiaryEntry),
+        events = listOf(
+            CalendarEventRes(
+                eventId = "tutorial-event-1",
+                dateLocal = "2026-03-22",
+                title = "팀 회고",
+                startTime = "17:00",
+                endTime = "18:00",
+                source = "manual",
+            ),
+            CalendarEventRes(
+                eventId = "tutorial-event-2",
+                dateLocal = "2026-03-22",
+                title = "산책",
+                startTime = "20:00",
+                endTime = "20:30",
+                source = "manual",
+            ),
+        ),
+    )
 )
 
 @Composable
@@ -165,7 +383,7 @@ fun MainRoomTutorialScreen(
     BackHandler(onBack = onClose)
 
     var stepIndex by rememberSaveable { mutableStateOf(0) }
-    val step = HomeTutorialSteps[stepIndex]
+    val step = TutorialSteps[stepIndex]
 
     BoxWithConstraints(
         modifier = Modifier
@@ -175,11 +393,7 @@ fun MainRoomTutorialScreen(
         fun sx(px: Float): Dp = (maxWidth.value * (px / tutorialCanvasWidth)).dp
         fun sy(px: Float): Dp = (maxHeight.value * (px / tutorialCanvasHeight)).dp
 
-        MainRoomScene(
-            sx = ::sx,
-            sy = ::sy,
-            menuExpanded = false,
-        )
+        TutorialSceneContent(step = step, sx = ::sx, sy = ::sy)
 
         Row(
             modifier = Modifier
@@ -206,7 +420,7 @@ fun MainRoomTutorialScreen(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
-                            if (stepIndex < HomeTutorialSteps.lastIndex) stepIndex += 1
+                            if (stepIndex < TutorialSteps.lastIndex) stepIndex += 1
                         },
                     ),
             )
@@ -242,7 +456,7 @@ fun MainRoomTutorialScreen(
             )
         }
 
-        if (stepIndex < HomeTutorialSteps.lastIndex) {
+        if (stepIndex < TutorialSteps.lastIndex) {
             TutorialArrowButton(
                 modifier = Modifier
                     .zIndex(6f)
@@ -262,7 +476,7 @@ fun MainRoomTutorialScreen(
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Text(
-                text = "${stepIndex + 1}/${HomeTutorialSteps.size}",
+                text = "${stepIndex + 1}/${TutorialSteps.size}",
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF4A3418),
@@ -289,6 +503,62 @@ fun MainRoomTutorialScreen(
 }
 
 @Composable
+private fun TutorialSceneContent(
+    step: TutorialStep,
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    when (step.scene) {
+        TutorialScene.HOME -> MainRoomScene(sx = sx, sy = sy, menuExpanded = false)
+        TutorialScene.HOME_MENU -> MainRoomScene(sx = sx, sy = sy, menuExpanded = true)
+        TutorialScene.DIARY_WRITE -> DiaryWriteScreen(
+            currentQuestion = "오늘 기분은 어땠나요?",
+            isLoadingQuestion = false,
+            onNextQuestion = {},
+            onSkipQuestion = {},
+            onBack = {},
+            onDone = {},
+        )
+        TutorialScene.DIARY_RESULT -> DiaryResultScreen(
+            onHome = {},
+            onCalendar = {},
+            onGraph = {},
+            onAttachPhoto = {},
+            onEdit = {},
+            onSave = {},
+            onShare = {},
+        )
+        TutorialScene.DIARY_VIEW -> CustomDiaryScreen(
+            entry = tutorialDiaryEntry,
+            onBack = {},
+            onCreateEvent = {},
+            onEdit = {},
+            onArchive = {},
+            hasPrevEntry = true,
+            hasNextEntry = true,
+            onPrevEntry = {},
+            onNextEntry = {},
+        )
+        TutorialScene.CALENDAR -> CustomCalendarScreen(
+            month = YearMonth.of(2026, 3),
+            entries = tutorialCalendarEntries,
+            holidayDates = setOf("2026-03-01"),
+            holidayNames = mapOf("2026-03-01" to "삼일절"),
+            dayState = tutorialCalendarDayState,
+            onPrev = {},
+            onNext = {},
+            onDay = {},
+            onViewEntry = {},
+            onWriteDiary = {},
+            onCreateEvent = {},
+            onDeleteEvent = {},
+            onUpdateEvent = { _, _ -> },
+            onBack = {},
+        )
+    }
+}
+
+@Composable
 private fun MainRoomScene(
     sx: (Float) -> Dp,
     sy: (Float) -> Dp,
@@ -304,7 +574,7 @@ private fun MainRoomScene(
 
         Column(
             modifier = Modifier
-                .offset(x = sx(20f), y = sy(28f))
+                .offset(x = sx(20f), y = sy(36f))
                 .zIndex(3f),
         ) {
             Text(
@@ -328,24 +598,72 @@ private fun MainRoomScene(
         }
 
         TutorialWallCalendar(
-            x = sx(19.5f),
-            y = sy(104f),
-            width = sx(351f),
+            x = sx(28.28f),
+            y = sy(112f),
+            width = sx(333.45f),
             zIndex = 0f,
         )
 
-        TutorialSceneImage(R.drawable.rug, ((sx(390f) - sx(461f)) / 2), sy(652f), sx(461f), sy(162f))
+        TutorialSceneImage(R.drawable.rug, ((sx(390f) - sx(437.95f)) / 2), sy(652f), sx(437.95f), sy(162f))
         TutorialSceneImage(R.drawable.flowerpot, sx(319f), sy(548f), sx(67.5f), sy(99f))
-        TutorialSceneImage(R.drawable.cat, sx(0f), sy(420f), sx(240.12f), sy(336.72f), zIndex = 0.5f)
-        TutorialSceneImage(R.drawable.wood_table, sx(150f), sy(620f), sx(245.52f), sy(138.6f), zIndex = 0.8f)
-        TutorialSceneImage(R.drawable.diary, sx(185f), sy(620f), sx(184f), sy(87.4f), zIndex = 1f)
+        TutorialSceneImage(R.drawable.cat, sx(15.6f), sy(420f), sx(216.70f), sy(319.88f), zIndex = 0.5f)
+        TutorialSceneImage(R.drawable.wood_table, sx(134.4f), sy(620f), sx(233.24f), sy(131.67f), zIndex = 0.8f)
+        TutorialSceneImage(R.drawable.diary, sx(169.4f), sy(620f), sx(174.8f), sy(83.03f), zIndex = 1f)
         TutorialSceneImage(
             if (menuExpanded) R.drawable.arrow_up_button else R.drawable.arrow_down_button,
             sx(305f),
-            sy(32f),
+            sy(40f),
             sx(55f),
             sy(55f),
             zIndex = 3f,
+        )
+
+        if (menuExpanded) {
+            Column(
+                modifier = Modifier
+                    .offset(x = sx(182f), y = sy(103f))
+                    .width(sx(178f))
+                    .zIndex(3f),
+                verticalArrangement = Arrangement.spacedBy(sy(8f)),
+            ) {
+                TutorialMenuCard(label = "프로필", sx = sx, sy = sy)
+                TutorialMenuCard(label = "튜토리얼", sx = sx, sy = sy)
+                TutorialMenuCard(label = "추천 평가", sx = sx, sy = sy)
+                TutorialMenuCard(label = "일기 보기", sx = sx, sy = sy)
+                TutorialMenuCard(label = "캘린더", sx = sx, sy = sy)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TutorialMenuCard(
+    label: String,
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .width(sx(178f))
+            .height(sy(56f)),
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.wood_end),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Text(
+            text = label,
+            color = Color(0xFF8D5B23),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = AppBodyFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+            ),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 28.dp),
         )
     }
 }
@@ -373,18 +691,18 @@ private fun TutorialSceneImage(
 
 @Composable
 private fun TutorialHighlight(
-    step: HomeTutorialStep,
+    step: TutorialStep,
     sx: (Float) -> Dp,
     sy: (Float) -> Dp,
 ) {
-    if (step.drawableId == R.drawable.image_15) {
+    if (step.drawableId == R.drawable.image_15 && step.scene == TutorialScene.HOME) {
         TutorialWallCalendar(
             x = sx(step.x),
             y = sy(step.y),
             width = sx(step.width),
             zIndex = 4f,
         )
-    } else {
+    } else if (step.drawableId != 0) {
         TutorialSceneImage(
             drawableId = step.drawableId,
             x = sx(step.x),
@@ -399,11 +717,21 @@ private fun TutorialHighlight(
         val top = size.height * (step.y / tutorialCanvasHeight)
         val width = size.width * (step.width / tutorialCanvasWidth)
         val height = size.height * (step.height / tutorialCanvasHeight)
+        val radius = androidx.compose.ui.geometry.CornerRadius(
+            x = (width.coerceAtMost(height) * 0.18f).coerceIn(18f, 28f),
+            y = (width.coerceAtMost(height) * 0.18f).coerceIn(18f, 28f),
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.08f),
+            topLeft = Offset(left - 10f, top - 10f),
+            size = androidx.compose.ui.geometry.Size(width + 20f, height + 20f),
+            cornerRadius = radius,
+        )
         drawRoundRect(
             color = Color.White,
             topLeft = Offset(left - 8f, top - 8f),
             size = androidx.compose.ui.geometry.Size(width + 16f, height + 16f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(28f, 28f),
+            cornerRadius = radius,
             style = Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f))),
         )
     }
@@ -411,7 +739,7 @@ private fun TutorialHighlight(
 
 @Composable
 private fun TutorialBubble(
-    step: HomeTutorialStep,
+    step: TutorialStep,
     sx: (Float) -> Dp,
     sy: (Float) -> Dp,
 ) {

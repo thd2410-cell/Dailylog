@@ -39,7 +39,7 @@ fun CustomLoginScreen(
     onForgotPassword: () -> Unit,
     onOpenDevHub: () -> Unit,
 ) {
-    val emailState = rememberSaveable { mutableStateOf("") }
+    val usernameState = rememberSaveable { mutableStateOf("") }
     val passwordState = rememberSaveable { mutableStateOf("") }
     val statusMessageState = rememberSaveable { mutableStateOf("") }
 
@@ -58,13 +58,13 @@ fun CustomLoginScreen(
     }
 
     CustomLoginLayout(
-        idValue = emailState.value,
+        idValue = usernameState.value,
         passwordValue = passwordState.value,
         isLoading = state is AuthUiState.Loading,
         statusMessage = statusMessageState.value,
-        onIdChange = { emailState.value = it },
+        onIdChange = { usernameState.value = it },
         onPasswordChange = { passwordState.value = it },
-        onLogin = { onLogin(emailState.value.trim(), passwordState.value) },
+        onLogin = { onLogin(usernameState.value.trim(), passwordState.value) },
         onGoSignup = onRegister,
         onForgotPassword = onForgotPassword,
         onOpenDevHub = onOpenDevHub,

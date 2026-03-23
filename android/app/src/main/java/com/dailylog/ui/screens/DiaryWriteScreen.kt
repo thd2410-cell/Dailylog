@@ -95,7 +95,7 @@ fun DiaryWriteScreen(
             drawableId = R.drawable.back_icon1,
             contentDescription = "뒤로가기",
             x = sx(17f),
-            y = sy(14f),
+            y = sy(36f),
             width = sx(38f),
             height = sy(38f),
             onClick = onBack,

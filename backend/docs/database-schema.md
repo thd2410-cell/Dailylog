@@ -22,7 +22,7 @@ users ──┬── user_interests ──── common_codes
 | 컬럼 | 타입 | 제약 | 설명 |
 |------|------|------|------|
 | user_id | UUID | PK, NOT NULL | 사용자 고유 ID |
-| email | VARCHAR(30) | NOT NULL, UNIQUE | 로그인 이메일 |
+| email | VARCHAR(30) | NOT NULL, UNIQUE | 계정 이메일 |
 | username | VARCHAR(30) | NOT NULL | 로그인 ID |
 | password_hash | VARCHAR(255) | NOT NULL | BCrypt 해시 |
 | nickname | VARCHAR(30) | NOT NULL | 닉네임 |
@@ -218,3 +218,4 @@ CREATE INDEX idx_todo_items_user ON todo_items(user_id);
 | TodoItem | dueDate | LocalDate | TIMESTAMPTZ | → LocalDateTime |
 | Diary | tags, highlights, challenges | List<String> | 없음 | SQL에 추가 or Java에서 제거 |
 | DiaryPhoto | - | - | Key 컬럼 제거됨 | 보정 버전 사용 |
+

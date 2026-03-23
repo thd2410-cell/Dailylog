@@ -20,7 +20,7 @@ public class AuthRequest {
 
     @Getter @Setter
     public static class Login {
-        private String email;
+        private String username;
         private String password;
     }
 
@@ -45,3 +45,4 @@ public class AuthRequest {
         private java.util.List<String> interestCodeIds;
     }
 }
+

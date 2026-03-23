@@ -148,7 +148,7 @@ fun DiaryEditScreen(
             contentDescription = "뒤로가기",
             contentScale = ContentScale.Fit,
             modifier = Modifier
-                .offset(x = sx(14f), y = sy(10f))
+                .offset(x = sx(14f), y = sy(36f))
                 .width(sx(60f))
                 .height(sy(60f))
                 .clickable(

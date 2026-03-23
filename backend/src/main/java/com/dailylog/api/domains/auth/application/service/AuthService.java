@@ -88,11 +88,11 @@ public class AuthService implements LoginUseCase, RegisterUserUseCase, LoadUserQ
 
     @Override
     @Transactional(readOnly = true)
-    public AuthResponse.Login login(String email, String password) {
+    public AuthResponse.Login login(String username, String password) {
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(email, password));
+                new UsernamePasswordAuthenticationToken(username, password));
 
-        User user = loadUserPort.findByEmail(email)
+        User user = loadUserPort.findByUsername(username)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 
         if (!user.getIsActive()) {
@@ -115,8 +115,8 @@ public class AuthService implements LoginUseCase, RegisterUserUseCase, LoadUserQ
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<User> loadByEmail(String email) {
-        return loadUserPort.findByEmail(email);
+    public Optional<User> loadByUsername(String username) {
+        return loadUserPort.findByUsername(username);
     }
 
     @Transactional(readOnly = true)
@@ -202,3 +202,4 @@ public class AuthService implements LoginUseCase, RegisterUserUseCase, LoadUserQ
         loadUserPort.deactivate(userId);
     }
 }
+

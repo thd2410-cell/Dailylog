@@ -37,6 +37,7 @@ private fun CalendarAddPopupOnlyPreview() {
                 error = "",
                 onDismiss = {},
                 onSaveClick = {},
+                onDelete = null,
             )
         }
     }

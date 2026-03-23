@@ -38,11 +38,11 @@ class AuthViewModel(
     private val _state = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
-    fun login(email: String, password: String) {
+    fun login(username: String, password: String) {
         viewModelScope.launch {
             _state.value = AuthUiState.Loading
             try {
-                val res = authRepository.login(email, password)
+                val res = authRepository.login(username, password)
                 _state.value = AuthUiState.Success(res.userId)
             } catch (e: Exception) {
                 _state.value = AuthUiState.Error(parseError(e, "로그인에 실패했습니다."))
@@ -92,7 +92,7 @@ class AuthViewModel(
         val msg = e.message ?: fallback
         return when {
             "409" in msg || "USER_ALREADY_EXISTS" in msg || "User already exists" in msg -> "이미 사용 중인 이메일입니다."
-            "401" in msg || "invalid_credentials" in msg      -> "이메일 또는 비밀번호가 올바르지 않습니다."
+            "401" in msg || "invalid_credentials" in msg      -> "아이디 또는 비밀번호가 올바르지 않습니다."
             "400" in msg                                       -> msg
             else                                               -> msg
         }

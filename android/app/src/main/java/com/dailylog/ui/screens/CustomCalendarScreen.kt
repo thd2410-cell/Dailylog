@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Constraints
 import com.dailylog.R
 import com.dailylog.data.remote.dto.CalendarDayRes
+import com.dailylog.data.remote.dto.CalendarEventRes
 import com.dailylog.data.remote.dto.CalendarEventReq
 import com.dailylog.data.remote.dto.CalendarItem
 import com.dailylog.data.remote.dto.DiaryEntryRes
@@ -66,6 +67,7 @@ private const val calendarBoardFiveRowsAspectRatio = 528f / 423f
 private const val calendarBoardSixRowsAspectRatio = 528f / 422f
 private const val calendarBoardFiveRowsHeaderRatio = 34f / 423f
 private const val calendarBoardSixRowsHeaderRatio = 34f / 422f
+private const val calendarVerticalShift = 9f
 
 @Composable
 fun CustomCalendarScreen(
@@ -81,10 +83,12 @@ fun CustomCalendarScreen(
     onWriteDiary: () -> Unit,
     onCreateEvent: (CalendarEventReq) -> Unit,
     onDeleteEvent: (String) -> Unit,
+    onUpdateEvent: (String, CalendarEventReq) -> Unit,
     onBack: () -> Unit,
 ) {
     var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingEvent by remember { mutableStateOf<CalendarEventRes?>(null) }
     var manualMessage by remember { mutableStateOf<String?>(null) }
     val today = LocalDate.now().toString()
     val entryByDate = remember(entries) { entries.groupBy { it.date } }
@@ -122,6 +126,24 @@ fun CustomCalendarScreen(
         )
     }
 
+    editingEvent?.let { event ->
+        AddCalendarEventDialog(
+            initialDate = event.dateLocal,
+            initialTitle = event.title,
+            initialHasSpecificTime = event.startTime.isNotBlank(),
+            initialStartTime = event.startTime,
+            onDelete = {
+                onDeleteEvent(event.eventId)
+                editingEvent = null
+            },
+            onSave = {
+                onUpdateEvent(event.eventId, it)
+                editingEvent = null
+            },
+            onDismiss = { editingEvent = null },
+        )
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -133,7 +155,7 @@ fun CustomCalendarScreen(
         val calendarBackgroundWidth = maxWidth * 0.90f
         val calendarBackgroundHeight = calendarBackgroundWidth / calendarBackgroundAspectRatio
         val calendarBackgroundX = maxWidth * 0.05f
-        val calendarBackgroundY = sy(74f) + topSectionOffsetY
+        val calendarBackgroundY = sy(74f + calendarVerticalShift) + topSectionOffsetY
         val calendarGridWidth = calendarBackgroundWidth * calendarBoardWidthRatio
         val calendarBoardAspectRatio =
             if (weekCount <= 5) calendarBoardFiveRowsAspectRatio else calendarBoardSixRowsAspectRatio
@@ -155,7 +177,7 @@ fun CustomCalendarScreen(
             drawableId = calendarBackButton,
             contentDescription = "뒤로가기",
             x = sx(18f),
-            y = sy(14f) + topSectionOffsetY,
+            y = sy(36f) + topSectionOffsetY,
             width = sx(38f),
             height = sy(38f),
             onClick = onBack,
@@ -251,25 +273,25 @@ fun CustomCalendarScreen(
         val selectedEvents = (dayState as? CalendarDayState.Ready)?.day?.events.orEmpty()
         val selectedDiaries = (dayState as? CalendarDayState.Ready)?.day?.diaries.orEmpty()
         val selectedHolidayName = holidayNames[selectedDate]
-        val defaultInfoMessage = defaultCalendarInfoMessage(
-            hasEvents = selectedEvents.isNotEmpty(),
-            hasDiaries = selectedDiaries.isNotEmpty(),
-        )
+        val selectedDateLabel = remember(selectedDate) {
+            runCatching {
+                LocalDate.parse(selectedDate).let { "${it.year}년 ${it.monthValue}월 ${it.dayOfMonth}일" }
+            }.getOrDefault(selectedDate)
+        }
         val calendarInfoTitle = when {
             !manualMessage.isNullOrBlank() -> "안내"
-            !selectedHolidayName.isNullOrBlank() -> selectedHolidayName
-            !defaultInfoMessage.isNullOrBlank() -> "안내"
-            else -> null
+            !selectedHolidayName.isNullOrBlank() -> "기념일"
+            else -> "날짜"
         }
         val calendarInfoMessage = normalizedManualMessage(manualMessage)
-            ?: selectedHolidayName?.let { calendarInfoDescription(selectedDate, it) }
-            ?: defaultInfoMessage
+            ?: selectedHolidayName
+            ?: selectedDateLabel
 
         Column(
             modifier = Modifier
-                .offset(x = sx(15f), y = sy(470f))
+                .offset(x = sx(15f), y = sy(476f))
                 .width(sx(355f))
-                .height(sy(270f))
+                .height(sy(230f))
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(sy(10f)),
         ) {
@@ -296,13 +318,13 @@ fun CustomCalendarScreen(
                 else -> {
                     selectedEvents.forEach { event ->
                         ScheduleCard(
-                            timeText = event.startTime.ifBlank { "00:00" },
+                            timeText = event.startTime.ifBlank { "종일" },
                             titleText = event.title,
                             x = 0.dp,
                             y = 0.dp,
                             width = sx(378f),
-                            height = sy(88f),
-                            onDelete = { onDeleteEvent(event.eventId) },
+                            height = sy(70.4f),
+                            onClick = { editingEvent = event },
                             backgroundDrawableId = calendarScheduleCard,
                         )
                     }
@@ -313,7 +335,7 @@ fun CustomCalendarScreen(
         PaperTextButton(
             text = if (selectedDiaries.isNotEmpty()) "일기 보기" else "일기 작성",
             x = sx(230f),
-            y = sy(750f),
+            y = sy(720f),
             width = sx(125f),
             height = sy(55f),
             backgroundDrawableId = diaryPaperButton,
@@ -342,7 +364,7 @@ fun CustomCalendarScreen(
                 title = calendarInfoTitle,
                 description = calendarInfoMessage,
                 x = sx(18f),
-                y = sy(420f),
+                y = sy(420f + calendarVerticalShift),
                 baseWidth = sx(170f),
                 maxWidth = sx(300f),
                 height = sy(41f),
@@ -355,9 +377,9 @@ fun CustomCalendarScreen(
             drawableId = calendarAddButton,
             contentDescription = "일정 추가",
             x = sx(325f),
-            y = sy(425f),
-            width = sx(37f),
-            height = sy(38.5f),
+            y = sy(420f + calendarVerticalShift),
+            width = sx(39.4f),
+            height = sy(41f),
             onClick = openAddDialog,
         )
     }
@@ -751,7 +773,7 @@ private fun ScheduleCard(
     y: Dp,
     width: Dp,
     height: Dp,
-    onDelete: () -> Unit,
+    onClick: () -> Unit,
     backgroundDrawableId: Int,
 ) {
     Box(
@@ -764,57 +786,43 @@ private fun ScheduleCard(
             painter = painterResource(id = backgroundDrawableId),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Text(
-            text = timeText,
-            modifier = Modifier.offset(x = 22.dp, y = 24.dp),
-            color = Color(0xFF1E1A16),
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = AppBodyFamily,
-                fontWeight = FontWeight.Black,
-            ),
-        )
-        Text(
-            text = titleText,
             modifier = Modifier
-                .offset(x = 157.dp, y = 24.dp)
-                .width(170.dp),
-            color = Color(0xFF1E1A16),
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontFamily = AppBodyFamily,
-                fontWeight = FontWeight.Black,
-            ),
-        )
-        Text(
-            text = "삭제",
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .offset(x = -(width * 0.05f))
+                .fillMaxSize()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = onDelete,
+                    onClick = onClick,
                 ),
-            color = Color.Transparent,
-            style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppBodyFamily),
         )
-        Text(
-            text = "X",
+        Row(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .offset(x = -(width * 0.05f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDelete,
+                .fillMaxSize()
+                .padding(horizontal = 22.dp)
+                .offset(y = height * 0.07f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = timeText,
+                color = Color(0xFF1E1A16),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = MaterialTheme.typography.headlineMedium.fontSize * 1.3f,
                 ),
-            color = Color(0xFFD06A62),
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = AppBodyFamily,
-                fontWeight = FontWeight.Black,
-            ),
-        )
+            )
+            Text(
+                text = titleText,
+                modifier = Modifier
+                    .padding(start = 24.dp)
+                    .width(170.dp),
+                color = Color(0xFF1E1A16),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = MaterialTheme.typography.headlineSmall.fontSize * 1.3f,
+                ),
+            )
+        }
     }
 }
 
@@ -929,7 +937,16 @@ private fun CustomCalendarScreenPreview() {
                         createdAt = "2026-03-15T09:00:00",
                     )
                 ),
-                events = emptyList(),
+                events = listOf(
+                    com.dailylog.data.remote.dto.CalendarEventRes(
+                        eventId = "preview-event-1",
+                        dateLocal = "2026-03-15",
+                        title = "샘플 일정",
+                        startTime = "14:00",
+                        endTime = "15:00",
+                        source = "manual",
+                    )
+                ),
             )
         ),
         onPrev = {},
@@ -939,6 +956,7 @@ private fun CustomCalendarScreenPreview() {
         onWriteDiary = {},
         onCreateEvent = {},
         onDeleteEvent = {},
+        onUpdateEvent = { _, _ -> },
         onBack = {},
     )
 }

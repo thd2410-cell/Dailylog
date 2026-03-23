@@ -119,7 +119,7 @@ private fun SignupStep6Stage(
 
         SignupStep6ProgressHeader(
             modifier = Modifier
-                .offset(x = sx(36f), y = sy(18f))
+                .offset(x = sx(36f), y = sy(36f))
                 .width(sx(304f))
                 .height(sy(80f)),
         )

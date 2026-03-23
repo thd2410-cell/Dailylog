@@ -13,8 +13,8 @@ class AuthRepository(
     private val api: ApiService,
     private val sessionRepository: SessionRepository,
 ) {
-    suspend fun login(email: String, password: String): LoginRes {
-        val res = api.login(LoginReq(email, password)).requireData()
+    suspend fun login(username: String, password: String): LoginRes {
+        val res = api.login(LoginReq(username, password)).requireData()
         persistAuthSession(
             userId = res.userId,
             token = res.accessToken,

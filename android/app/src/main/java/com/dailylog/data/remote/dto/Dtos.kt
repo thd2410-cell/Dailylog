@@ -38,7 +38,7 @@ data class RegisterReq(
 )
 data class RegisterRes(val userId: String, val username: String = "", val token: String = "", val nickname: String = "")
 
-data class LoginReq(val email: String, val password: String)
+data class LoginReq(val username: String, val password: String)
 data class LoginRes(
     val accessToken: String,
     val refreshToken: String? = null,

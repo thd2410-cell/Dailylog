@@ -1359,7 +1359,35 @@ private fun MainContent(
                 calendarVm.createEvent(req)
             },
             onDeleteEvent = { id ->
-                calendarVm.deleteEvent(id)
+                if (isMockDiaryMode) {
+                    mockEventsByDate = mockEventsByDate.mapValues { (_, events) ->
+                        events.filterNot { it.eventId == id }
+                    }
+                } else {
+                    calendarVm.deleteEvent(id)
+                }
+            },
+            onUpdateEvent = { id, req ->
+                if (isMockDiaryMode) {
+                    mockSelectedDate = req.dateLocal
+                    mockEventsByDate = mockEventsByDate.mapValues { (_, events) ->
+                        events.map { event ->
+                            if (event.eventId == id) {
+                                event.copy(
+                                    dateLocal = req.dateLocal,
+                                    title = req.title,
+                                    description = req.description.orEmpty(),
+                                    startTime = req.startTime.orEmpty(),
+                                    endTime = req.endTime.orEmpty(),
+                                )
+                            } else {
+                                event
+                            }
+                        }
+                    }
+                } else {
+                    calendarVm.updateEvent(id, req)
+                }
             },
             onBack = { onScreen(AppScreen.HOME) },
         )
