@@ -130,7 +130,7 @@ private val TutorialSteps = listOf(
         x = 143f,
         y = 705f,
         width = 104f,
-        height = 37f,
+        height = 48.1f,
         bubbleX = 56f,
         bubbleY = 608f,
         bubbleWidth = 250f,
@@ -142,9 +142,9 @@ private val TutorialSteps = listOf(
         x = 47f,
         y = 705f,
         width = 61f,
-        height = 37f,
+        height = 48.1f,
         bubbleX = 122f,
-        bubbleY = 620f,
+        bubbleY = 360f,
         bubbleWidth = 214f,
         description = "스킵 버튼을 누르면 현재 질문을 건너뛰고\n다음 질문으로 넘어갈 수 있습니다.",
     ),
@@ -154,7 +154,7 @@ private val TutorialSteps = listOf(
         x = 285f,
         y = 705f,
         width = 61f,
-        height = 37f,
+        height = 48.1f,
         bubbleX = 82f,
         bubbleY = 620f,
         bubbleWidth = 220f,
@@ -166,9 +166,9 @@ private val TutorialSteps = listOf(
         x = 68f,
         y = 194f,
         width = 232f,
-        height = 395f,
+        height = 197.5f,
         bubbleX = 44f,
-        bubbleY = 78f,
+        bubbleY = 36f,
         bubbleWidth = 294f,
         description = "이 영역에서 생성된 일기 내용을 읽습니다.\n오늘의 감정과 흐름을 문장으로 정리해 보여줍니다.",
     ),
@@ -205,7 +205,7 @@ private val TutorialSteps = listOf(
         width = 94f,
         height = 38f,
         bubbleX = 54f,
-        bubbleY = 116f,
+        bubbleY = 360f,
         bubbleWidth = 258f,
         description = "오른쪽 위 더보기 버튼으로 편집, 보관, 그래프 같은 추가 기능을 열 수 있습니다.",
     ),
@@ -215,9 +215,9 @@ private val TutorialSteps = listOf(
         x = 57f,
         y = 194f,
         width = 274f,
-        height = 370f,
+        height = 185f,
         bubbleX = 34f,
-        bubbleY = 44f,
+        bubbleY = 36f,
         bubbleWidth = 292f,
         description = "일기 확인 화면에서는 제목, 감정, 본문을 다시 읽고\n이전 일기와 다음 일기도 넘겨볼 수 있습니다.",
     ),
@@ -225,7 +225,7 @@ private val TutorialSteps = listOf(
         scene = TutorialScene.DIARY_VIEW,
         drawableId = 0,
         x = 28f,
-        y = 651f,
+        y = 651.05f,
         width = 334f,
         height = 74f,
         bubbleX = 40f,
@@ -248,10 +248,10 @@ private val TutorialSteps = listOf(
     TutorialStep(
         scene = TutorialScene.HOME,
         drawableId = 0,
-        x = 19.5f,
-        y = 146f,
-        width = 351f,
-        height = 326.82f,
+        x = 28.28f,
+        y = 112f,
+        width = 333.45f,
+        height = 310.43f,
         bubbleX = 144f,
         bubbleY = 378f,
         bubbleWidth = 166f,
@@ -266,7 +266,7 @@ private val TutorialSteps = listOf(
         width = 226f,
         height = 36f,
         bubbleX = 46f,
-        bubbleY = 32f,
+        bubbleY = 360f,
         bubbleWidth = 282f,
         description = "상단 월 이동 헤더에서 이전 달과 다음 달을 넘겨보며 기록을 탐색할 수 있습니다.",
     ),
@@ -289,7 +289,7 @@ private val TutorialSteps = listOf(
         x = 16f,
         y = 420f,
         width = 346f,
-        height = 388f,
+        height = 368f,
         bubbleX = 52f,
         bubbleY = 310f,
         bubbleWidth = 270f,
@@ -301,10 +301,10 @@ private val TutorialSteps = listOf(
         x = 182f,
         y = 32f,
         width = 178f,
-        height = 396f,
-        bubbleX = 22f,
+        height = 446f,
+        bubbleX = 10f,
         bubbleY = 132f,
-        bubbleWidth = 172f,
+        bubbleWidth = 240f,
         connectorInsetFraction = 0.30f,
         description = "홈 메뉴에서는 프로필, 튜토리얼, 임시페이지, 추천, 일기장, 캘린더 같은 주요 기능으로 이동합니다.",
     ),
@@ -490,8 +490,8 @@ fun MainRoomTutorialScreen(
         Box(
             modifier = Modifier
                 .zIndex(6f)
-                .align(Alignment.BottomCenter)
-                .offset(y = -sy(28f))
+                .align(Alignment.TopCenter)
+                .offset(y = sy(36f))
                 .background(Color(0xFDFBF7F1), RoundedCornerShape(16.dp))
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
@@ -508,8 +508,8 @@ fun MainRoomTutorialScreen(
             contentDescription = "도움말 닫기",
             modifier = Modifier
                 .zIndex(6f)
-                .align(Alignment.BottomEnd)
-                .offset(x = -sx(18f), y = -sy(26f))
+                .align(Alignment.TopStart)
+                .offset(x = sx(18f), y = sy(36f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -800,7 +800,7 @@ private fun TutorialDiaryWriteCenterButtonHighlight(
             .zIndex(4f)
             .offset(x = sx(143f), y = sy(705f))
             .width(sx(104f))
-            .height(sy(37f))
+            .height(sy(48.1f))
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0xFFF1D0A9)),
     ) {
@@ -810,6 +810,7 @@ private fun TutorialDiaryWriteCenterButtonHighlight(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.Bold,
+                fontSize = MaterialTheme.typography.labelMedium.fontSize * 1.56f,
             ),
             modifier = Modifier.align(Alignment.Center),
         )
@@ -826,16 +827,17 @@ private fun TutorialDiaryWriteSkipButtonHighlight(
             .zIndex(4f)
             .offset(x = sx(47f), y = sy(705f))
             .width(sx(61f))
-            .height(sy(37f))
+            .height(sy(48.1f))
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0xFFF1D0A9)),
     ) {
         Text(
-            text = "스킵 2/2",
+            text = "스킵 2",
             color = Color(0xFF4F3C2C),
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.Bold,
+                fontSize = MaterialTheme.typography.labelMedium.fontSize * 1.56f,
             ),
             modifier = Modifier.align(Alignment.Center),
         )
@@ -852,7 +854,7 @@ private fun TutorialDiaryWriteDoneButtonHighlight(
             .zIndex(4f)
             .offset(x = sx(285f), y = sy(705f))
             .width(sx(61f))
-            .height(sy(37f))
+            .height(sy(48.1f))
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0xFFF1D0A9)),
     ) {
@@ -862,6 +864,7 @@ private fun TutorialDiaryWriteDoneButtonHighlight(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.Bold,
+                fontSize = MaterialTheme.typography.labelMedium.fontSize * 1.56f,
             ),
             modifier = Modifier.align(Alignment.Center),
         )
@@ -911,7 +914,7 @@ private fun TutorialDiaryResultButtonsHighlightReal(
 ) {
     Box(
         modifier = Modifier
-            .zIndex(4f)
+            .zIndex(4.8f)
             .offset(x = sx(24f), y = sy(730f))
             .width(sx(324f))
             .height(sy(78f)),
@@ -947,46 +950,10 @@ private fun TutorialDiaryResultBodyHighlightReal(
             .zIndex(4.5f)
             .offset(x = sx(68f), y = sy(194f))
             .width(sx(232f))
-            .height(sy(395f))
+            .height(sy(197.5f))
             .clip(RoundedCornerShape(24.dp))
-            .background(Color.White)
-            .border(4.dp, Color(0xFFE35D5D), RoundedCornerShape(24.dp))
-            .padding(horizontal = 18.dp, vertical = 20.dp),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = tutorialDiaryEntry.title,
-                color = Color(0xFF2F2015),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = AppBodyFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 20.sp,
-                ),
-            )
-            Text(
-                text = "대표 감정  ${tutorialDiaryEntry.dominantEmotion}",
-                color = Color(0xFF8A5A35),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = AppBodyFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                ),
-            )
-            Text(
-                text = tutorialDiaryEntry.content,
-                color = Color(0xFF4C3A2C),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = AppBodyFamily,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 20.sp,
-                    fontSize = 13.sp,
-                ),
-            )
-        }
-    }
+            .border(4.dp, Color(0xFFE35D5D), RoundedCornerShape(24.dp)),
+    )
 }
 
 @Composable
@@ -994,25 +961,16 @@ private fun TutorialDiaryViewMoreButtonHighlight(
     sx: (Float) -> Dp,
     sy: (Float) -> Dp,
 ) {
-    Box(
+    Image(
+        painter = painterResource(id = R.drawable.diary_more_collapsed_button),
+        contentDescription = "더보기",
+        contentScale = ContentScale.FillBounds,
         modifier = Modifier
             .zIndex(4f)
             .offset(x = sx(257f), y = sy(37f))
             .width(sx(94f))
-            .height(sy(38f))
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFF1D0A9)),
-    ) {
-        Text(
-            text = "더보기",
-            color = Color(0xFF4F3C2C),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = AppBodyFamily,
-                fontWeight = FontWeight.Bold,
-            ),
-            modifier = Modifier.align(Alignment.Center),
-        )
-    }
+            .height(sy(38f)),
+    )
 }
 
 @Composable
@@ -1070,9 +1028,9 @@ private fun TutorialDiaryViewBodyHighlightReal(
             .zIndex(5.5f)
             .offset(x = sx(57f), y = sy(194f))
             .width(sx(274f))
-            .height(sy(370f))
+            .height(sy(185f))
             .clip(RoundedCornerShape(24.dp))
-            .background(Color.White)
+            .background(Color.Transparent)
             .border(4.dp, Color(0xFFE35D5D), RoundedCornerShape(24.dp))
             .padding(horizontal = 18.dp, vertical = 18.dp),
     ) {
@@ -1082,7 +1040,7 @@ private fun TutorialDiaryViewBodyHighlightReal(
         ) {
             Text(
                 text = tutorialDiaryEntry.title,
-                color = Color(0xFF2F2015),
+                color = Color.Transparent,
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.ExtraBold,
@@ -1091,7 +1049,7 @@ private fun TutorialDiaryViewBodyHighlightReal(
             )
             Text(
                 text = "오늘의 기록",
-                color = Color(0xFF8A5A35),
+                color = Color.Transparent,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.Bold,
@@ -1100,7 +1058,7 @@ private fun TutorialDiaryViewBodyHighlightReal(
             )
             Text(
                 text = tutorialDiaryEntry.content,
-                color = Color(0xFF4C3A2C),
+                color = Color.Transparent,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.Medium,
@@ -1225,7 +1183,7 @@ private fun TutorialCalendarBottomHighlight(
             .zIndex(4f)
             .offset(x = sx(16f), y = sy(429f))
             .width(sx(346f))
-            .height(sy(388f)),
+            .height(sy(368f)),
     ) {
         Box(
             modifier = Modifier
@@ -1346,7 +1304,7 @@ private fun TutorialCalendarHeaderHighlightReal(
     TutorialMonthHeaderReal(
         month = YearMonth.of(2026, 3),
         x = sx(82f),
-        y = sy(106f),
+        y = sy(120f),
         width = sx(226f),
         arrowWidth = sx(16.83f),
         arrowHeight = sy(19.89f),
@@ -1729,7 +1687,7 @@ private fun TutorialHighlight(
         step.x == 143f &&
         step.y == 705f &&
         step.width == 104f &&
-        step.height == 37f
+        step.height == 48.1f
     ) {
         TutorialDiaryWriteCenterButtonHighlight(sx = sx, sy = sy)
     } else if (
@@ -1737,7 +1695,7 @@ private fun TutorialHighlight(
         step.x == 47f &&
         step.y == 705f &&
         step.width == 61f &&
-        step.height == 37f
+        step.height == 48.1f
     ) {
         TutorialDiaryWriteSkipButtonHighlight(sx = sx, sy = sy)
     } else if (
@@ -1745,7 +1703,7 @@ private fun TutorialHighlight(
         step.x == 285f &&
         step.y == 705f &&
         step.width == 61f &&
-        step.height == 37f
+        step.height == 48.1f
     ) {
         TutorialDiaryWriteDoneButtonHighlight(sx = sx, sy = sy)
     } else if (
@@ -1753,7 +1711,7 @@ private fun TutorialHighlight(
         step.x == 68f &&
         step.y == 194f &&
         step.width == 232f &&
-        step.height == 395f
+        step.height == 197.5f
     ) {
         TutorialDiaryResultBodyHighlightReal(sx = sx, sy = sy)
     } else if (
@@ -1769,7 +1727,7 @@ private fun TutorialHighlight(
         step.x == 57f &&
         step.y == 194f &&
         step.width == 274f &&
-        step.height == 370f
+        step.height == 185f
     ) {
         TutorialDiaryViewBodyHighlightReal(sx = sx, sy = sy)
     } else if (
@@ -1783,7 +1741,7 @@ private fun TutorialHighlight(
     } else if (
         step.scene == TutorialScene.DIARY_VIEW &&
         step.x == 28f &&
-        step.y == 651f &&
+        step.y == 651.05f &&
         step.width == 334f &&
         step.height == 74f
     ) {
@@ -1798,8 +1756,8 @@ private fun TutorialHighlight(
         TutorialDiaryViewBottomButtonsHighlightReal(sx = sx, sy = sy)
     } else if (
         step.scene == TutorialScene.HOME &&
-        step.x == 19.5f &&
-        step.y == 146f
+        step.x == 28.28f &&
+        step.y == 112f
     ) {
         TutorialWallCalendar(
             x = sx(step.x),
@@ -1828,7 +1786,7 @@ private fun TutorialHighlight(
         step.x == 16f &&
         step.y == 420f &&
         step.width == 346f &&
-        step.height == 388f
+        step.height == 368f
     ) {
         TutorialCalendarBottomHighlightReal(sx = sx, sy = sy)
     } else if (
@@ -1836,7 +1794,7 @@ private fun TutorialHighlight(
         step.x == 182f &&
         step.y == 32f &&
         step.width == 178f &&
-        step.height == 396f
+        step.height == 446f
     ) {
         TutorialHomeMenuHighlight(sx = sx, sy = sy)
     } else if (step.drawableId != 0) {
@@ -1858,7 +1816,7 @@ private fun TutorialHighlight(
                     step.x == 57f &&
                     step.y == 194f &&
                     step.width == 274f &&
-                    step.height == 370f
+                    step.height == 185f
                 ) {
                     6f
                 } else {
@@ -1875,13 +1833,13 @@ private fun TutorialHighlight(
                 step.x == 68f &&
                 step.y == 194f &&
                 step.width == 232f &&
-                step.height == 395f
+                step.height == 197.5f
         val isDiaryViewAreaHighlight =
             step.scene == TutorialScene.DIARY_VIEW &&
                 step.x == 57f &&
                 step.y == 194f &&
                 step.width == 274f &&
-                step.height == 370f
+                step.height == 185f
         val radius = androidx.compose.ui.geometry.CornerRadius(
             x = (width.coerceAtMost(height) * 0.18f).coerceIn(18f, 28f),
             y = (width.coerceAtMost(height) * 0.18f).coerceIn(18f, 28f),
@@ -1948,7 +1906,21 @@ private fun TutorialBubble(
         } else {
             desiredClampedY
         }
-        val bubbleX = desiredClampedX
+        val centeredX = ((maxWidth - bubbleWidth) / 2f).coerceIn(horizontalMargin, maxBubbleX)
+        val leftX = (targetX - bubbleWidth - 18.dp).coerceIn(horizontalMargin, maxBubbleX)
+        val rightX = (targetX + targetWidth + 18.dp).coerceIn(horizontalMargin, maxBubbleX)
+        val xCandidates = listOf(centeredX, desiredClampedX, leftX, rightX).distinctBy { it.value }
+        val bubbleX = xCandidates
+            .filter { candidateX ->
+                val overlapsAtCandidate =
+                    candidateX < targetX + targetWidth &&
+                        candidateX + bubbleWidth > targetX &&
+                        bubbleY < targetY + targetHeight &&
+                        bubbleY + bubbleHeight > targetY
+                !overlapsAtCandidate
+            }
+            .minByOrNull { candidateX -> kotlin.math.abs(candidateX.value - centeredX.value) }
+            ?: centeredX
 
         Canvas(
             modifier = Modifier

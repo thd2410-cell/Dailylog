@@ -693,6 +693,7 @@ class DiaryViewModel(
 
     fun setCurrentEntry(entry: DiaryEntryRes?) {
         _currentEntry.value = entry
+        _photos.value = entry?.photos.orEmpty()
     }
 
     fun loadTodayEntry(onDone: (DiaryEntryRes?) -> Unit = {}) {
@@ -712,6 +713,7 @@ class DiaryViewModel(
             runCatching { diaryRepository.getEntryById(entryId) }
                 .onSuccess { entry ->
                     _currentEntry.value = entry
+                    _photos.value = entry.photos
                     onDone(entry)
                 }
                 .onFailure { e ->
@@ -726,6 +728,7 @@ class DiaryViewModel(
         viewModelScope.launch {
             val entry = diaryRepository.findLatestEntry()
             _currentEntry.value = entry
+            _photos.value = entry?.photos.orEmpty()
             onDone(entry)
         }
     }
@@ -735,6 +738,7 @@ class DiaryViewModel(
             val entry = runCatching { diaryRepository.getEntryById(entryId) }.getOrNull()
                 ?: runCatching { diaryRepository.getTodayEntry() }.getOrNull()
             _currentEntry.value = entry
+            _photos.value = entry?.photos.orEmpty()
             onDone(entry)
         }
     }
@@ -767,7 +771,11 @@ class DiaryViewModel(
 
     fun loadPhotos(entryId: String) {
         viewModelScope.launch {
-            try { _photos.value = diaryRepository.getPhotos(entryId) } catch (_: Exception) {}
+            try {
+                val loaded = diaryRepository.getPhotos(entryId)
+                _photos.value = loaded
+                _currentEntry.value = _currentEntry.value?.copy(photos = loaded)
+            } catch (_: Exception) {}
         }
     }
 
@@ -777,10 +785,11 @@ class DiaryViewModel(
                 val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
                 val part = MultipartBody.Part.createFormData("file", file.name, requestFile)
                 val photo = diaryRepository.uploadPhoto(entryId, part, sortOrder)
-                _photos.value = _photos.value + photo
-                _currentEntry.value = _currentEntry.value?.copy(
-                    photos = _currentEntry.value?.photos.orEmpty() + photo
-                )
+                _photos.update { current ->
+                    val next = current + photo
+                    _currentEntry.value = _currentEntry.value?.copy(photos = next)
+                    next
+                }
             } catch (_: Exception) {}
         }
     }
@@ -789,10 +798,11 @@ class DiaryViewModel(
         viewModelScope.launch {
             try {
                 diaryRepository.deletePhoto(entryId, photoId)
-                _photos.value = _photos.value.filter { it.photoId != photoId }
-                _currentEntry.value = _currentEntry.value?.copy(
-                    photos = _currentEntry.value?.photos.orEmpty().filter { it.photoId != photoId }
-                )
+                _photos.update { current ->
+                    val next = current.filter { it.photoId != photoId }
+                    _currentEntry.value = _currentEntry.value?.copy(photos = next)
+                    next
+                }
             } catch (_: Exception) {}
         }
     }
