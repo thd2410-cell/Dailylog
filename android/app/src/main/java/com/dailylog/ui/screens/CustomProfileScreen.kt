@@ -96,60 +96,66 @@ fun CustomProfileScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds,
         )
-        Image(
-            painter = painterResource(id = R.drawable.back_icon1),
-            contentDescription = "뒤로가기",
-            modifier = Modifier
-                .zIndex(3f)
-                .padding(start = 12.dp, top = 18.dp)
-                .size(72.dp)
-                .clickable(onClick = onBack),
-        )
         Box(
             modifier = Modifier
-                .zIndex(3f)
-                .align(Alignment.TopEnd)
-                .padding(top = 28.dp, end = 20.dp)
-                .background(
-                    color = Color(0xFFF9F2E4),
-                    shape = RoundedCornerShape(18.dp),
-                )
-                .border(
-                    width = 2.dp,
-                    color = Color(0xFFB88454),
-                    shape = RoundedCornerShape(18.dp),
-                )
-                .clickable(onClick = onLogout)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .fillMaxSize()
+                .offset(y = 36.dp),
         ) {
-            Text(
-                text = "로그아웃",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = AppBodyFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-                color = Color(0xFF4A3418),
+            Image(
+                painter = painterResource(id = R.drawable.back_icon1),
+                contentDescription = "뒤로가기",
+                modifier = Modifier
+                    .zIndex(3f)
+                    .padding(start = 12.dp, top = 18.dp)
+                    .size(72.dp)
+                    .clickable(onClick = onBack),
             )
-        }
-        when (profileState) {
-            is ProfileUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFFE5B84F))
+            Box(
+                modifier = Modifier
+                    .zIndex(3f)
+                    .align(Alignment.TopEnd)
+                    .padding(top = 28.dp, end = 20.dp)
+                    .background(
+                        color = Color(0xFFF6D8D6),
+                        shape = RoundedCornerShape(18.dp),
+                    )
+                    .border(
+                        width = 2.dp,
+                        color = Color(0xFFC0565A),
+                        shape = RoundedCornerShape(18.dp),
+                    )
+                    .clickable(onClick = onLogout)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = "로그아웃",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = AppBodyFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = Color(0xFF7A1F24),
+                )
             }
-            is ProfileUiState.Error -> ProfileErrorContent(
-                message = profileState.msg,
-            )
-            is ProfileUiState.Ready -> ProfileContent(
-                profile = profileState.profile,
-                dashboard = dashboard,
-                onOpenEdit = onOpenEdit,
-                onToggleWeeklyFilter = onToggleWeeklyFilter,
-                onToggleMonthlyFilter = onToggleMonthlyFilter,
-                onPrevWeek = onPrevWeek,
-                onNextWeek = onNextWeek,
-                onPrevMonth = onPrevMonth,
-                onNextMonth = onNextMonth,
-                onBack = onBack,
-            )
+            when (profileState) {
+                is ProfileUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color(0xFFE5B84F))
+                }
+                is ProfileUiState.Error -> ProfileErrorContent(
+                    message = profileState.msg,
+                )
+                is ProfileUiState.Ready -> ProfileContent(
+                    profile = profileState.profile,
+                    dashboard = dashboard,
+                    onOpenEdit = onOpenEdit,
+                    onToggleWeeklyFilter = onToggleWeeklyFilter,
+                    onToggleMonthlyFilter = onToggleMonthlyFilter,
+                    onPrevWeek = onPrevWeek,
+                    onNextWeek = onNextWeek,
+                    onPrevMonth = onPrevMonth,
+                    onNextMonth = onNextMonth,
+                    onBack = onBack,
+                )
+            }
         }
     }
 }

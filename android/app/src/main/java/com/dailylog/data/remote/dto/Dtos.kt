@@ -1,5 +1,7 @@
 package com.dailylog.data.remote.dto
 
+import com.fasterxml.jackson.annotation.JsonProperty
+
 data class ApiEnvelope<T>(
     val success: Boolean,
     val data: T? = null,
@@ -30,6 +32,7 @@ data class RegisterReq(
     val email: String,
     val password: String,
     val nickname: String? = null,
+    @field:JsonProperty("birth_date")
     val birthDate: String? = null,   // "YYYY-MM-DD"
     val gender: String = "OTHER",
     val job: String? = null,
