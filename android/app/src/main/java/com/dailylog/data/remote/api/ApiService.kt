@@ -25,8 +25,6 @@ interface ApiService {
     @GET("diary/entry/today")                   suspend fun diaryToday(): ApiEnvelope<DiaryEntryRes>
     @GET("diary/entries/{entryId}")             suspend fun diaryById(@Path("entryId") id: String): ApiEnvelope<DiaryEntryRes>
     @PUT("diary/entries/{entryId}")             suspend fun editDiary(@Path("entryId") id: String, @Body req: DiaryEditReq): ApiEnvelope<DiaryEntryRes>
-    @POST("diary/entries/{entryId}/archive")    suspend fun archiveDiary(@Path("entryId") id: String): ApiEnvelope<Map<String, Boolean>>
-    @DELETE("diary/entries/{entryId}/archive")  suspend fun unarchiveDiary(@Path("entryId") id: String): ApiEnvelope<Map<String, Boolean>>
     @GET("diary/entries/{entryId}/photos")      suspend fun getPhotos(@Path("entryId") id: String): ApiEnvelope<List<DiaryPhotoRes>>
     @Multipart
     @POST("diary/entries/{entryId}/photos")

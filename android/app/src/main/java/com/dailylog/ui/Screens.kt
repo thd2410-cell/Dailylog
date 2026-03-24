@@ -1702,10 +1702,10 @@ private val PreviewProfile = ProfileRes(
     job = "개발자",
     region = "서울",
     createdAt = "2026-01-01T00:00:00",
-    purposes = listOf(CommonCodeRes(codeId = "steady", codeName = "꾸준히 일기 써보기")),
+    purposes = listOf("꾸준히 일기 써보기"),
     interests = listOf(
-        CommonCodeRes(codeId = "book", codeName = "독서"),
-        CommonCodeRes(codeId = "run", codeName = "러닝"),
+        "독서",
+        "러닝",
     ),
 )
 

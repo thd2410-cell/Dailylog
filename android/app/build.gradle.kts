@@ -57,8 +57,10 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            // Android emulator accesses the host machine via 10.0.2.2.
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
+            // buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"") // 에뮬레이터용
+            // buildConfigField("String", "API_BASE_URL", "\"http://192.168.100.106:8080/\"") // 실기기(SSAFY Wi-Fi)
+            // buildConfigField("String", "API_BASE_URL", "\"http://121.178.98.42:8080/\"") // 실기기(공인 IP)
+            buildConfigField("String", "API_BASE_URL", "\"http://localhost:8080/\"") // USB adb reverse용
         }
         release {
             isMinifyEnabled = true

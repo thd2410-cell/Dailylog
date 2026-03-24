@@ -534,7 +534,7 @@ private fun TutorialSceneContent(
         TutorialScene.DIARY_WRITE -> DiaryWriteScreen(
             currentQuestion = "오늘 기분은 어땠나요?",
             isLoadingQuestion = false,
-            onNextQuestion = {},
+            onAnswer = {},
             onSkipQuestion = {},
             onBack = {},
             onDone = {},

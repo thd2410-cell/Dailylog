@@ -73,8 +73,8 @@ data class ProfileRes(
     val job: String? = null,
     val region: String? = null,
     val createdAt: String = "",
-    val purposes: List<CommonCodeRes> = emptyList(),
-    val interests: List<CommonCodeRes> = emptyList(),
+    val purposes: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
 )
 data class ProfileUpdateReq(
     val nickname: String? = null,

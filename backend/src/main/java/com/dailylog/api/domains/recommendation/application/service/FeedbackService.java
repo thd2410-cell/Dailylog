@@ -178,7 +178,7 @@ public class FeedbackService implements FeedbackUseCase {
         String selectedAxis = resolveSelectedAxis(insight, sixStateScores);
         String sourceType = resolveSourceType(userId);
         double personalWeight = resolvePersonalWeight(userId, insight);
-        List<Integer> candidateIds = recallCandidateIds(userId, selectedAxis, sourceType);
+        List<Integer> candidateIds = recallCandidateIds(userId, selectedAxis);
         ScoredSelection selection = pickFinalActivity(
                 userId,
                 sessionId,
@@ -239,28 +239,23 @@ public class FeedbackService implements FeedbackUseCase {
         return Math.max(PERSONAL_WEIGHT_MIN, Math.min(PERSONAL_WEIGHT_MAX, neutral));
     }
 
-    private List<Integer> recallCandidateIds(UUID userId, String selectedAxis, String sourceType) {
+    private List<Integer> recallCandidateIds(UUID userId, String selectedAxis) {
         LinkedHashSet<Integer> candidateIds = new LinkedHashSet<>();
 
-        List<Integer> recalled;
-        if ("personal_rag".equals(sourceType)) {
-            recalled = recommendationPort.findTopActivityIdsByUserAndAxis(userId, selectedAxis, CANDIDATE_LIMIT / 2);
-        } else {
-            User user = loadUserPort.findById(userId)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-            AgeBand ageBand = AgeBand.fromBirthDate(user.getBirthDate());
-            recalled = recommendationPort.findTopActivityIdsBySegmentAndAxis(
-                    userId,
-                    selectedAxis,
-                    user.getGender(),
-                    ageBand.from(),
-                    ageBand.to(),
-                    user.getJob(),
-                    CANDIDATE_LIMIT / 2
-            );
-            if (recalled.isEmpty()) {
-                recalled = recommendationPort.findTopActivityIdsByAxis(selectedAxis, CANDIDATE_LIMIT / 2);
-            }
+        User user = loadUserPort.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        AgeBand ageBand = AgeBand.fromBirthDate(user.getBirthDate());
+        List<Integer> recalled = recommendationPort.findTopActivityIdsBySegmentAndAxis(
+                userId,
+                selectedAxis,
+                user.getGender(),
+                ageBand.from(),
+                ageBand.to(),
+                user.getJob(),
+                CANDIDATE_LIMIT / 2
+        );
+        if (recalled.isEmpty()) {
+            recalled = recommendationPort.findTopActivityIdsByAxis(selectedAxis, CANDIDATE_LIMIT / 2);
         }
         candidateIds.addAll(recalled);
 
@@ -289,12 +284,6 @@ public class FeedbackService implements FeedbackUseCase {
             statMap.put(stat.getActivityId(), stat);
         }
 
-        List<Recommendation> recentRated = recommendationPort.findRecentRatedByUserId(userId, RECENT_HISTORY_LIMIT);
-        Map<UUID, Recommendation> recommendationBySession = new HashMap<>();
-        for (Recommendation recommendation : recentRated) {
-            recommendationBySession.put(recommendation.getSessionId(), recommendation);
-        }
-        List<Diary> recentDiaries = diaryPort.findRecentByUserId(userId, RECENT_HISTORY_LIMIT);
         ContextSignals currentSignals = buildContextSignals(currentDiary, currentInsight, currentTodos, selectedAxis);
 
         Map<Integer, Double> cohortAvgScores = buildCohortAvgScores(selectedAxis);
@@ -323,8 +312,6 @@ public class FeedbackService implements FeedbackUseCase {
             double cohortWeight = 1.0d - personalWeight;
             double axisScore = activity.getTargetAxis().equals(selectedAxis) ? 0.3d * cohortWeight : 0.0d;
             double cohortScore = cohortAvgScores.getOrDefault(activityId, 0.0d) * cohortWeight;
-            double preferenceScore = calculatePreferenceScore(activity, recentRated) * personalWeight;
-            double similarityScore = calculateSimilarityScore(activity, currentSignals, recentDiaries, recommendationBySession, sessionId) * personalWeight;
             double contextScore = calculateContextScore(activity, currentSignals);
             double onboardingScore = interestAxisWeights.getOrDefault(activity.getTargetAxis(), 0.0d) * 0.2d * cohortWeight;
             double banditScore = sampleBeta(alpha, beta) * 0.35d;
@@ -334,14 +321,12 @@ public class FeedbackService implements FeedbackUseCase {
             } else if (recentCategories.contains(activity.getCategory())) {
                 diversityPenalty = -0.15d;
             }
-            double totalScore = axisScore + cohortScore + onboardingScore + preferenceScore + similarityScore + contextScore + banditScore + diversityPenalty;
+            double totalScore = axisScore + cohortScore + onboardingScore + contextScore + banditScore + diversityPenalty;
 
             scoredCandidates.add(new CandidateScore(
                     activity,
                     totalScore,
                     axisScore,
-                    preferenceScore,
-                    similarityScore,
                     contextScore,
                     banditScore
             ));
@@ -359,7 +344,7 @@ public class FeedbackService implements FeedbackUseCase {
         ActivityCatalog fallback = activityCatalogPort.findByTargetAxis(selectedAxis).stream()
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.INTERNAL_ERROR));
-        CandidateScore fallbackScore = new CandidateScore(fallback, 1.0d, 1.0d, 0.0d, 0.0d, 0.0d, 0.0d);
+        CandidateScore fallbackScore = new CandidateScore(fallback, 1.0d, 1.0d, 0.0d, 0.0d);
         return new ScoredSelection(fallback, List.of(fallback.getActivityId()), List.of(fallbackScore));
     }
 
@@ -400,14 +385,10 @@ public class FeedbackService implements FeedbackUseCase {
         double maxComponent = 0.0d;
         String dominant = "axis";
 
-        if (top.similarityScore() > maxComponent) { maxComponent = top.similarityScore(); dominant = "similarity"; }
-        if (top.preferenceScore() > maxComponent) { maxComponent = top.preferenceScore(); dominant = "preference"; }
         if (top.contextScore() > maxComponent) { maxComponent = top.contextScore(); dominant = "context"; }
-        if (top.banditScore() > maxComponent) { maxComponent = top.banditScore(); dominant = "bandit"; }
+        if (top.banditScore() > maxComponent) { dominant = "bandit"; }
 
         return switch (dominant) {
-            case "similarity" -> "과거 비슷한 날의 반응을 참고해 " + title + "을(를) 추천합니다.";
-            case "preference" -> "최근 선호 패턴을 반영해 " + title + "을(를) 추천합니다.";
             case "context" -> "오늘의 상태와 일정을 고려해 " + title + "을(를) 추천합니다.";
             case "bandit" -> "새로운 활동을 탐색해보세요! " + title + "은(는) 어떨까요?";
             default -> "오늘 부족한 " + selectedAxis + " 축을 보완하기 위해 " + title + "을(를) 추천합니다.";
@@ -500,110 +481,6 @@ public class FeedbackService implements FeedbackUseCase {
                 return d * v;
             }
         }
-    }
-
-    private double calculatePreferenceScore(ActivityCatalog candidate, List<Recommendation> recentRated) {
-        if (recentRated.isEmpty()) {
-            return 0.0d;
-        }
-
-        double total = 0.0d;
-        int matched = 0;
-        for (Recommendation recommendation : recentRated) {
-            ActivityCatalog pastActivity = activityCatalogPort.findById(recommendation.getActivityId()).orElse(null);
-            if (pastActivity == null) {
-                continue;
-            }
-
-            double normalized = normalizeFeedbackScore(recommendation.getFeedbackScore());
-            double score = 0.0d;
-            if (candidate.getActivityId().equals(pastActivity.getActivityId())) {
-                score += 0.35d;
-            }
-            if (safeEquals(candidate.getCategory(), pastActivity.getCategory())) {
-                score += 0.20d;
-            }
-            if (safeEquals(candidate.getPlaceType(), pastActivity.getPlaceType())) {
-                score += 0.10d;
-            }
-            if (safeEquals(candidate.getSocialType(), pastActivity.getSocialType())) {
-                score += 0.10d;
-            }
-            if (safeEquals(candidate.getIntensity(), pastActivity.getIntensity())) {
-                score += 0.10d;
-            }
-            if (candidate.getDurationMin() != null && pastActivity.getDurationMin() != null
-                    && Math.abs(candidate.getDurationMin() - pastActivity.getDurationMin()) <= 10) {
-                score += 0.10d;
-            }
-
-            if (score > 0) {
-                total += score * normalized;
-                matched++;
-            }
-        }
-
-        return matched == 0 ? 0.0d : total / matched;
-    }
-
-    private double calculateSimilarityScore(
-            ActivityCatalog candidate,
-            ContextSignals currentSignals,
-            List<Diary> recentDiaries,
-            Map<UUID, Recommendation> recommendationBySession,
-            UUID currentSessionId
-    ) {
-        double best = 0.0d;
-
-        for (Diary diary : recentDiaries) {
-            if (diary.getSessionId().equals(currentSessionId)) {
-                continue;
-            }
-
-            Recommendation pastRecommendation = recommendationBySession.get(diary.getSessionId());
-            if (pastRecommendation == null || pastRecommendation.getFeedbackScore() == null) {
-                continue;
-            }
-
-            DailyInsight pastInsight = dailyInsightPort.findBySessionId(diary.getSessionId()).orElse(null);
-            if (pastInsight == null) {
-                continue;
-            }
-
-            ContextSignals pastSignals = buildContextSignals(
-                    diary,
-                    pastInsight,
-                    List.of(),
-                    normalizeAxisCode(pastInsight.getSelectedAxis())
-            );
-
-            double axisSimilarity = currentSignals.selectedAxis().equals(pastSignals.selectedAxis()) ? 0.35d : 0.0d;
-            double keywordSimilarity = overlapScore(currentSignals.keywords(), pastSignals.keywords()) * 0.40d;
-            double emotionSimilarity = vectorSimilarity(currentSignals.ekman(), pastSignals.ekman()) * 0.25d;
-            double similarity = axisSimilarity + keywordSimilarity + emotionSimilarity;
-            if (similarity <= 0.0d) {
-                continue;
-            }
-
-            ActivityCatalog pastActivity = activityCatalogPort.findById(pastRecommendation.getActivityId()).orElse(null);
-            if (pastActivity == null) {
-                continue;
-            }
-
-            double candidateMatch = 0.0d;
-            if (candidate.getActivityId().equals(pastActivity.getActivityId())) {
-                candidateMatch = 0.60d;
-            } else if (safeEquals(candidate.getCategory(), pastActivity.getCategory())) {
-                candidateMatch = 0.35d;
-            } else if (safeEquals(candidate.getIntensity(), pastActivity.getIntensity())) {
-                candidateMatch = 0.20d;
-            }
-
-            double reward = Math.max(0.0d, normalizeFeedbackScore(pastRecommendation.getFeedbackScore()));
-            best = Math.max(best, similarity * candidateMatch * reward);
-        }
-
-        return best;
     }
 
     private double calculateContextScore(ActivityCatalog candidate, ContextSignals signals) {
@@ -733,8 +610,6 @@ public class FeedbackService implements FeedbackUseCase {
             impression.setRankOrder(rank++);
             impression.setScoreTotal(candidate.totalScore());
             impression.setScoreAxis(candidate.axisScore());
-            impression.setScorePreference(candidate.preferenceScore());
-            impression.setScoreSimilarity(candidate.similarityScore());
             impression.setScoreContext(candidate.contextScore());
             impression.setScoreBandit(candidate.banditScore());
             impression.setShownAt(OffsetDateTime.now(KST));
@@ -837,8 +712,6 @@ public class FeedbackService implements FeedbackUseCase {
             ActivityCatalog activity,
             double totalScore,
             double axisScore,
-            double preferenceScore,
-            double similarityScore,
             double contextScore,
             double banditScore
     ) {

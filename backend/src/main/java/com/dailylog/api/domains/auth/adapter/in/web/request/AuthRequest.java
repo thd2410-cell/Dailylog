@@ -1,6 +1,5 @@
 package com.dailylog.api.domains.auth.adapter.in.web.request;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -12,7 +11,6 @@ public class AuthRequest {
         private String username;
         private String password;
         private String nickname;
-        @JsonAlias("birth_date")
         private String birthDate;
         private String gender;
         private String job;
@@ -68,3 +66,4 @@ public class AuthRequest {
         private String newPassword;
     }
 }
+

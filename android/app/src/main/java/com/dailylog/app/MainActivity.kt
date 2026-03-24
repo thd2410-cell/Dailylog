@@ -47,8 +47,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dailylog.data.remote.SessionStore
 import com.dailylog.data.remote.api.RetrofitProvider
+import com.dailylog.data.remote.dto.CalendarEventReq
 import com.dailylog.data.remote.dto.DiaryPhotoRes
 import com.dailylog.data.remote.dto.DiaryEntryRes
+import com.dailylog.data.remote.dto.FinishRes
 import com.dailylog.R
 import com.dailylog.data.repository.AuthRepository
 import com.dailylog.data.repository.CalendarRepository
@@ -106,6 +108,7 @@ import com.dailylog.ui.screens.RecommendationRatingDialog
 import com.dailylog.ui.screens.SignupStep2EmailVerificationScreen
 import com.dailylog.ui.components.SignupStatusPopup
 import com.dailylog.ui.components.AppBodyFamily
+import com.dailylog.util.AsrManager
 import com.dailylog.util.SttManager
 import com.dailylog.util.TtsManager
 import java.time.LocalDate
@@ -296,6 +299,41 @@ private enum class AppScreen {
     PROFILE, PROFILE_EDIT, INSIGHT_GRAPH, SIGNUP_STEP2_EMAIL_PREVIEW, DIARY_MOCK, DIARY_EDIT_MOCK,
 }
 
+private fun FinishRes.autoScheduleKey(): String? {
+    val tomorrowAction = diary.tomorrowAction
+    val hasSchedule = tomorrowAction["hasSchedule"] as? Boolean ?: false
+    if (!hasSchedule) return null
+
+    val todoId = tomorrowAction["todoId"]?.toString()?.takeIf { it.isNotBlank() }
+    val content = listOf("content", "text", "todo")
+        .firstNotNullOfOrNull { key -> tomorrowAction[key]?.toString()?.trim()?.takeIf(String::isNotBlank) }
+
+    return todoId ?: content?.let { "${entryId.trim()}:$it" }
+}
+
+private fun FinishRes.toAutoScheduleRequest(): CalendarEventReq? {
+    val tomorrowAction = diary.tomorrowAction
+    val hasSchedule = tomorrowAction["hasSchedule"] as? Boolean ?: false
+    if (!hasSchedule) return null
+
+    val content = listOf("content", "text", "todo")
+        .firstNotNullOfOrNull { key -> tomorrowAction[key]?.toString()?.trim()?.takeIf(String::isNotBlank) }
+        ?: return null
+
+    val dateLocal = tomorrowAction["dateLocal"]?.toString()?.takeIf { it.isNotBlank() }
+        ?: LocalDate.now().plusDays(1).toString()
+    val startTime = tomorrowAction["startTime"]?.toString()?.takeIf { it.isNotBlank() }
+    val endTime = tomorrowAction["endTime"]?.toString()?.takeIf { it.isNotBlank() }
+
+    return CalendarEventReq(
+        dateLocal = dateLocal,
+        title = content,
+        description = "AI가 체크인 대화에서 추출한 일정",
+        startTime = startTime,
+        endTime = endTime,
+    )
+}
+
 private fun devHubDiaryMockEntry(): DiaryEntryRes {
     return DiaryEntryRes(
         entryId = "devhub-entry-1",
@@ -339,6 +377,7 @@ private data class AppDependencies(
     private val profileGraphRepository: ProfileGraphRepository,
     val sttManager: SttManager,
     val ttsManager: TtsManager,
+    val asrManager: AsrManager,
 ) {
     val authFactory: AuthViewModelFactory
         get() = AuthViewModelFactory(authRepository)
@@ -387,6 +426,7 @@ private fun rememberAppDependencies(): AppDependencies {
     val profileGraphRepository = remember(api) { ProfileGraphRepository(api) }
     val sttManager = remember { SttManager(context) }
     val ttsManager = remember { TtsManager(context) }
+    val asrManager = remember { AsrManager(context) }
 
     return remember(
         sessionStore,
@@ -401,6 +441,7 @@ private fun rememberAppDependencies(): AppDependencies {
         profileGraphRepository,
         sttManager,
         ttsManager,
+        asrManager,
     ) {
         AppDependencies(
             sessionStore = sessionStore,
@@ -415,6 +456,7 @@ private fun rememberAppDependencies(): AppDependencies {
             profileGraphRepository = profileGraphRepository,
             sttManager = sttManager,
             ttsManager = ttsManager,
+            asrManager = asrManager,
         )
     }
 }
@@ -448,6 +490,7 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
         onDispose {
             dependencies.sttManager.destroy()
             dependencies.ttsManager.destroy()
+            dependencies.asrManager.destroy()
         }
     }
 
@@ -679,6 +722,22 @@ private fun MainContent(
     var pendingDiaryWriteAfterRating by remember { mutableStateOf(false) }
     var ratedRecommendationRecId by remember { mutableStateOf<Int?>(null) }
     var homeStatusMessage by remember { mutableStateOf("") }
+    var processedAutoScheduleKey by remember { mutableStateOf<String?>(null) }
+
+    val registerAutoSchedule: (FinishRes) -> Unit = register@{ finishRes ->
+        val scheduleKey = finishRes.autoScheduleKey() ?: return@register
+        if (processedAutoScheduleKey == scheduleKey) return@register
+
+        val request = finishRes.toAutoScheduleRequest() ?: return@register
+        processedAutoScheduleKey = scheduleKey
+        calendarVm.createEvent(request) { success ->
+            homeStatusMessage = if (success) {
+                "AI 일정이 달력에 등록됐어요."
+            } else {
+                "AI 일정 추출은 됐지만 달력 등록은 실패했어요."
+            }
+        }
+    }
 
     LaunchedEffect(profileState) {
         val errorState = profileState as? ProfileUiState.Error ?: return@LaunchedEffect
@@ -716,9 +775,27 @@ private fun MainContent(
     LaunchedEffect(checkinState) {
         val state = checkinState
         if (state is CheckinUiState.DiaryReady) {
+            registerAutoSchedule(state.res)
             diaryVm.resolveEntry(state.res.entryId) { entry ->
                 if (entry != null) onScreen(AppScreen.DIARY)
             }
+        }
+    }
+
+    LaunchedEffect(diaryWriteState) {
+        when (val state = diaryWriteState) {
+            is DiaryWriteUiState.Done -> {
+                registerAutoSchedule(state.result)
+                diaryVm.resolveEntry(state.result.entryId) { entry ->
+                    if (entry != null) onScreen(AppScreen.DIARY_RESULT)
+                }
+            }
+            is DiaryWriteUiState.AlreadyDone -> {
+                diaryVm.loadTodayEntry { entry ->
+                    if (entry != null) onScreen(AppScreen.DIARY_RESULT)
+                }
+            }
+            else -> Unit
         }
     }
 
@@ -805,7 +882,11 @@ private fun MainContent(
                     onEdit = { onScreen(AppScreen.DIARY_EDIT) },
                     onArchive = {
                         diaryVm.archiveDiary(entry.entryId) { ok ->
-                            if (ok) onScreen(AppScreen.HOME)
+                            if (ok) {
+                                onScreen(AppScreen.HOME)
+                            } else {
+                                homeStatusMessage = "현재 서버에서는 일기 보관을 지원하지 않습니다."
+                            }
                         }
                     },
                     hasPrevEntry = false,
@@ -830,10 +911,12 @@ private fun MainContent(
                     else -> ""
                 },
                 isLoadingQuestion = dwState is DiaryWriteUiState.Loading,
-                onNextQuestion = { diaryWriteVm.advance() },
+                onAnswer = { text -> diaryWriteVm.advanceWithAnswer(text) },
                 onSkipQuestion = { diaryWriteVm.skip() },
                 onBack = { onScreen(AppScreen.HOME) },
-                onDone = { onScreen(AppScreen.DIARY_RESULT) },
+                onDone = { diaryWriteVm.finish() },
+                asrManager = dependencies.asrManager,
+                ttsManager = ttsManager,
             )
         }
 

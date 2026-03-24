@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
+import com.dailylog.util.AsrManager
+import com.dailylog.util.TtsManager
 import kotlinx.coroutines.delay
 private const val diaryWriteWidth = 390f
 private const val diaryWriteHeight = 845f
@@ -53,10 +55,12 @@ private fun resolveDiaryWriteDrawableId(name: String, fallback: Int): Int {
 fun DiaryWriteScreen(
     currentQuestion: String,
     isLoadingQuestion: Boolean,
-    onNextQuestion: () -> Unit,
+    onAnswer: (String) -> Unit,
     onSkipQuestion: () -> Unit,
     onBack: () -> Unit,
     onDone: () -> Unit,
+    asrManager: AsrManager? = null,
+    ttsManager: TtsManager? = null,
 ) {
     val maxSkips = 2
     val totalQuestions = 7
@@ -65,6 +69,26 @@ fun DiaryWriteScreen(
     var progressCount by remember { mutableIntStateOf(0) }
     var skipRemaining by remember { mutableIntStateOf(maxSkips) }
     var isAnswering by remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    LaunchedEffect(currentQuestion, isLoadingQuestion) {
+        if (currentQuestion.isNotBlank() && !isLoadingQuestion) {
+            ttsManager?.speak(currentQuestion)
+        }
+    }
+
+    LaunchedEffect(isAnswering) {
+        if (isAnswering) {
+            asrManager?.startListening { text ->
+                if (text.isNotBlank()) {
+                    isAnswering = false
+                    progressCount = (progressCount + 1).coerceAtMost(totalQuestions)
+                    onAnswer(text)
+                }
+            }
+        } else {
+            asrManager?.stopListening()
+        }
+    }
     val catFace = androidx.compose.runtime.remember {
         resolveDiaryWriteDrawableId("diary_cat_face", R.drawable.diary_cat_face)
     }
@@ -184,7 +208,7 @@ fun DiaryWriteScreen(
                         ) {
                             if (progressCount < totalQuestions) {
                                 progressCount += 1
-                                onNextQuestion()
+                                onAnswer("넘어가기")
                             }
                         },
                 )
@@ -345,7 +369,7 @@ private fun DiaryWriteScreenPreview() {
     DiaryWriteScreen(
         currentQuestion = "오늘 하루에서 가장 먼저 떠오르는 장면은 무엇인가요?",
         isLoadingQuestion = false,
-        onNextQuestion = {},
+        onAnswer = {},
         onSkipQuestion = {},
         onBack = {},
         onDone = {},

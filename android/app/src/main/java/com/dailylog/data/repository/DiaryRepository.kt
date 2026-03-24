@@ -22,8 +22,8 @@ class DiaryRepository(
         return api.editDiary(entryId, req).requireData().normalized()
     }
 
-    suspend fun archiveDiary(entryId: String) {
-        api.archiveDiary(entryId).requireSuccess()
+    suspend fun archiveDiary(entryId: String): Boolean {
+        return false
     }
 
     suspend fun getPhotos(entryId: String): List<DiaryPhotoRes> = api.getPhotos(entryId).requireData().map { it.normalized() }
@@ -50,7 +50,9 @@ class DiaryRepository(
             val monthItems = runCatching {
                 api.calendarMonth(month.toString()).requireData().days.map { it.toCalendarItem() }
             }.getOrNull().orEmpty()
-            val latestInMonth = monthItems.maxByOrNull { it.date }
+            val latestInMonth = monthItems
+                .filter { it.entryId.isNotBlank() }
+                .maxByOrNull { it.date }
             if (latestInMonth != null) {
                 recentEntryId = latestInMonth.entryId
                 break

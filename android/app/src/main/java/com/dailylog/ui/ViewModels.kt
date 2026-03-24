@@ -657,9 +657,11 @@ class DiaryViewModel(
     fun archiveDiary(entryId: String, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
             try {
-                diaryRepository.archiveDiary(entryId)
-                _currentEntry.value = null
-                onDone(true)
+                val archived = diaryRepository.archiveDiary(entryId)
+                if (archived) {
+                    _currentEntry.value = null
+                }
+                onDone(archived)
             }
             catch (e: Exception) { onDone(false) }
         }

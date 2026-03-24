@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import com.dailylog.R
-import com.dailylog.data.remote.dto.CommonCodeRes
 import com.dailylog.data.remote.dto.ProfileRes
 import com.dailylog.ui.ProfileDashboardData
 import com.dailylog.ui.ProfileFilterColors
@@ -671,10 +670,10 @@ private val PreviewProfile = ProfileRes(
     job = "대학생",
     region = "서울",
     createdAt = "2026-03-17T09:00:00",
-    purposes = listOf(CommonCodeRes(codeId = "steady", codeName = "꾸준히 일기 써보기")),
+    purposes = listOf("꾸준히 일기 써보기"),
     interests = listOf(
-        CommonCodeRes(codeId = "book", codeName = "독서"),
-        CommonCodeRes(codeId = "walk", codeName = "산책"),
+        "독서",
+        "산책",
     ),
 )
 

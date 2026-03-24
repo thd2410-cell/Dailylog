@@ -63,7 +63,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.toColorInt
 import com.dailylog.R
-import com.dailylog.data.remote.dto.CommonCodeRes
 import com.dailylog.data.remote.dto.ProfileRes
 import com.dailylog.ui.ProfileUiState
 import com.dailylog.ui.components.AppBodyFamily
@@ -296,11 +295,11 @@ private val PreviewEditProfile = ProfileRes(
     job = "교육 수강생",
     region = "광주광역시 광산구",
     createdAt = "2026-03-17T09:00:00",
-    purposes = listOf(CommonCodeRes(codeId = "steady", codeName = "꾸준히 기록하기")),
+    purposes = listOf("꾸준히 기록하기"),
     interests = listOf(
-        CommonCodeRes(codeId = "book", codeName = "독서"),
-        CommonCodeRes(codeId = "walk", codeName = "산책"),
-        CommonCodeRes(codeId = "exhibition", codeName = "전시"),
+        "독서",
+        "산책",
+        "전시",
     ),
 )
 
@@ -463,14 +462,12 @@ private fun ProfileEditPageTwoOverlay(
     var alarmMinute by rememberSaveable { mutableIntStateOf(30) }
     var showAlarmPicker by rememberSaveable { mutableStateOf(false) }
     var selectedPurpose by rememberSaveable(profile.userId) {
-        mutableStateOf(profile.purposes.firstOrNull()?.displayName()?.let { current ->
+        mutableStateOf(profile.purposes.firstOrNull()?.let { current ->
             ProfilePurposeOptions.firstOrNull { it.second == current }?.first
         } ?: "steady")
     }
     var selectedInterests by rememberSaveable(profile.userId) {
-        mutableStateOf(profile.interests.mapNotNull { interest ->
-            interest.displayName().takeIf { it in ProfileInterestOptions }
-        })
+        mutableStateOf(profile.interests.filter { it in ProfileInterestOptions })
     }
     var showPurposePicker by rememberSaveable { mutableStateOf(false) }
     var showInterestPicker by rememberSaveable { mutableStateOf(false) }
@@ -648,8 +645,6 @@ private fun ProfileEditPageTwoOverlay(
         )
     }
 }
-
-private fun CommonCodeRes.displayName(): String = codeName.ifBlank { codeId }
 
 @Composable
 private fun ProfileEditSection(

@@ -164,4 +164,20 @@ class AsrManager(private val context: Context) {
         audioRecord = null
         recognizer = null
     }
+
+    // ── SttManager 호환 API ────────────────────────────────────────────────────
+
+    /** SttManager.startListening 대체 — 자동으로 init 후 녹음 시작 */
+    fun startListening(onResult: (String) -> Unit) {
+        if (recognizer == null) init()
+        this.onResult = { result -> onResult(result.text) }
+        this.onError  = { onResult("") }
+        startRecording()
+    }
+
+    /** SttManager.stopListening 대체 */
+    fun stopListening() = stopRecording()
+
+    /** SttManager.destroy 대체 */
+    fun destroy() = release()
 }
