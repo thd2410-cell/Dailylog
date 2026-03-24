@@ -1,5 +1,7 @@
 package com.dailylog.api.domains.diary.application.service;
 
+import com.dailylog.api.domains.auth.application.port.out.LoadUserPort;
+import com.dailylog.api.domains.auth.domain.model.User;
 import com.dailylog.api.domains.checkin.application.port.out.ConversationSessionPort;
 import com.dailylog.api.domains.checkin.domain.model.ConversationSession;
 import com.dailylog.api.domains.diary.adapter.in.web.dto.DiaryRequest;
@@ -24,10 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +47,7 @@ public class DiaryService implements DiaryUseCase {
     private final DiaryPhotoPort diaryPhotoPort;
     private final ConversationSessionPort sessionPort;
     private final DailyInsightPort dailyInsightPort;
+    private final LoadUserPort loadUserPort;
     private final ObjectMapper objectMapper;
 
     @Value("${file.upload-dir:uploads}")
@@ -49,6 +55,14 @@ public class DiaryService implements DiaryUseCase {
 
     @Value("${file.base-url:http://localhost:8080/uploads}")
     private String baseUrl;
+
+    private static final List<int[]> DEFAULT_PHOTO_LAYOUTS = List.of(
+            new int[]{80, 70},
+            new int[]{520, 40},
+            new int[]{680, 180},
+            new int[]{140, 360},
+            new int[]{560, 420}
+    );
 
     @Override
     @Transactional(readOnly = true)
@@ -72,6 +86,7 @@ public class DiaryService implements DiaryUseCase {
     public DiaryResponse.Detail getById(UUID userId, Integer diaryId) {
         Diary diary = diaryPort.findById(diaryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DIARY_NOT_FOUND));
+        ensureDiaryOwner(userId, diary);
         return toDetail(diary);
     }
 
@@ -97,6 +112,7 @@ public class DiaryService implements DiaryUseCase {
             diary.setChallengesJson(toJson(request.getChallenges()));
         }
         diaryPort.update(diary);
+        updatePhotoOrders(diaryId, request.getPhotos());
         return toDetail(diary);
     }
 
@@ -114,23 +130,16 @@ public class DiaryService implements DiaryUseCase {
         diaryPort.findById(diaryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DIARY_NOT_FOUND));
 
-        String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
-        Path dirPath = Paths.get(uploadDir);
-        Path filePath = dirPath.resolve(filename);
-
-        try {
-            Files.createDirectories(dirPath);
-            file.transferTo(filePath.toFile());
-        } catch (IOException e) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR);
-        }
-
+        String imageUrl = storeFile(file);
         int nextOrder = diaryPhotoPort.findByDiaryIdOrderByDisplayOrder(diaryId).size() + 1;
 
         DiaryPhoto photo = new DiaryPhoto();
         photo.setDiaryId(diaryId);
-        photo.setImageUrl(baseUrl + "/" + filename);
+        photo.setImageUrl(imageUrl);
         photo.setDisplayOrder(nextOrder);
+        int[] defaultLayout = DEFAULT_PHOTO_LAYOUTS.get((nextOrder - 1) % DEFAULT_PHOTO_LAYOUTS.size());
+        photo.setPositionX(defaultLayout[0]);
+        photo.setPositionY(defaultLayout[1]);
         photo.setFileSize(file.getSize());
         diaryPhotoPort.save(photo);
 
@@ -139,18 +148,74 @@ public class DiaryService implements DiaryUseCase {
 
     @Override
     @Transactional
+    public DiaryResponse.PhotoInfo updatePhoto(UUID userId, Integer diaryId, Integer photoId, MultipartFile file) {
+        diaryPort.findById(diaryId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DIARY_NOT_FOUND));
+
+        DiaryPhoto photo = diaryPhotoPort.findById(photoId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DIARY_NOT_FOUND));
+
+        if (!diaryId.equals(photo.getDiaryId())) {
+            throw new BusinessException(ErrorCode.DIARY_NOT_FOUND);
+        }
+
+        String oldFilename = extractFilename(photo.getImageUrl());
+        String imageUrl = storeFile(file);
+
+        photo.setImageUrl(imageUrl);
+        photo.setFileSize(file.getSize());
+        photo.setUploadedAt(OffsetDateTime.now());
+        diaryPhotoPort.update(photo);
+
+        deleteStoredFile(oldFilename);
+
+        return diaryPhotoPort.findById(photoId)
+                .map(this::toPhotoInfo)
+                .orElseGet(() -> toPhotoInfo(photo));
+    }
+
+    @Override
+    @Transactional
     public void deletePhoto(UUID userId, Integer diaryId, Integer photoId) {
         DiaryPhoto photo = diaryPhotoPort.findById(photoId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.DIARY_NOT_FOUND));
 
+        if (!diaryId.equals(photo.getDiaryId())) {
+            throw new BusinessException(ErrorCode.DIARY_NOT_FOUND);
+        }
+
+        deleteStoredFile(extractFilename(photo.getImageUrl()));
+        diaryPhotoPort.deleteById(photoId);
+    }
+
+    private String storeFile(MultipartFile file) {
+        String originalFilename = file.getOriginalFilename() != null ? Paths.get(file.getOriginalFilename()).getFileName().toString() : "upload.bin";
+        String safeFilename = originalFilename.replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
+        String filename = UUID.randomUUID() + "_" + safeFilename;
+        Path dirPath = Paths.get(uploadDir);
+        Path filePath = dirPath.resolve(filename);
+
+        try (InputStream inputStream = file.getInputStream()) {
+            Files.createDirectories(dirPath);
+            Files.copy(inputStream, filePath, StandardCopyOption.REPLACE_EXISTING);
+            return baseUrl + "/" + filename;
+        } catch (IOException e) {
+            log.error("사진 파일 저장 실패. uploadDir={}, filePath={}, originalFilename={}, message={}",
+                    uploadDir, filePath, file.getOriginalFilename(), e.getMessage(), e);
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR);
+        }
+    }
+
+    private String extractFilename(String imageUrl) {
+        return imageUrl.substring(imageUrl.lastIndexOf('/') + 1);
+    }
+
+    private void deleteStoredFile(String filename) {
         try {
-            String filename = photo.getImageUrl().substring(photo.getImageUrl().lastIndexOf('/') + 1);
             Files.deleteIfExists(Paths.get(uploadDir, filename));
         } catch (IOException e) {
             log.warn("사진 파일 삭제 실패: {}", e.getMessage());
         }
-
-        diaryPhotoPort.deleteById(photoId);
     }
 
     private DiaryResponse.Detail toDetail(Diary diary) {
@@ -179,7 +244,7 @@ public class DiaryService implements DiaryUseCase {
                 .dominantEmotion(dominantEmotion)
                 .ekmanEmotions(ekmanEmotions)
                 .wellnessMetrics(wellnessMetrics)
-                .selectedAxis(insight != null ? insight.getSelectedAxis() : null)
+                .selectedAxis(insight != null && insight.getSelectedAxis() != null ? insight.getSelectedAxis() : "")
                 .highlights(parseJsonList(diary.getHighlightsJson()))
                 .challenges(parseJsonList(diary.getChallengesJson()))
                 .tomorrowAction(Map.of())
@@ -197,6 +262,8 @@ public class DiaryService implements DiaryUseCase {
                 .url(photo.getImageUrl())
                 .displayOrder(photo.getDisplayOrder())
                 .sortOrder(photo.getDisplayOrder())
+                .positionX(photo.getPositionX())
+                .positionY(photo.getPositionY())
                 .width(photo.getWidth())
                 .height(photo.getHeight())
                 .fileSize(photo.getFileSize())
@@ -230,5 +297,44 @@ public class DiaryService implements DiaryUseCase {
         } catch (JsonProcessingException e) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR);
         }
+    }
+
+    private void updatePhotoOrders(Integer diaryId, List<DiaryRequest.PhotoOrder> photos) {
+        if (photos == null || photos.isEmpty()) {
+            return;
+        }
+
+        for (DiaryRequest.PhotoOrder requestPhoto : photos) {
+            if (requestPhoto.getPhotoId() == null || requestPhoto.getDisplayOrder() == null) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT);
+            }
+
+            DiaryPhoto photo = diaryPhotoPort.findById(requestPhoto.getPhotoId())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.DIARY_NOT_FOUND));
+
+            if (!diaryId.equals(photo.getDiaryId())) {
+                throw new BusinessException(ErrorCode.DIARY_NOT_FOUND);
+            }
+
+            photo.setDisplayOrder(requestPhoto.getDisplayOrder());
+            photo.setPositionX(requestPhoto.getPositionX() != null ? requestPhoto.getPositionX() : 0);
+            photo.setPositionY(requestPhoto.getPositionY() != null ? requestPhoto.getPositionY() : 0);
+            diaryPhotoPort.update(photo);
+        }
+    }
+
+    private void ensureDiaryOwner(UUID currentUserId, Diary diary) {
+        if (diary.getUserId() == null || diary.getUserId().equals(currentUserId)) {
+            return;
+        }
+
+        User owner = loadUserPort.findById(diary.getUserId()).orElse(null);
+        String ownerUsername = owner != null && owner.getUsername() != null
+                ? owner.getUsername()
+                : "알 수 없는 사용자";
+        throw new BusinessException(
+                ErrorCode.AUTH_UNAUTHORIZED,
+                "이 일기는 " + ownerUsername + "의 일기입니다. 유저가 적절하지 않습니다. " + ownerUsername + "로 다시 로그인 하세요."
+        );
     }
 }

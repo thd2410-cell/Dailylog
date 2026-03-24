@@ -36,6 +36,7 @@ public class SecurityConfig {
             "/auth/register",
             "/auth/login",
             "/auth/reissue",
+            "/uploads/**",
             "/actuator/health",
             "/actuator/prometheus"
     };

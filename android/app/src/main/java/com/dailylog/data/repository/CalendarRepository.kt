@@ -7,6 +7,8 @@ import com.dailylog.data.remote.dto.CalendarDayRes
 import com.dailylog.data.remote.dto.CalendarEventReq
 import com.dailylog.data.remote.dto.CalendarEventRes
 import com.dailylog.data.remote.dto.CalendarItem
+import com.dailylog.data.remote.dto.toCalendarDayRes
+import com.dailylog.data.remote.dto.toCalendarMonthRes
 import com.dailylog.data.remote.dto.requireData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -27,7 +29,7 @@ class CalendarRepository(
     suspend fun loadMonth(month: YearMonth): CalendarMonthData = coroutineScope {
         val remoteEntriesDeferred = async {
             runCatching {
-                api.calendarMonth(month.toString()).requireData().days.map { it.toCalendarItem() }
+                api.calendarMonth(month.toString()).requireData().toCalendarMonthRes().days.map { it.toCalendarItem() }
             }.getOrDefault(emptyList())
         }
         val providerEntriesDeferred = async(Dispatchers.IO) {
@@ -50,7 +52,7 @@ class CalendarRepository(
 
     suspend fun loadDay(date: String): CalendarDayRes = coroutineScope {
         val remoteDayDeferred = async {
-            runCatching { api.calendarDay(date).requireData() }.getOrNull()
+            runCatching { api.calendarDay(date).requireData().toCalendarDayRes() }.getOrNull()
         }
         val deviceEventsDeferred = async(Dispatchers.IO) {
             calendarProviderStore.getEventsForDay(date)

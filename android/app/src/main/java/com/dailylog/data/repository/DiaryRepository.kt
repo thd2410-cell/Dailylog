@@ -6,6 +6,10 @@ import com.dailylog.data.remote.dto.DiaryEntryRes
 import com.dailylog.data.remote.dto.DiaryPhotoRes
 import com.dailylog.data.remote.dto.CalendarItem
 import com.dailylog.data.remote.dto.CalendarMonthItemRes
+import com.dailylog.data.remote.dto.toCalendarMonthRes
+import com.dailylog.data.remote.dto.toDiaryEntry
+import com.dailylog.data.remote.dto.toDiaryPhotoRes
+import com.dailylog.data.remote.dto.objectList
 import com.dailylog.data.remote.dto.requireData
 import com.dailylog.data.remote.dto.requireSuccess
 import okhttp3.MultipartBody
@@ -14,19 +18,23 @@ import java.time.YearMonth
 class DiaryRepository(
     private val api: ApiService,
 ) {
-    suspend fun getTodayEntry(): DiaryEntryRes = api.diaryToday().requireData().normalized()
+    suspend fun getTodayEntry(): DiaryEntryRes = api.diaryToday().requireData().toDiaryEntry().normalized()
 
-    suspend fun getEntryById(entryId: String): DiaryEntryRes = api.diaryById(entryId).requireData().normalized()
+    suspend fun getEntryById(entryId: String): DiaryEntryRes = api.diaryById(entryId).requireData().toDiaryEntry().normalized()
 
     suspend fun editDiary(entryId: String, req: DiaryEditReq): DiaryEntryRes {
-        return api.editDiary(entryId, req).requireData().normalized()
+        return api.editDiary(entryId, req).requireData().toDiaryEntry().normalized()
     }
 
     suspend fun archiveDiary(entryId: String): Boolean {
         return false
     }
 
-    suspend fun getPhotos(entryId: String): List<DiaryPhotoRes> = api.getPhotos(entryId).requireData().map { it.normalized() }
+    suspend fun getPhotos(entryId: String): List<DiaryPhotoRes> =
+        api.getPhotos(entryId).requireData().let { node ->
+            val items = node.objectList("photos", "items", "data").ifEmpty { node.objectList() }
+            items.map { it.toDiaryPhotoRes().normalized() }
+        }
 
     suspend fun uploadPhoto(
         entryId: String,
@@ -34,7 +42,7 @@ class DiaryRepository(
         sortOrder: Int = 0,
         rotation: Int = 0,
     ): DiaryPhotoRes {
-        return api.uploadPhoto(entryId, file, sortOrder, rotation).requireData().normalized()
+        return api.uploadPhoto(entryId, file, sortOrder, rotation).requireData().toDiaryPhotoRes().normalized()
     }
 
     suspend fun deletePhoto(entryId: String, photoId: String) {
@@ -48,7 +56,7 @@ class DiaryRepository(
         for (offset in 0..12) {
             val month = currentMonth.minusMonths(offset.toLong())
             val monthItems = runCatching {
-                api.calendarMonth(month.toString()).requireData().days.map { it.toCalendarItem() }
+                api.calendarMonth(month.toString()).requireData().toCalendarMonthRes().days.map { it.toCalendarItem() }
             }.getOrNull().orEmpty()
             val latestInMonth = monthItems
                 .filter { it.entryId.isNotBlank() }
@@ -83,6 +91,13 @@ class DiaryRepository(
     }
 
     private fun DiaryPhotoRes.normalized(): DiaryPhotoRes {
-        return copy(url = url.ifBlank { imageUrl })
+        val normalizedOrder = displayOrder.takeIf { it > 0 } ?: sortOrder
+        return copy(
+            url = url.ifBlank { imageUrl },
+            displayOrder = normalizedOrder,
+            sortOrder = normalizedOrder,
+            positionX = positionX.coerceIn(0, 1000),
+            positionY = positionY.coerceIn(0, 1000),
+        )
     }
 }

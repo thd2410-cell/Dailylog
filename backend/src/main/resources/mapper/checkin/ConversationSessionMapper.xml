@@ -7,6 +7,8 @@
         SELECT session_id, user_id, session_date, slot_status_json, is_completed, updated_at
         FROM conversation_sessions
         WHERE user_id = #{userId} AND session_date = #{sessionDate}
+        ORDER BY updated_at DESC, session_id DESC
+        LIMIT 1
     </select>
 
     <select id="findById" resultType="com.dailylog.api.domains.checkin.domain.model.ConversationSession">

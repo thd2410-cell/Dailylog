@@ -17,6 +17,8 @@
                created_at, updated_at
         FROM diary
         WHERE user_id = #{userId} AND session_id = #{sessionId}
+        ORDER BY created_at DESC, diary_id DESC
+        LIMIT 1
     </select>
 
     <select id="findByUserIdAndMonth" resultType="com.dailylog.api.domains.diary.domain.model.Diary">

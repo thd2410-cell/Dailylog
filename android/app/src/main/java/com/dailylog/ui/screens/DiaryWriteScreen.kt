@@ -1,33 +1,32 @@
-package com.dailylog.ui.screens
+﻿package com.dailylog.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,6 +37,7 @@ import com.dailylog.ui.components.AppBodyFamily
 import com.dailylog.util.AsrManager
 import com.dailylog.util.TtsManager
 import kotlinx.coroutines.delay
+
 private const val diaryWriteWidth = 390f
 private const val diaryWriteHeight = 845f
 
@@ -55,8 +55,12 @@ private fun resolveDiaryWriteDrawableId(name: String, fallback: Int): Int {
 fun DiaryWriteScreen(
     currentQuestion: String,
     isLoadingQuestion: Boolean,
+    progressCount: Int,
+    canFinish: Boolean,
+    isFinishing: Boolean,
     onAnswer: (String) -> Unit,
     onSkipQuestion: () -> Unit,
+    onResetSession: () -> Unit,
     onBack: () -> Unit,
     onDone: () -> Unit,
     asrManager: AsrManager? = null,
@@ -64,24 +68,21 @@ fun DiaryWriteScreen(
 ) {
     val maxSkips = 2
     val totalQuestions = 7
-    val requiredProgressCount = 5
     val context = LocalContext.current
-    var progressCount by remember { mutableIntStateOf(0) }
-    var skipRemaining by remember { mutableIntStateOf(maxSkips) }
-    var isAnswering by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var skipRemaining by remember { mutableStateOf(maxSkips) }
+    var isAnswering by remember { mutableStateOf(false) }
 
-    LaunchedEffect(currentQuestion, isLoadingQuestion) {
-        if (currentQuestion.isNotBlank() && !isLoadingQuestion) {
+    LaunchedEffect(currentQuestion, isLoadingQuestion, isFinishing) {
+        if (currentQuestion.isNotBlank() && !isLoadingQuestion && !isFinishing) {
             ttsManager?.speak(currentQuestion)
         }
     }
 
-    LaunchedEffect(isAnswering) {
-        if (isAnswering) {
+    LaunchedEffect(isAnswering, canFinish, isFinishing) {
+        if (isAnswering && !canFinish && !isFinishing) {
             asrManager?.startListening { text ->
                 if (text.isNotBlank()) {
                     isAnswering = false
-                    progressCount = (progressCount + 1).coerceAtMost(totalQuestions)
                     onAnswer(text)
                 }
             }
@@ -89,16 +90,17 @@ fun DiaryWriteScreen(
             asrManager?.stopListening()
         }
     }
-    val catFace = androidx.compose.runtime.remember {
+
+    val catFace = remember {
         resolveDiaryWriteDrawableId("diary_cat_face", R.drawable.diary_cat_face)
     }
-    val progressCat = androidx.compose.runtime.remember {
+    val progressCat = remember {
         resolveDiaryWriteDrawableId("diary_progress_cat", R.drawable.loading_cat_frame_010)
     }
-    val questionBox = androidx.compose.runtime.remember {
+    val questionBox = remember {
         resolveDiaryWriteDrawableId("diary_question_box", R.drawable.diary_question_box)
     }
-    val background = androidx.compose.runtime.remember {
+    val background = remember {
         resolveDiaryWriteDrawableId("diary_write_background", R.drawable.diary_write_background)
     }
     val progressCatFrames = remember(context) {
@@ -119,6 +121,7 @@ fun DiaryWriteScreen(
             delay(47)
         }
     }
+
     val progressCatPainter = painterResource(id = progressCatFrames[progressCatFrameIndex])
     val progressCatIntrinsicSize = progressCatPainter.intrinsicSize
     val progressCatAspectRatio = if (progressCatIntrinsicSize.height > 0f) {
@@ -126,10 +129,13 @@ fun DiaryWriteScreen(
     } else {
         1f
     }
-    val progressFraction = progressCount.toFloat() / totalQuestions.toFloat()
+
+    val normalizedProgress = progressCount.coerceIn(0, totalQuestions)
+    val progressFraction = normalizedProgress.toFloat() / totalQuestions.toFloat()
     val currentQuestionText = when {
+        isFinishing -> "일기를 생성하고 있어요..."
         isLoadingQuestion -> "질문을 불러오는 중..."
-        progressCount >= totalQuestions -> "질문을 모두 확인했어요. 완료 버튼으로 결과 페이지를 볼 수 있어요."
+        canFinish -> "질문을 모두 확인했어요. 완료 버튼으로 결과 페이지를 볼 수 있어요."
         else -> currentQuestion
     }
 
@@ -138,8 +144,8 @@ fun DiaryWriteScreen(
             .fillMaxSize()
             .background(Color(0xFFFFFBF7)),
     ) {
-        val availableWidth = this.maxWidth
-        val availableHeight = this.maxHeight
+        val availableWidth = maxWidth
+        val availableHeight = maxHeight
         fun sx(px: Float): Dp = (availableWidth.value * (px / diaryWriteWidth)).dp
         fun sy(px: Float): Dp = (availableHeight.value * (px / diaryWriteHeight)).dp
 
@@ -158,6 +164,24 @@ fun DiaryWriteScreen(
             width = sx(38f),
             height = sy(38f),
             onClick = onBack,
+        )
+
+        LabelButton(
+            label = "세션 초기화",
+            x = sx(257f),
+            y = sy(36f),
+            width = sx(108f),
+            height = sy(36f),
+            enabled = !isFinishing,
+            backgroundColor = Color(0xFFE8B7B2),
+            disabledBackgroundColor = Color(0xFFE3D5C6),
+            contentColor = Color(0xFF5C2B26),
+            disabledContentColor = Color(0xFF9F8A76),
+            onClick = {
+                isAnswering = false
+                skipRemaining = maxSkips
+                onResetSession()
+            },
         )
 
         Image(
@@ -185,8 +209,7 @@ fun DiaryWriteScreen(
 
             if (isLoadingQuestion) {
                 CircularProgressIndicator(
-                    modifier = Modifier
-                        .offset(x = sx(120f), y = sy(90f)),
+                    modifier = Modifier.offset(x = sx(120f), y = sy(90f)),
                     color = Color(0xFFB79A76),
                 )
             } else {
@@ -202,12 +225,11 @@ fun DiaryWriteScreen(
                         .offset(x = sx(16f), y = sy(66f))
                         .width(sx(286f))
                         .clickable(
-                            enabled = progressCount < totalQuestions,
+                            enabled = !canFinish && !isLoadingQuestion && !isFinishing,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
-                            if (progressCount < totalQuestions) {
-                                progressCount += 1
+                            if (!canFinish && !isFinishing) {
                                 onAnswer("넘어가기")
                             }
                         },
@@ -252,11 +274,10 @@ fun DiaryWriteScreen(
             y = sy(705f),
             width = sx(61f),
             height = sy(48.1f),
-            enabled = skipRemaining > 0 && progressCount < totalQuestions && !isLoadingQuestion,
+            enabled = skipRemaining > 0 && !canFinish && !isLoadingQuestion && !isFinishing,
             onClick = {
-                if (skipRemaining > 0 && progressCount < totalQuestions) {
+                if (skipRemaining > 0 && !canFinish) {
                     skipRemaining -= 1
-                    progressCount = (progressCount + 1).coerceAtMost(totalQuestions)
                     onSkipQuestion()
                 }
             },
@@ -268,7 +289,7 @@ fun DiaryWriteScreen(
             y = sy(705f),
             width = sx(104f),
             height = sy(48.1f),
-            enabled = progressCount < totalQuestions && !isLoadingQuestion,
+            enabled = !canFinish && !isLoadingQuestion && !isFinishing,
             backgroundColor = if (isAnswering) Color(0xFFE18E8A) else Color(0xFFF1D0A9),
             disabledBackgroundColor = if (isAnswering) Color(0xFFE6C1BE) else Color(0xFFE3D5C6),
             contentColor = if (isAnswering) Color(0xFF7A1F1A) else Color(0xFF4F3C2C),
@@ -282,9 +303,9 @@ fun DiaryWriteScreen(
             y = sy(705f),
             width = sx(61f),
             height = sy(48.1f),
-            enabled = progressCount >= requiredProgressCount,
+            enabled = canFinish && !isFinishing,
             onClick = {
-                if (progressCount >= requiredProgressCount) {
+                if (canFinish && !isFinishing) {
                     onDone()
                 }
             },
@@ -369,8 +390,12 @@ private fun DiaryWriteScreenPreview() {
     DiaryWriteScreen(
         currentQuestion = "오늘 하루에서 가장 먼저 떠오르는 장면은 무엇인가요?",
         isLoadingQuestion = false,
+        progressCount = 3,
+        canFinish = false,
+        isFinishing = false,
         onAnswer = {},
         onSkipQuestion = {},
+        onResetSession = {},
         onBack = {},
         onDone = {},
     )

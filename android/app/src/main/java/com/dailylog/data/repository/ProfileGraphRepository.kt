@@ -3,6 +3,7 @@ package com.dailylog.data.repository
 import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.dto.CalendarItem
 import com.dailylog.data.remote.dto.CalendarMonthItemRes
+import com.dailylog.data.remote.dto.toCalendarMonthRes
 import com.dailylog.data.remote.dto.requireData
 import java.time.YearMonth
 
@@ -17,7 +18,7 @@ class ProfileGraphRepository(
         months.forEach { month ->
             if (nextCache.containsKey(month)) return@forEach
             val items = runCatching {
-                api.calendarMonth(month.toString()).requireData().days.map { it.toCalendarItem() }
+                api.calendarMonth(month.toString()).requireData().toCalendarMonthRes().days.map { it.toCalendarItem() }
             }.getOrDefault(emptyList())
             nextCache = nextCache + (month to items)
         }

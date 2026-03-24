@@ -57,10 +57,10 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            // buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"") // 에뮬레이터용
-            // buildConfigField("String", "API_BASE_URL", "\"http://192.168.100.106:8080/\"") // 실기기(SSAFY Wi-Fi)
-            // buildConfigField("String", "API_BASE_URL", "\"http://121.178.98.42:8080/\"") // 실기기(공인 IP)
-            buildConfigField("String", "API_BASE_URL", "\"http://localhost:8080/\"") // USB adb reverse용
+            // buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"") // ì—ë®¬ë ˆì´í„°ìš©
+            // buildConfigField("String", "API_BASE_URL", "\"http://192.168.100.106:8080/\"") // ì‹¤ê¸°ê¸°(SSAFY Wi-Fi)
+            // buildConfigField("String", "API_BASE_URL", "\"http://121.178.98.42:8080/\"") // ì‹¤ê¸°ê¸°(ê³µì¸ IP)
+            buildConfigField("String", "API_BASE_URL", "\"http://localhost:8080/\"") // USB adb reverseìš©
         }
         release {
             isMinifyEnabled = true
@@ -71,7 +71,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Fix 2: 릴리즈는 환경 변수 또는 실제 서버 URL로 교체
+            // Fix 2: ë¦´ë¦¬ì¦ˆëŠ” í™˜ê²½ ë³€ìˆ˜ ë˜ëŠ” ì‹¤ì œ ì„œë²„ URLë¡œ êµì²´
             buildConfigField("String", "API_BASE_URL", "\"https://api.dailylog.app/\"")
         }
     }

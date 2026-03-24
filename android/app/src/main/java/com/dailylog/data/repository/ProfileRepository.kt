@@ -4,6 +4,7 @@ import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.dto.ChangePasswordReq
 import com.dailylog.data.remote.dto.ProfileRes
 import com.dailylog.data.remote.dto.ProfileUpdateReq
+import com.dailylog.data.remote.dto.toProfileRes
 import com.dailylog.data.remote.dto.requireData
 import com.dailylog.data.remote.dto.requireSuccess
 
@@ -11,7 +12,7 @@ class ProfileRepository(
     private val api: ApiService,
     private val sessionRepository: SessionRepository,
 ) {
-    suspend fun getProfile(): ProfileRes = api.getProfile().requireData()
+    suspend fun getProfile(): ProfileRes = api.getProfile().requireData().toProfileRes()
 
     suspend fun updateProfile(
         nickname: String?,
@@ -27,7 +28,7 @@ class ProfileRepository(
                 region = region,
             )
         ).requireSuccess()
-        val profile = api.getProfile().requireData()
+        val profile = api.getProfile().requireData().toProfileRes()
         sessionRepository.saveProfile(profile.nickname)
         return profile
     }

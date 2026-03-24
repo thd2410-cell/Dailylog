@@ -495,24 +495,96 @@ class DiaryWriteViewModel(
     private val _filledCount = MutableStateFlow(0)
     val filledCount: StateFlow<Int> = _filledCount.asStateFlow()
 
+    private val _canFinish = MutableStateFlow(false)
+    val canFinish: StateFlow<Boolean> = _canFinish.asStateFlow()
+
+    private val _isFinishing = MutableStateFlow(false)
+    val isFinishing: StateFlow<Boolean> = _isFinishing.asStateFlow()
+
     private var sessionId: String? = null
     private var currentQuestion: NextQuestionRes? = null
+    private var forceResetOnNextStart = false
+
+    fun prepareFromHome(
+        onReady: () -> Unit,
+        onResetRequired: () -> Unit,
+        onAlreadyDone: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            try {
+                val sess = checkinRepository.start(LocalDate.now().toString())
+                when (sess.status) {
+                    "generated", "finished" -> {
+                        _state.value = DiaryWriteUiState.AlreadyDone
+                        onAlreadyDone()
+                    }
+                    else -> {
+                        val nextQuestion = runCatching {
+                            checkinRepository.nextQuestion(sess.sessionId)
+                        }.getOrNull()
+                        if (nextQuestion?.type == "finish") {
+                            forceResetOnNextStart = true
+                            onResetRequired()
+                        } else {
+                            onReady()
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                onError(e.message ?: "일기 작성 준비에 실패했습니다.")
+            }
+        }
+    }
 
     fun start() {
+        if (forceResetOnNextStart) {
+            forceResetOnNextStart = false
+            resetSession()
+            return
+        }
+        sessionId = null
+        currentQuestion = null
         _state.value = DiaryWriteUiState.Loading
         _filledCount.value = 0
+        _canFinish.value = false
+        _isFinishing.value = false
         viewModelScope.launch {
             try {
                 val sess = checkinRepository.start(LocalDate.now().toString())
                 sessionId = sess.sessionId
                 _filledCount.value = sess.turnCount
                 when (sess.status) {
-                    "generated" -> _state.value = DiaryWriteUiState.AlreadyDone
-                    "finished" -> _state.value = DiaryWriteUiState.AlreadyDone
+                    "generated", "finished" -> {
+                        _canFinish.value = true
+                        _state.value = DiaryWriteUiState.AlreadyDone
+                    }
                     else -> fetchNextQuestion()
                 }
             } catch (e: Exception) {
                 _state.value = DiaryWriteUiState.Error(e.message ?: "네트워크 오류")
+            }
+        }
+    }
+
+    fun resetSession() {
+        sessionId = null
+        currentQuestion = null
+        _state.value = DiaryWriteUiState.Loading
+        _filledCount.value = 0
+        _canFinish.value = false
+        _isFinishing.value = false
+        viewModelScope.launch {
+            try {
+                val sess = checkinRepository.start(
+                    dateLocal = LocalDate.now().toString(),
+                    forceNew = true,
+                )
+                sessionId = sess.sessionId
+                _filledCount.value = sess.turnCount
+                fetchNextQuestion()
+            } catch (e: Exception) {
+                _state.value = DiaryWriteUiState.Error(e.message ?: "세션 초기화에 실패했습니다.")
             }
         }
     }
@@ -522,7 +594,7 @@ class DiaryWriteViewModel(
     }
 
     fun advanceWithAnswer(text: String) {
-        if (_filledCount.value >= 7) return
+        if (_filledCount.value >= 7 || _canFinish.value) return
         val sid = sessionId ?: return
         val q   = currentQuestion ?: return
         viewModelScope.launch {
@@ -531,16 +603,12 @@ class DiaryWriteViewModel(
                 val res = checkinRepository.submitAnswer(userId, sid, q, mapOf("text" to text))
                 _filledCount.value = res.filledCount
                 if (res.status == "completed") {
-                    _state.value = DiaryWriteUiState.Question(
-                        "질문을 모두 확인했어요. 완료 버튼으로 결과 페이지를 볼 수 있어요.",
-                    )
+                    markReadyToFinish()
                     return@launch
                 }
             } catch (_: Exception) {
                 if (_filledCount.value >= 7) {
-                    _state.value = DiaryWriteUiState.Question(
-                        "질문을 모두 확인했어요. 완료 버튼으로 결과 페이지를 볼 수 있어요.",
-                    )
+                    markReadyToFinish()
                     return@launch
                 }
             }
@@ -549,20 +617,27 @@ class DiaryWriteViewModel(
     }
 
     fun finish() {
-        if (_state.value is DiaryWriteUiState.Loading || _state.value is DiaryWriteUiState.Done) return
+        if (
+            _state.value is DiaryWriteUiState.Loading ||
+            _state.value is DiaryWriteUiState.Done ||
+            _isFinishing.value ||
+            !_canFinish.value
+        ) return
         val sid = sessionId ?: return
         viewModelScope.launch {
-            _state.value = DiaryWriteUiState.Loading
+            _isFinishing.value = true
             try {
                 val res = checkinRepository.finish(sid)
                 _state.value = DiaryWriteUiState.Done(res)
             } catch (e: Exception) {
+                _isFinishing.value = false
                 _state.value = DiaryWriteUiState.Error(e.message ?: "일기 생성에 실패했습니다.")
             }
         }
     }
 
     fun skip() {
+        if (_canFinish.value) return
         viewModelScope.launch {
             fetchNextQuestion()
         }
@@ -573,12 +648,24 @@ class DiaryWriteViewModel(
         _state.value = DiaryWriteUiState.Loading
         try {
             val q = checkinRepository.nextQuestion(sid)
+            if (q.type == "finish") {
+                markReadyToFinish(q.question)
+                return
+            }
             currentQuestion = q
+            _canFinish.value = false
             val text = q.question ?: "질문을 불러오는 중..."
             _state.value = DiaryWriteUiState.Question(text)
         } catch (e: Exception) {
             _state.value = DiaryWriteUiState.Error(e.message ?: "질문 로딩 실패")
         }
+    }
+
+    private fun markReadyToFinish(question: String? = null) {
+        _canFinish.value = true
+        _state.value = DiaryWriteUiState.Question(
+            question ?: "질문을 모두 확인했어요. 완료 버튼으로 결과 페이지를 볼 수 있어요.",
+        )
     }
 }
 
@@ -616,11 +703,22 @@ class DiaryViewModel(
         }
     }
 
-    fun loadEntryById(entryId: String, onDone: (DiaryEntryRes?) -> Unit = {}) {
+    fun loadEntryById(
+        entryId: String,
+        onDone: (DiaryEntryRes?) -> Unit = {},
+        onError: (String) -> Unit = {},
+    ) {
         viewModelScope.launch {
-            val entry = runCatching { diaryRepository.getEntryById(entryId) }.getOrNull()
-            _currentEntry.value = entry
-            onDone(entry)
+            runCatching { diaryRepository.getEntryById(entryId) }
+                .onSuccess { entry ->
+                    _currentEntry.value = entry
+                    onDone(entry)
+                }
+                .onFailure { e ->
+                    _currentEntry.value = null
+                    onError(e.message ?: "일기 조회에 실패했습니다.")
+                    onDone(null)
+                }
         }
     }
 
@@ -696,6 +794,54 @@ class DiaryViewModel(
                     photos = _currentEntry.value?.photos.orEmpty().filter { it.photoId != photoId }
                 )
             } catch (_: Exception) {}
+        }
+    }
+
+    fun movePhoto(photoId: String, direction: Int) {
+        val current = _photos.value.toMutableList()
+        val index = current.indexOfFirst { it.photoId == photoId }
+        if (index == -1) return
+
+        val target = index + direction
+        if (target !in current.indices) return
+
+        val item = current.removeAt(index)
+        current.add(target, item)
+        _photos.value = current
+        _currentEntry.value = _currentEntry.value?.copy(photos = current)
+    }
+
+    fun saveDiaryWithPhotos(
+        entryId: String,
+        title: String?,
+        body: String?,
+        photoLayouts: List<DiaryPhotoOrderReq>? = null,
+    ) {
+        val orderedPhotos = photoLayouts ?: _photos.value.mapIndexed { index, photo ->
+            DiaryPhotoOrderReq(
+                photoId = photo.photoId,
+                displayOrder = index + 1,
+                positionX = photo.positionX,
+                positionY = photo.positionY,
+            )
+        }
+
+        val req = DiaryEditReq(
+            title = title,
+            body = body,
+            photos = orderedPhotos,
+        )
+
+        viewModelScope.launch {
+            _editState.value = DiaryEditState.Loading
+            try {
+                val updated = diaryRepository.editDiary(entryId, req)
+                _currentEntry.value = updated
+                _photos.value = updated.photos
+                _editState.value = DiaryEditState.Success(updated)
+            } catch (e: Exception) {
+                _editState.value = DiaryEditState.Error(e.message ?: "수정 실패")
+            }
         }
     }
 

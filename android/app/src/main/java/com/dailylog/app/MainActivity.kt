@@ -98,6 +98,7 @@ import com.dailylog.ui.screens.CustomDiaryScreen
 import com.dailylog.ui.screens.CustomProfileEditScreen
 import com.dailylog.ui.screens.CustomProfileScreen
 import com.dailylog.ui.screens.DevHubDestination
+import com.dailylog.ui.screens.DevHubDiaryLookupScreen
 import com.dailylog.ui.screens.DevHubScreen
 import com.dailylog.ui.screens.DiaryEditScreen
 import com.dailylog.ui.screens.DiaryResultScreen
@@ -294,7 +295,7 @@ private fun DailyLogLoadingScreen(
 }
 
 private enum class AppScreen {
-    SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING, DEV_HUB,
+    SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING, DEV_HUB, DEV_HUB_DIARY_LOOKUP,
     HOME, HOME_TUTORIAL, CHECKIN, DIARY, DIARY_EDIT, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR,
     PROFILE, PROFILE_EDIT, INSIGHT_GRAPH, SIGNUP_STEP2_EMAIL_PREVIEW, DIARY_MOCK, DIARY_EDIT_MOCK,
 }
@@ -331,6 +332,28 @@ private fun FinishRes.toAutoScheduleRequest(): CalendarEventReq? {
         description = "AI가 체크인 대화에서 추출한 일정",
         startTime = startTime,
         endTime = endTime,
+    )
+}
+
+private fun FinishRes.toResultEntry(): DiaryEntryRes {
+    return DiaryEntryRes(
+        entryId = entryId,
+        title = diary.title,
+        content = diary.content,
+        body = diary.content,
+        tags = diary.tags,
+        moodVector = diary.moodVector,
+        dominantEmotion = diary.dominantEmotion,
+        ekmanEmotions = diary.ekmanEmotions,
+        wellnessMetrics = diary.wellnessMetrics,
+        selectedAxis = "",
+        highlights = diary.highlights,
+        challenges = diary.challenges,
+        tomorrowAction = diary.tomorrowAction,
+        isArchived = false,
+        photos = emptyList(),
+        createdAt = "${LocalDate.now()}T00:00:00",
+        updatedAt = "${LocalDate.now()}T00:00:00",
     )
 }
 
@@ -590,6 +613,7 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
         }
 
         AppScreen.DEV_HUB -> DevHubScreen(
+            onOpenDiaryLookup = { screen = AppScreen.DEV_HUB_DIARY_LOOKUP },
             destinations = listOf(
                 DevHubDestination("홈") { screen = AppScreen.HOME },
                 DevHubDestination("튜토리얼") { screen = AppScreen.HOME_TUTORIAL },
@@ -705,6 +729,9 @@ private fun MainContent(
     val filledSlots by checkinVm.filledSlots.collectAsStateWithLifecycle()
     val diaryWriteState by diaryWriteVm.state.collectAsStateWithLifecycle()
     val feedbackState by feedbackVm.state.collectAsStateWithLifecycle()
+    val diaryWriteFilledCount by diaryWriteVm.filledCount.collectAsStateWithLifecycle()
+    val diaryWriteCanFinish by diaryWriteVm.canFinish.collectAsStateWithLifecycle()
+    val diaryWriteIsFinishing by diaryWriteVm.isFinishing.collectAsStateWithLifecycle()
     val calMonth by calendarVm.month.collectAsStateWithLifecycle()
     val calEntries by calendarVm.entries.collectAsStateWithLifecycle()
     val calDayState by calendarVm.dayState.collectAsStateWithLifecycle()
@@ -715,6 +742,7 @@ private fun MainContent(
     val updating by profileVm.updating.collectAsStateWithLifecycle()
     val diaryEditState by diaryVm.editState.collectAsStateWithLifecycle()
     val currentDiaryEntry by diaryVm.currentEntry.collectAsStateWithLifecycle()
+    val diaryPhotos by diaryVm.photos.collectAsStateWithLifecycle()
     val insightState by insightVm.state.collectAsStateWithLifecycle()
     val insightRange by insightVm.range.collectAsStateWithLifecycle()
     val insightAxis by insightVm.selectedAxis.collectAsStateWithLifecycle()
@@ -723,6 +751,11 @@ private fun MainContent(
     var ratedRecommendationRecId by remember { mutableStateOf<Int?>(null) }
     var homeStatusMessage by remember { mutableStateOf("") }
     var processedAutoScheduleKey by remember { mutableStateOf<String?>(null) }
+    val diaryResultEntry = remember(currentDiaryEntry, checkinState, diaryWriteState) {
+        currentDiaryEntry
+            ?: (checkinState as? CheckinUiState.DiaryReady)?.res?.toResultEntry()
+            ?: (diaryWriteState as? DiaryWriteUiState.Done)?.result?.toResultEntry()
+    }
 
     val registerAutoSchedule: (FinishRes) -> Unit = register@{ finishRes ->
         val scheduleKey = finishRes.autoScheduleKey() ?: return@register
@@ -766,6 +799,44 @@ private fun MainContent(
         }
     }
 
+    val openDiaryWriteFromHome = {
+        if (hasPendingRecommendationRating) {
+            pendingDiaryWriteAfterRating = true
+            showTempRecommendationRating = true
+        } else {
+            diaryVm.loadTodayEntry { todayEntry ->
+                if (todayEntry != null && todayEntry.createdAt.startsWith(LocalDate.now().toString())) {
+                    homeStatusMessage = "오늘은 이미 일기를 작성했습니다."
+                } else {
+                    diaryWriteVm.prepareFromHome(
+                        onReady = { onScreen(AppScreen.DIARY_WRITE) },
+                        onResetRequired = {
+                            homeStatusMessage = "이전 대화는 끝났지만 일기가 생성되지 않았습니다. 새 세션으로 다시 시작합니다."
+                            onScreen(AppScreen.DIARY_WRITE)
+                        },
+                        onAlreadyDone = {
+                            homeStatusMessage = "오늘은 이미 일기를 작성했습니다."
+                            onScreen(AppScreen.HOME)
+                        },
+                        onError = { message ->
+                            homeStatusMessage = message
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    val openDiaryFromHome = {
+        diaryVm.loadLatestEntry { entry ->
+            if (entry != null) {
+                onScreen(AppScreen.DIARY)
+            } else {
+                homeStatusMessage = "일기가 없습니다. 일기를 먼저 작성해주세요."
+            }
+        }
+    }
+
     LaunchedEffect(userId) {
         if (userId.isNotBlank()) {
             diaryVm.loadTodayEntry()
@@ -776,9 +847,8 @@ private fun MainContent(
         val state = checkinState
         if (state is CheckinUiState.DiaryReady) {
             registerAutoSchedule(state.res)
-            diaryVm.resolveEntry(state.res.entryId) { entry ->
-                if (entry != null) onScreen(AppScreen.DIARY)
-            }
+            onScreen(AppScreen.DIARY_RESULT)
+            diaryVm.loadEntryById(state.res.entryId)
         }
     }
 
@@ -786,14 +856,12 @@ private fun MainContent(
         when (val state = diaryWriteState) {
             is DiaryWriteUiState.Done -> {
                 registerAutoSchedule(state.result)
-                diaryVm.resolveEntry(state.result.entryId) { entry ->
-                    if (entry != null) onScreen(AppScreen.DIARY_RESULT)
-                }
+                onScreen(AppScreen.DIARY_RESULT)
+                diaryVm.loadEntryById(state.result.entryId)
             }
             is DiaryWriteUiState.AlreadyDone -> {
-                diaryVm.loadTodayEntry { entry ->
-                    if (entry != null) onScreen(AppScreen.DIARY_RESULT)
-                }
+                homeStatusMessage = "오늘은 이미 일기를 작성했습니다."
+                onScreen(AppScreen.HOME)
             }
             else -> Unit
         }
@@ -801,6 +869,7 @@ private fun MainContent(
 
     LaunchedEffect(screen) {
         if (screen == AppScreen.FEEDBACK || screen == AppScreen.HOME) feedbackVm.load()
+        if (screen == AppScreen.PROFILE || screen == AppScreen.PROFILE_EDIT) profileVm.load()
     }
 
     if (showTempRecommendationRating) {
@@ -812,7 +881,7 @@ private fun MainContent(
                 ratedRecommendationRecId = activeFeedbackRecId
                 if (pendingDiaryWriteAfterRating) {
                     pendingDiaryWriteAfterRating = false
-                    onScreen(AppScreen.DIARY_WRITE)
+                    openDiaryWriteFromHome()
                 }
             },
         )
@@ -842,22 +911,31 @@ private fun MainContent(
             onViewProfile = { onScreen(AppScreen.PROFILE) },
             onViewTutorial = { onScreen(AppScreen.HOME_TUTORIAL) },
             onOpenTempPage = { onScreen(AppScreen.DEV_HUB) },
-            onOpenRecommendationRating = { openDiaryWriteWithRatingGate() },
-            onStartCheckIn = { openDiaryWriteWithRatingGate() },
-            onViewDiary = {
-                diaryVm.loadLatestEntry { entry ->
-                    if (entry != null) {
-                        onScreen(AppScreen.DIARY)
-                    } else {
-                        homeStatusMessage = "일기가 없습니다. 일기를 먼저 작성해주세요."
-                    }
-                }
-            },
+            onOpenRecommendationRating = { openDiaryWriteFromHome() },
+            onStartCheckIn = { openDiaryWriteFromHome() },
+            onViewDiary = { openDiaryFromHome() },
             onViewCalendar = { onScreen(AppScreen.CALENDAR) },
         )
 
         AppScreen.HOME_TUTORIAL -> MainRoomTutorialScreen(
             onClose = { onScreen(AppScreen.HOME) },
+        )
+
+        AppScreen.DEV_HUB_DIARY_LOOKUP -> DevHubDiaryLookupScreen(
+            onBack = { onScreen(AppScreen.DEV_HUB) },
+            onOpenDiary = { entryId ->
+                diaryVm.loadEntryById(
+                    entryId = entryId,
+                    onDone = { entry ->
+                        if (entry != null) {
+                            onScreen(AppScreen.DIARY)
+                        }
+                    },
+                    onError = { message ->
+                        homeStatusMessage = message
+                    },
+                )
+            },
         )
 
         AppScreen.CHECKIN -> CheckinScreen(
@@ -911,8 +989,12 @@ private fun MainContent(
                     else -> ""
                 },
                 isLoadingQuestion = dwState is DiaryWriteUiState.Loading,
+                progressCount = diaryWriteFilledCount,
+                canFinish = diaryWriteCanFinish,
+                isFinishing = diaryWriteIsFinishing,
                 onAnswer = { text -> diaryWriteVm.advanceWithAnswer(text) },
                 onSkipQuestion = { diaryWriteVm.skip() },
+                onResetSession = { diaryWriteVm.resetSession() },
                 onBack = { onScreen(AppScreen.HOME) },
                 onDone = { diaryWriteVm.finish() },
                 asrManager = dependencies.asrManager,
@@ -923,19 +1005,19 @@ private fun MainContent(
         AppScreen.DIARY_EDIT -> {
             val entry = currentDiaryEntry
             if (entry != null) {
+                androidx.compose.runtime.LaunchedEffect(entry.entryId) {
+                    diaryVm.loadPhotos(entry.entryId)
+                }
                 DiaryEditScreen(
                     entry = entry,
+                    photos = if (diaryPhotos.isNotEmpty()) diaryPhotos else entry.photos,
                     isSaving = diaryEditState is DiaryEditState.Loading,
                     onBack = { onScreen(AppScreen.DIARY) },
                     onAttachPhoto = { file -> diaryVm.uploadPhoto(entry.entryId, file) },
-                    onSave = { content ->
-                        diaryVm.editDiary(
-                            entry.entryId,
-                            com.dailylog.data.remote.dto.DiaryEditReq(
-                                title = entry.title,
-                                body = content,
-                            )
-                        )
+                    onMovePhoto = { photoId, direction -> diaryVm.movePhoto(photoId, direction) },
+                    onDeletePhoto = { photoId -> diaryVm.deletePhoto(entry.entryId, photoId) },
+                    onSave = { content, photoLayouts ->
+                        diaryVm.saveDiaryWithPhotos(entry.entryId, entry.title, content, photoLayouts)
                         onScreen(AppScreen.DIARY)
                     },
                 )
@@ -947,6 +1029,7 @@ private fun MainContent(
         }
 
         AppScreen.DIARY_RESULT -> DiaryResultScreen(
+            entry = diaryResultEntry,
             onHome = { onScreen(AppScreen.HOME) },
             onCalendar = {
                 val baseDate = currentDiaryEntry?.createdAt?.take(10)
@@ -995,10 +1078,13 @@ private fun MainContent(
             val mockEntry = remember { devHubDiaryMockEntry() }
             DiaryEditScreen(
                 entry = mockEntry,
+                photos = mockEntry.photos,
                 isSaving = false,
                 onBack = { onScreen(AppScreen.DIARY_MOCK) },
                 onAttachPhoto = {},
-                onSave = {},
+                onMovePhoto = { _, _ -> },
+                onDeletePhoto = {},
+                onSave = { _, _ -> },
             )
         }
 
@@ -1025,12 +1111,16 @@ private fun MainContent(
                 onPrev = { calendarVm.prevMonth() },
                 onNext = { calendarVm.nextMonth() },
                 onDay = { d -> calendarVm.selectDay(d) },
-                onViewEntry = { id ->
-                    diaryVm.loadEntryById(id) { entry ->
-                        if (entry != null) onScreen(AppScreen.DIARY)
+                onViewDiary = { openDiaryFromHome() },
+                onWriteDiary = {
+                    val today = LocalDate.now().toString()
+                    val selectedDay = (calDayState as? CalendarDayState.Ready)?.day
+                    if (selectedDay?.date == today && selectedDay.diaries.isNotEmpty()) {
+                        homeStatusMessage = "오늘은 이미 일기를 작성했습니다."
+                    } else {
+                        openDiaryWriteFromHome()
                     }
                 },
-                onWriteDiary = { onScreen(AppScreen.DIARY_WRITE) },
                 onCreateEvent = { req -> calendarVm.createEvent(req) },
                 onDeleteEvent = { id -> calendarVm.deleteEvent(id) },
                 onUpdateEvent = { id, req -> calendarVm.updateEvent(id, req) },

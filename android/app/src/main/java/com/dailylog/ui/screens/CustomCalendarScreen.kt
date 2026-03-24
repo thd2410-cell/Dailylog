@@ -79,7 +79,7 @@ fun CustomCalendarScreen(
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onDay: (String) -> Unit,
-    onViewEntry: (String) -> Unit,
+    onViewDiary: () -> Unit,
     onWriteDiary: () -> Unit,
     onCreateEvent: (CalendarEventReq) -> Unit,
     onDeleteEvent: (String) -> Unit,
@@ -333,7 +333,7 @@ fun CustomCalendarScreen(
         }
 
         PaperTextButton(
-            text = if (selectedDiaries.isNotEmpty()) "일기 보기" else "일기 작성",
+            text = if (selectedDiaries.isNotEmpty()) "일기 확인" else "일기 작성",
             x = sx(230f),
             y = sy(720f),
             width = sx(125f),
@@ -342,7 +342,7 @@ fun CustomCalendarScreen(
             onClick = {
                 when {
                     selectedDiaries.isNotEmpty() -> {
-                        selectedDiaries.firstOrNull()?.let { onViewEntry(it.entryId) }
+                        onViewDiary()
                     }
                     selectedDate == today -> {
                         manualMessage = null
@@ -952,7 +952,7 @@ private fun CustomCalendarScreenPreview() {
         onPrev = {},
         onNext = {},
         onDay = {},
-        onViewEntry = {},
+        onViewDiary = {},
         onWriteDiary = {},
         onCreateEvent = {},
         onDeleteEvent = {},

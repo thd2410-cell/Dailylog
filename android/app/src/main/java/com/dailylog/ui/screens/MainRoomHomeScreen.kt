@@ -87,6 +87,9 @@ fun MainRoomHomeScreen(
     var isMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var hintTriggerCount by rememberSaveable { mutableStateOf(0) }
     var isHintActive by remember { mutableStateOf(false) }
+    val hasTodayEntry = remember(todayEntry) {
+        todayEntry?.createdAt?.startsWith(LocalDate.now().toString()) == true
+    }
 
     fun triggerInteractionHint() {
         hintTriggerCount += 1
@@ -290,7 +293,7 @@ fun MainRoomHomeScreen(
             width = sx(216.70f),
             height = sy(319.88f),
             highlighted = isHintActive,
-            onClick = onOpenRecommendationRating,
+            onClick = onStartCheckIn,
             zIndex = 0.5f,
         )
 
@@ -307,7 +310,7 @@ fun MainRoomHomeScreen(
 
         SceneObject(
             drawableId = R.drawable.diary,
-            contentDescription = "최근 일기 보기",
+            contentDescription = "일기 확인",
             x = sx(169.4f),
             y = sy(620f),
             width = sx(174.8f),

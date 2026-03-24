@@ -6,6 +6,8 @@ import com.dailylog.data.remote.dto.FeedbackRes
 import com.dailylog.data.remote.dto.PendingFeedbackRes
 import com.dailylog.data.remote.dto.RecItem
 import com.dailylog.data.remote.dto.RateReq
+import com.dailylog.data.remote.dto.toFeedbackRes
+import com.dailylog.data.remote.dto.toPendingFeedbackRes
 import com.dailylog.data.remote.dto.requireSuccess
 import com.dailylog.data.worker.OfflineQueue
 
@@ -20,7 +22,7 @@ class FeedbackRepository(
         if (!envelope.success) {
             throw IllegalStateException(envelope.error?.message?.ifBlank { null } ?: "피드백 로딩 실패")
         }
-        val data = envelope.data ?: return FeedbackRes()
+        val data = envelope.data?.toFeedbackRes() ?: return FeedbackRes()
         val synthesizedRecommendations = if (data.recommendations.isNotEmpty() || data.title.isBlank()) {
             data.recommendations
         } else {
@@ -42,7 +44,7 @@ class FeedbackRepository(
         if (!response.success) {
             throw IllegalStateException(response.error?.message?.ifBlank { null } ?: "Request failed")
         }
-        return response.data ?: PendingFeedbackRes()
+        return response.data?.toPendingFeedbackRes() ?: PendingFeedbackRes()
     }
 
     suspend fun trackItemChosen(userId: String, recId: String, itemId: String) {

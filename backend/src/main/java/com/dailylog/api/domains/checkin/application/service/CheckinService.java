@@ -28,6 +28,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +64,9 @@ public class CheckinService implements CheckinUseCase {
     private final ApiMetrics apiMetrics;
     private final ObjectMapper objectMapper;
 
+    @Value("${ai.server.embedding-enabled:false}")
+    private boolean embeddingEnabled;
+
     private static final int TURN_LIMIT = 7;
     private static final int MIN_SLOTS_FOR_FINISH = 5;
     private static final List<String> SLOTS = List.of(
@@ -87,7 +91,10 @@ public class CheckinService implements CheckinUseCase {
                 ? LocalDate.parse(request.getDateLocal())
                 : currentBusinessDate();
 
-        Optional<ConversationSession> existing = sessionPort.findByUserIdAndSessionDate(userId, date);
+        boolean forceNew = Boolean.TRUE.equals(request.getForceNew());
+        Optional<ConversationSession> existing = forceNew
+                ? Optional.empty()
+                : sessionPort.findByUserIdAndSessionDate(userId, date);
 
         if (existing.isPresent()) {
             ConversationSession session = existing.get();
@@ -272,7 +279,7 @@ public class CheckinService implements CheckinUseCase {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
 
-        RateLimitService.RateLimitResult rateLimit = rateLimitService.check(userId, RateLimitService.LimitKey.DIARY_GENERATE);
+        RateLimitService.RateLimitResult rateLimit = rateLimitService.peek(userId, RateLimitService.LimitKey.DIARY_GENERATE);
         if (!rateLimit.isAllowed()) {
             apiMetrics.recordRateLimitHit("DIARY_GENERATE");
             throw new BusinessException(ErrorCode.RATE_LIMIT_EXCEEDED);
@@ -362,6 +369,8 @@ public class CheckinService implements CheckinUseCase {
                     .orElse("neutral");
         }
 
+        rateLimitService.consume(userId, RateLimitService.LimitKey.DIARY_GENERATE);
+
         return CheckinResponse.Finish.builder()
                 .entryId(String.valueOf(diary.getDiaryId()))
                 .diary(CheckinResponse.DiaryData.builder()
@@ -428,6 +437,10 @@ public class CheckinService implements CheckinUseCase {
 
     @Async
     protected void triggerEmbedding(UUID userId, Integer diaryId, String text) {
+        if (!embeddingEnabled) {
+            log.debug("AI embedding disabled. skip diaryId={}", diaryId);
+            return;
+        }
         try {
             aiServerClient.embedEntry(AiRequest.Embed.builder()
                     .userId(userId.toString())

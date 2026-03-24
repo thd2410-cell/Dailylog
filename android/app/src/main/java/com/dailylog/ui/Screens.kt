@@ -1009,7 +1009,7 @@ fun CalendarScreen(
                             Text(fmt, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (dayRes.diaries.isNotEmpty()) {
-                                    OutlinedButton(onClick = { onViewEntry(dayRes.diaries.first().entryId) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Book, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("일기 보기", style = MaterialTheme.typography.labelMedium) }
+                                    OutlinedButton(onClick = { onViewEntry(dayRes.diaries.first().entryId) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Book, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("일기 확인", style = MaterialTheme.typography.labelMedium) }
                                     OutlinedButton(onClick = onViewFeedback, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Insights, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("피드백", style = MaterialTheme.typography.labelMedium) }
                                 }
                                 OutlinedButton(onClick = { showAddDialog = true }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("일정 추가", style = MaterialTheme.typography.labelMedium) }

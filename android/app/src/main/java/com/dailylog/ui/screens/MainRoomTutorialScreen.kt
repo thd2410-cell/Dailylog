@@ -293,7 +293,7 @@ private val TutorialSteps = listOf(
         bubbleX = 52f,
         bubbleY = 310f,
         bubbleWidth = 270f,
-        description = "하단 영역에서는 선택한 날짜의 안내, 일정 목록, 일정 추가, 일기 보기/작성 버튼을 사용할 수 있습니다.",
+        description = "하단 영역에서는 선택한 날짜의 안내, 일정 목록, 일정 추가, 일기 확인/작성 버튼을 사용할 수 있습니다.",
     ),
     TutorialStep(
         scene = TutorialScene.HOME_MENU,
@@ -534,12 +534,17 @@ private fun TutorialSceneContent(
         TutorialScene.DIARY_WRITE -> DiaryWriteScreen(
             currentQuestion = "오늘 기분은 어땠나요?",
             isLoadingQuestion = false,
+            progressCount = 3,
+            canFinish = false,
+            isFinishing = false,
             onAnswer = {},
             onSkipQuestion = {},
+            onResetSession = {},
             onBack = {},
             onDone = {},
         )
         TutorialScene.DIARY_RESULT -> DiaryResultScreen(
+            entry = tutorialDiaryEntry,
             onHome = {},
             onCalendar = {},
             onGraph = {},
@@ -568,7 +573,7 @@ private fun TutorialSceneContent(
             onPrev = {},
             onNext = {},
             onDay = {},
-            onViewEntry = {},
+            onViewDiary = {},
             onWriteDiary = {},
             onCreateEvent = {},
             onDeleteEvent = {},
@@ -649,7 +654,7 @@ private fun MainRoomScene(
                 TutorialMenuCard(label = "프로필", sx = sx, sy = sy)
                 TutorialMenuCard(label = "튜토리얼", sx = sx, sy = sy)
                 TutorialMenuCard(label = "추천 평가", sx = sx, sy = sy)
-                TutorialMenuCard(label = "일기 보기", sx = sx, sy = sy)
+                TutorialMenuCard(label = "일기 확인", sx = sx, sy = sy)
                 TutorialMenuCard(label = "캘린더", sx = sx, sy = sy)
             }
         }
@@ -685,7 +690,7 @@ private fun TutorialMenuCard(
         "튜토리얼" -> R.drawable.tutorial_menu_icon
         "임시페이지" -> R.drawable.tutorial_menu_icon
         "추천", "추천 평가" -> R.drawable.diary_view_menu_icon
-        "일기 보기", "일기장" -> R.drawable.diary_view_menu_icon
+        "일기 확인", "일기장" -> R.drawable.diary_view_menu_icon
         "일기 작성" -> R.drawable.diary_write_menu_icon
         "캘린더" -> R.drawable.calendar_menu_icon
         else -> R.drawable.tutorial_menu_icon
@@ -1278,7 +1283,7 @@ private fun TutorialCalendarBottomHighlight(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf("일기 보기", "일기 작성").forEach { label ->
+            listOf("일기 확인", "일기 작성").forEach { label ->
                 Box(
                     modifier = Modifier
                         .width(sx(118f))
@@ -1451,7 +1456,7 @@ private fun TutorialCalendarBottomHighlightReal(
         }
         Image(
             painter = painterResource(id = R.drawable.calendar_event_popup_paper),
-            contentDescription = "일기 보기 버튼",
+            contentDescription = "일기 확인 버튼",
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
                 .offset(x = sx(214f), y = sy(300f))
@@ -1466,7 +1471,7 @@ private fun TutorialCalendarBottomHighlightReal(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "일기 보기",
+                text = "일기 확인",
                 color = Color(0xFF4F3C2C),
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontFamily = AppBodyFamily,

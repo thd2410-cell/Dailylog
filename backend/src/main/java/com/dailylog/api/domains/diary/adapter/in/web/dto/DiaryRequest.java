@@ -14,5 +14,14 @@ public class DiaryRequest {
         private List<String> tags;
         private List<String> highlights;
         private List<String> challenges;
+        private List<PhotoOrder> photos;
+    }
+
+    @Getter @Setter
+    public static class PhotoOrder {
+        private Integer photoId;
+        private Integer displayOrder;
+        private Integer positionX;
+        private Integer positionY;
     }
 }

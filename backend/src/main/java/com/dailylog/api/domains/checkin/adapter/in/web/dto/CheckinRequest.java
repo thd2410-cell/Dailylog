@@ -9,7 +9,8 @@ public class CheckinRequest {
 
     @Getter @Setter
     public static class Start {
-        private String dateLocal; // YYYY-MM-DD, null이면 오늘
+        private String dateLocal;
+        private Boolean forceNew;
     }
 
     @Getter @Setter

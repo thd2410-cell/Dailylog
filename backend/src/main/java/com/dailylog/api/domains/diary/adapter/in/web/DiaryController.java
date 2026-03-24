@@ -69,6 +69,17 @@ public class DiaryController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
+    @Operation(summary = "사진 수정")
+    @PutMapping(value = "/entries/{entryId}/photos/{photoId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<DiaryResponse.PhotoInfo>> updatePhoto(
+            @PathVariable Integer entryId,
+            @PathVariable Integer photoId,
+            @RequestPart("file") MultipartFile file) {
+        UUID userId = SecurityUtils.currentUserId();
+        DiaryResponse.PhotoInfo result = diaryUseCase.updatePhoto(userId, entryId, photoId, file);
+        return ResponseEntity.ok(ApiResponse.ok(result));
+    }
+
     @Operation(summary = "사진 삭제")
     @DeleteMapping("/entries/{entryId}/photos/{photoId}")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> deletePhoto(

@@ -63,6 +63,7 @@ file:
 ai:
   server:
     url: ${AI_SERVER_URL:http://localhost:8001}
+    embedding-enabled: ${AI_SERVER_EMBEDDING_ENABLED:false}
 
 springdoc:
   api-docs:

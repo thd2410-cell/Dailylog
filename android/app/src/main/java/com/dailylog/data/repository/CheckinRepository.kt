@@ -4,12 +4,15 @@ import android.content.Context
 import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.dto.AnswerRes
 import com.dailylog.data.remote.dto.CheckinAnswerRequest
-import com.dailylog.data.remote.dto.DiaryData
 import com.dailylog.data.remote.dto.FinishReq
 import com.dailylog.data.remote.dto.FinishRes
 import com.dailylog.data.remote.dto.NextQuestionRes
 import com.dailylog.data.remote.dto.StartCheckinReq
 import com.dailylog.data.remote.dto.StartCheckinRes
+import com.dailylog.data.remote.dto.toAnswerRes
+import com.dailylog.data.remote.dto.toFinishRes
+import com.dailylog.data.remote.dto.toNextQuestionRes
+import com.dailylog.data.remote.dto.toStartCheckinRes
 import com.dailylog.data.remote.dto.requireData
 import com.dailylog.data.worker.OfflineQueue
 
@@ -19,39 +22,21 @@ class CheckinRepository(
 ) {
     private val appContext = context.applicationContext
 
-    suspend fun start(dateLocal: String): StartCheckinRes {
-        val payload = api.checkinStart(StartCheckinReq(dateLocal = dateLocal)).requireData()
-        return StartCheckinRes(
-            sessionId = payload.sessionId.toString(),
-            entryId = payload.entryId,
-            status = payload.status,
-            turnCount = payload.turnCount,
-            turnLimit = payload.turnLimit,
-        )
+    suspend fun start(dateLocal: String, forceNew: Boolean = false): StartCheckinRes {
+        return api.checkinStart(
+            StartCheckinReq(
+                dateLocal = dateLocal,
+                forceNew = forceNew.takeIf { it },
+            )
+        ).requireData().toStartCheckinRes()
     }
 
     suspend fun loadGeneratedDiary(): FinishRes {
-        val entry = api.diaryToday().requireData()
-        return FinishRes(
-            entryId = entry.entryId,
-            diary = DiaryData(
-                title = entry.title,
-                content = entry.content,
-                tags = entry.tags,
-                moodVector = entry.moodVector,
-                dominantEmotion = entry.dominantEmotion,
-                ekmanEmotions = entry.ekmanEmotions,
-                wellnessMetrics = entry.wellnessMetrics,
-                tomorrowAction = entry.tomorrowAction,
-                highlights = entry.highlights,
-                challenges = entry.challenges,
-                modelVersion = "diary-v2",
-            )
-        )
+        return api.diaryToday().requireData().toFinishRes()
     }
 
     suspend fun nextQuestion(sessionId: String): NextQuestionRes {
-        return api.checkinNext(sessionId).requireData()
+        return api.checkinNext(sessionId).requireData().toNextQuestionRes()
     }
 
     suspend fun submitAnswer(
@@ -67,22 +52,16 @@ class CheckinRepository(
             payload = mapOf("slot" to (question.slot ?: ""), "session_id" to sessionId)
         )
         val content = answerPayload["text"]?.toString()?.trim().orEmpty()
-        val payload = api.checkinAnswer(
+        return api.checkinAnswer(
             CheckinAnswerRequest(
                 sessionId = sessionId,
                 slot = question.slot ?: "",
                 content = content,
             )
-        ).requireData()
-        return AnswerRes(
-            ok = payload.ok,
-            turnCount = payload.turnCount,
-            status = payload.status,
-            filledCount = payload.filledCount,
-        )
+        ).requireData().toAnswerRes()
     }
 
     suspend fun finish(sessionId: String): FinishRes {
-        return api.checkinFinish(FinishReq(sessionId)).requireData()
+        return api.checkinFinish(FinishReq(sessionId)).requireData().toFinishRes()
     }
 }

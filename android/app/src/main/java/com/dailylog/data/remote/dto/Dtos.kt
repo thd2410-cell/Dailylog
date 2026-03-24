@@ -26,18 +26,19 @@ fun ApiEnvelope<*>.requireSuccess() {
     }
 }
 
-// ── Auth ──────────────────────────────────────────────────────────────────────
+// Auth
 data class RegisterReq(
     val username: String,
     val email: String,
     val password: String,
     val nickname: String? = null,
     @field:JsonProperty("birth_date")
-    val birthDate: String? = null,   // "YYYY-MM-DD"
+    val birthDate: String? = null,
     val gender: String = "OTHER",
     val job: String? = null,
     val region: String? = null,
 )
+
 data class RegisterRes(
     val userId: String,
     val username: String = "",
@@ -47,6 +48,7 @@ data class RegisterRes(
 )
 
 data class LoginReq(val username: String, val password: String)
+
 data class LoginRes(
     val accessToken: String,
     val refreshToken: String? = null,
@@ -76,19 +78,23 @@ data class ProfileRes(
     val purposes: List<String> = emptyList(),
     val interests: List<String> = emptyList(),
 )
+
 data class ProfileUpdateReq(
     val nickname: String? = null,
     val gender: String? = null,
     val job: String? = null,
     val region: String? = null,
 )
+
 data class ChangePasswordReq(val currentPassword: String, val newPassword: String)
 
-// 온보딩
 data class OnboardingReq(val purposeCodeIds: List<String>, val interestCodeIds: List<String>)
 
-// ── Checkin ───────────────────────────────────────────────────────────────────
-data class StartCheckinReq(val dateLocal: String)
+// Checkin
+data class StartCheckinReq(
+    val dateLocal: String,
+    val forceNew: Boolean? = null,
+)
 data class StartCheckinRes(val sessionId: String, val entryId: String? = null, val status: String, val turnCount: Int, val turnLimit: Int)
 data class AnswerReq(val sessionId: String, val slot: String, val questionText: String, val answerPayload: Map<String, Any>)
 data class AnswerRes(val ok: Boolean, val turnCount: Int, val status: String, val filledCount: Int = 0)
@@ -105,7 +111,6 @@ data class NextQuestionRes(
     val modelVersion: String?,
 )
 
-// BE 응답을 FE DTO로 변환하기 위한 중간 페이로드
 data class CheckinStartPayload(
     val sessionId: String,
     val entryId: String? = null,
@@ -130,7 +135,7 @@ data class CheckinAnswerPayload(
     val slotStatus: Map<String, String> = emptyMap(),
 )
 
-// ── Diary ─────────────────────────────────────────────────────────────────────
+// Diary
 data class DiaryData(
     val title: String,
     val content: String,
@@ -144,26 +149,34 @@ data class DiaryData(
     val challenges: List<String> = emptyList(),
     val modelVersion: String = "diary-v2",
 )
+
 data class FinishRes(val entryId: String, val diary: DiaryData)
 
-// di-f-002: 사진
 data class DiaryPhotoRes(
-    val photoId: String,
-    val url: String,
+    val photoId: String = "",
+    val url: String = "",
     val imageUrl: String = "",
     val sortOrder: Int = 0,
     val displayOrder: Int = 0,
+    val positionX: Int = 0,
+    val positionY: Int = 0,
     val uploadedAt: String = "",
     val createdAt: String = "",
     val fileSize: Long = 0,
-    // 하위 호환
     val metadata: Map<String, Any> = emptyMap(),
 )
 
+data class DiaryPhotoOrderReq(
+    val photoId: String,
+    val displayOrder: Int,
+    val positionX: Int = 0,
+    val positionY: Int = 0,
+)
+
 data class DiaryEntryRes(
-    val entryId: String,
-    val title: String,
-    val content: String,
+    val entryId: String = "",
+    val title: String = "",
+    val content: String = "",
     val body: String = "",
     val tags: List<String> = emptyList(),
     val moodVector: Map<String, Double> = emptyMap(),
@@ -176,18 +189,18 @@ data class DiaryEntryRes(
     val tomorrowAction: Map<String, Any> = emptyMap(),
     val isArchived: Boolean = false,
     val photos: List<DiaryPhotoRes> = emptyList(),
-    val createdAt: String,
+    val createdAt: String = "",
     val updatedAt: String = "",
 )
 
-// 일기 수정
 data class DiaryEditReq(
     val title: String? = null,
     val body: String? = null,
-    val content: String? = null,   // 하위 호환
+    val content: String? = null,
+    val photos: List<DiaryPhotoOrderReq> = emptyList(),
 )
 
-// ── Feedback ──────────────────────────────────────────────────────────────────
+// Feedback
 data class FeedbackRes(
     val recId: Int = 0,
     val activityId: Int = 0,
@@ -195,7 +208,6 @@ data class FeedbackRes(
     val description: String = "",
     val selectedAxis: String = "",
     val reasonText: String = "",
-    // FE 하위 호환 (기존 UI에서 사용)
     val insight: InsightData = InsightData(),
     val recommendations: List<RecItem> = emptyList(),
     val wellnessMetrics: Map<String, Double> = emptyMap(),
@@ -226,17 +238,17 @@ data class RecItem(
 
 data class RateReq(val recId: Int, val score: Int)
 
-// ── Insight Graph (6축 웰니스) ─────────────────────────────────────────────────
+// Insight Graph
 data class InsightGraphEntry(
     val date: String,
     val ekmanEmotions: Map<String, Double> = emptyMap(),
     val wellnessScores: Map<String, Double> = emptyMap(),
 )
+
 data class InsightGraphRes(
     val entries: List<InsightGraphEntry> = emptyList(),
 )
 
-// FE UI용 변환 모델
 data class InsightGraphPoint(
     val date: String,
     val stability: Double = 0.5,
@@ -259,7 +271,7 @@ fun InsightGraphRes.toPoints(): List<InsightGraphPoint> = entries.map { e ->
     )
 }
 
-// ── Calendar / TodoItem ───────────────────────────────────────────────────────
+// Calendar / TodoItem
 data class CalendarItem(
     val date: String,
     val entryId: String,
@@ -290,7 +302,6 @@ data class CalendarDayRes(
     val events: List<CalendarEventRes> = emptyList(),
 )
 
-// CalendarEvent (하위 호환 — todo_items를 같은 형식으로 반환)
 data class CalendarEventRes(
     val eventId: String,
     val todoId: String = "",
@@ -314,7 +325,7 @@ data class CalendarEventReq(
     val endTime: String? = null,
 )
 
-// ── Events (오프라인 큐 하위 호환) ────────────────────────────────────────────
+// Events
 data class EventItem(
     val idempotencyKey: String,
     val timestamp: String,
@@ -323,4 +334,7 @@ data class EventItem(
     val modelVersion: String? = null,
     val payload: Map<String, Any> = emptyMap(),
 )
+
+data class BulkEventsReq(val events: List<EventItem>)
+
 data class BulkEventsRes(val inserted: Int, val skipped: Int)

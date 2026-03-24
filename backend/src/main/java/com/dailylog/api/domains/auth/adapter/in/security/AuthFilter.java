@@ -34,6 +34,7 @@ public class AuthFilter extends OncePerRequestFilter {
             "/auth/login",
             "/auth/reissue",
             "/health",
+            "/uploads/**",
             "/actuator/health",
             "/actuator/prometheus",
             "/swagger-ui/**",

@@ -394,6 +394,14 @@ fun CustomDiaryScreen(
             modifier = Modifier.offset(x = sx(64f), y = sy(164f)),
         )
 
+        DiaryPhotoStickerSection(
+            photos = entry.photos,
+            x = sx(34f),
+            y = sy(118f),
+            cardWidth = sx(332f),
+            cardHeight = sy(548f),
+        )
+
         Text(
             text = "첨부 사진 ${entry.photos.size}장",
             color = Color(0xFF8E6C55),

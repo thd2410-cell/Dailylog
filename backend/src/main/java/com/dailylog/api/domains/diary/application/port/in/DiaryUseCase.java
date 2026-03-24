@@ -13,5 +13,6 @@ public interface DiaryUseCase {
     DiaryResponse.Detail update(UUID userId, Integer diaryId, DiaryRequest.Update request);
     List<DiaryResponse.PhotoInfo> getPhotos(Integer diaryId);
     DiaryResponse.PhotoInfo uploadPhoto(UUID userId, Integer diaryId, MultipartFile file);
+    DiaryResponse.PhotoInfo updatePhoto(UUID userId, Integer diaryId, Integer photoId, MultipartFile file);
     void deletePhoto(UUID userId, Integer diaryId, Integer photoId);
 }

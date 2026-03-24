@@ -6,7 +6,8 @@ import com.dailylog.data.remote.SessionStore
 import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.PropertyNamingStrategies
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
-import com.fasterxml.jackson.module.kotlin.registerKotlinModule
+import com.fasterxml.jackson.module.kotlin.KotlinFeature
+import com.fasterxml.jackson.module.kotlin.KotlinModule
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -65,7 +66,11 @@ object RetrofitProvider {
             .build()
 
         val mapper = jacksonObjectMapper()
-            .registerKotlinModule()
+            .registerModule(
+                KotlinModule.Builder()
+                    .configure(KotlinFeature.NullIsSameAsDefault, true)
+                    .build()
+            )
             .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
 

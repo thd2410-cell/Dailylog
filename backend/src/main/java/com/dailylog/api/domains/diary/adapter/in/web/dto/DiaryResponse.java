@@ -40,6 +40,8 @@ public class DiaryResponse {
         private String url;
         private Integer displayOrder;
         private Integer sortOrder;
+        private Integer positionX;
+        private Integer positionY;
         private Integer width;
         private Integer height;
         private Long fileSize;

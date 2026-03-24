@@ -11,6 +11,8 @@
                selected_axis
         FROM daily_insights
         WHERE session_id = #{sessionId}
+        ORDER BY insight_id DESC
+        LIMIT 1
     </select>
 
     <select id="findLatestByUserId" resultType="com.dailylog.api.domains.recommendation.domain.model.DailyInsight">
