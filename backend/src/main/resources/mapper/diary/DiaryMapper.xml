@@ -30,6 +30,17 @@
         ORDER BY cs.session_date
     </select>
 
+    <select id="findRecentByUserId" resultType="com.dailylog.api.domains.diary.domain.model.Diary">
+        SELECT d.diary_id, d.session_id, d.user_id, d.title, d.body,
+               d.tags::text AS tags_json, d.highlights::text AS highlights_json, d.challenges::text AS challenges_json,
+               d.created_at, d.updated_at
+        FROM diary d
+        JOIN conversation_sessions cs ON d.session_id = cs.session_id
+        WHERE d.user_id = #{userId}
+        ORDER BY cs.session_date DESC, d.created_at DESC
+        LIMIT #{limit}
+    </select>
+
     <select id="countByUserId" resultType="int">
         SELECT COUNT(*) FROM diary WHERE user_id = #{userId}
     </select>

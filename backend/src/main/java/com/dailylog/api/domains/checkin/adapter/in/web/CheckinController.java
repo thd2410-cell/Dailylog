@@ -58,7 +58,10 @@ public class CheckinController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
-    @Operation(summary = "체크인 종료 및 일기 생성")
+    @Operation(
+            summary = "체크인 종료 및 일기 생성",
+            description = "체크인 종료 후 AI 일기와 인사이트를 저장하고, 개인화 추천과 연결 가능한 tomorrowAction 정보를 함께 반환합니다."
+    )
     @PostMapping("/finish")
     public ResponseEntity<ApiResponse<CheckinResponse.Finish>> finish(
             @RequestBody CheckinRequest.Finish request) {

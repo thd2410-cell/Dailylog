@@ -12,7 +12,6 @@ public class RegisterUserCommand {
     private final String username;
     private final String password;
     private final String nickname;
-    private final String name;
     private final LocalDate birthDate;
     private final String gender;
     private final String job;

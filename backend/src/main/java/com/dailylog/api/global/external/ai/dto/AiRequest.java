@@ -11,7 +11,7 @@ public class AiRequest {
     @Getter @Builder
     public static class CheckinNext {
         private String userKey;
-        private Integer sessionId;
+        private String sessionId;
         private String dateLocal;
         private int turnCount;
         private int turnLimit;

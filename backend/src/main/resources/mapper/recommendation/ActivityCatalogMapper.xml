@@ -4,13 +4,15 @@
 <mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.ActivityCatalogMapper">
 
     <select id="findByTargetAxis" resultType="com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog">
-        SELECT activity_id, target_axis, title, description
+        SELECT activity_id, target_axis, title, description,
+               duration_min, place_type, social_type, intensity, category
         FROM activity_catalog
         WHERE target_axis = #{targetAxis}
     </select>
 
     <select id="findById" resultType="com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog">
-        SELECT activity_id, target_axis, title, description
+        SELECT activity_id, target_axis, title, description,
+               duration_min, place_type, social_type, intensity, category
         FROM activity_catalog
         WHERE activity_id = #{activityId}
     </select>

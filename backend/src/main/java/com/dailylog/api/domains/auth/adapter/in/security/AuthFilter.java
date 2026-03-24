@@ -32,7 +32,7 @@ public class AuthFilter extends OncePerRequestFilter {
     private static final List<String> PERMIT_URLS = List.of(
             "/auth/register",
             "/auth/login",
-            "/auth/refresh",
+            "/auth/reissue",
             "/health",
             "/actuator/health",
             "/actuator/prometheus",
@@ -50,8 +50,8 @@ public class AuthFilter extends OncePerRequestFilter {
                 String token = resolveToken(request);
 
                 if (token != null && jwtTokenProvider.validateToken(token)) {
-                    String email = jwtTokenProvider.getSubject(token);
-                    UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+                    String username = jwtTokenProvider.getSubject(token);
+                    UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
@@ -60,7 +60,7 @@ public class AuthFilter extends OncePerRequestFilter {
                             new WebAuthenticationDetailsSource().buildDetails(request));
 
                     SecurityContextHolder.getContext().setAuthentication(authentication);
-                    log.debug("인증 성공. 사용자: {}, URL: {}", email, request.getRequestURI());
+                    log.debug("인증 성공. 사용자: {}, URL: {}", username, request.getRequestURI());
                 }
             }
         } catch (BusinessException e) {
@@ -89,7 +89,8 @@ public class AuthFilter extends OncePerRequestFilter {
     private String resolveToken(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
         if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
-            return bearerToken.substring(7);
+            String token = bearerToken.substring(7).trim();
+            return token.isEmpty() ? null : token;
         }
         return null;
     }

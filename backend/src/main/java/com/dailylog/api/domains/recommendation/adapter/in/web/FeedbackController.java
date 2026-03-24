@@ -33,7 +33,7 @@ public class FeedbackController {
 
     @Operation(
             summary = "오늘 추천 조회",
-            description = "오늘 운영일 기준 추천 1건을 조회합니다. 아직 오늘 일기를 작성하지 않아 추천이 없으면 data는 null입니다."
+            description = "오늘 체크인과 개인 반응 이력을 반영해 생성된 개인화 추천 1건을 조회합니다. 아직 추천이 없으면 data는 null입니다."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "조회 성공"),
@@ -41,7 +41,7 @@ public class FeedbackController {
     })
     @GetMapping("/today")
     public ResponseEntity<ApiResponse<FeedbackResponse.TodayRecommendation>> getToday(
-            @Parameter(description = "조회 기준 날짜. 생략 시 오늘 운영일 기준", example = "2026-03-17")
+            @Parameter(description = "조회 기준 날짜. 생략 시 오늘 영업일 기준", example = "2026-03-20")
             @RequestParam(required = false) String dateLocal) {
         UUID userId = SecurityUtils.currentUserId();
         FeedbackResponse.TodayRecommendation result = feedbackUseCase.getToday(userId, dateLocal);
@@ -50,7 +50,7 @@ public class FeedbackController {
 
     @Operation(
             summary = "전날 추천 평가 대기 여부 조회",
-            description = "오전 5시 한국 시간 기준으로 전날 추천이 아직 평가되지 않았는지 확인합니다."
+            description = "오전 5시 영업일 기준으로 전날 추천이 아직 평가되지 않았는지 확인합니다."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "조회 성공"),
@@ -65,18 +65,18 @@ public class FeedbackController {
 
     @Operation(
             summary = "전날 추천 별점 평가",
-            description = "전날 추천 1건에 대해 1~10점 별점을 남깁니다. 별점은 한 번만 입력할 수 있습니다."
+            description = "전날 추천 1건에 대해 1~10점 평가를 남깁니다. 평가 결과는 이후 개인화 추천과 밴딧 통계에 반영됩니다."
     )
     @ApiResponses({
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "평가 저장 성공"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "잘못된 입력 또는 재평가 시도", content = @Content),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "평가 등록 성공"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "잘못된 입력 또는 중복 평가 시도", content = @Content),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "인증 필요", content = @Content),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "전날 추천 없음", content = @Content)
     })
     @PostMapping("/rate")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> rate(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                    description = "평가할 추천 ID와 1~10점 점수",
+                    description = "평가할 추천 ID와 1~10 점수",
                     required = true,
                     content = @Content(schema = @Schema(implementation = FeedbackRequest.Rate.class))
             )

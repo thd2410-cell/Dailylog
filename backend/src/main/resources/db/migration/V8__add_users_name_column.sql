@@ -1,9 +1,0 @@
-ALTER TABLE users
-    ADD COLUMN IF NOT EXISTS name VARCHAR(30);
-
-UPDATE users
-SET name = nickname
-WHERE name IS NULL;
-
-ALTER TABLE users
-    ALTER COLUMN name SET NOT NULL;

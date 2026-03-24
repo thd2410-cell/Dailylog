@@ -12,8 +12,10 @@ import com.dailylog.api.domains.diary.application.port.out.TodoItemPort;
 import com.dailylog.api.domains.diary.domain.model.Diary;
 import com.dailylog.api.domains.diary.domain.model.TodoItem;
 import com.dailylog.api.domains.recommendation.application.port.in.FeedbackUseCase;
+import com.dailylog.api.domains.recommendation.application.port.out.RecommendationPort;
 import com.dailylog.api.domains.recommendation.application.port.out.DailyInsightPort;
 import com.dailylog.api.domains.recommendation.domain.model.DailyInsight;
+import com.dailylog.api.domains.recommendation.domain.model.Recommendation;
 import com.dailylog.api.global.common.exception.BusinessException;
 import com.dailylog.api.global.common.exception.ErrorCode;
 import com.dailylog.api.global.external.ai.AiServerClient;
@@ -31,10 +33,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,6 +57,7 @@ public class CheckinService implements CheckinUseCase {
     private final TodoItemPort todoItemPort;
     private final DailyInsightPort dailyInsightPort;
     private final FeedbackUseCase feedbackUseCase;
+    private final RecommendationPort recommendationPort;
     private final AiServerClient aiServerClient;
     private final RateLimitService rateLimitService;
     private final ApiMetrics apiMetrics;
@@ -67,13 +69,13 @@ public class CheckinService implements CheckinUseCase {
             "event", "emotion", "cause", "highlight", "challenge", "tomorrow", "reflection"
     );
     private static final Map<String, String> FALLBACK_QUESTIONS = Map.of(
-            "event", "What stood out most in your day?",
-            "emotion", "What emotion did you feel most strongly?",
-            "cause", "What do you think caused that feeling?",
-            "highlight", "What was the best part of your day?",
-            "challenge", "What felt difficult or draining today?",
-            "tomorrow", "How would you like tomorrow to feel?",
-            "reflection", "If you reflect on today in one sentence, what would you say?"
+            "event", "오늘 어떤 일이 있었어?",
+            "emotion", "오늘 어떤 감정이 가장 강하게 들었어?",
+            "cause", "그 감정이 왜 들었던 것 같아?",
+            "highlight", "오늘 하루 중 가장 좋았던 순간은?",
+            "challenge", "오늘 힘들었던 점이 있었어?",
+            "tomorrow", "내일은 어떻게 보내고 싶어?",
+            "reflection", "오늘 하루를 한 마디로 표현하면?"
     );
     private static final Map<String, String> QUESTION_TO_SLOT = FALLBACK_QUESTIONS.entrySet().stream()
             .collect(java.util.stream.Collectors.toMap(Map.Entry::getValue, Map.Entry::getKey));
@@ -151,7 +153,7 @@ public class CheckinService implements CheckinUseCase {
         AiResponse.CheckinNext aiResponse = aiServerClient.checkinNext(
                 AiRequest.CheckinNext.builder()
                         .userKey(userId.toString())
-                        .sessionId(session.getSessionId().hashCode())
+                        .sessionId(session.getSessionId().toString())
                         .dateLocal(session.getSessionDate().toString())
                         .turnCount(turnCount)
                         .turnLimit(TURN_LIMIT)
@@ -171,8 +173,8 @@ public class CheckinService implements CheckinUseCase {
         String reason = null;
         String modelVersion = null;
 
-        if (aiResponse != null && aiResponse.getQuestion() != null) {
-            question = aiResponse.getQuestion();
+        if (aiResponse != null && aiResponse.getEffectiveQuestion() != null) {
+            question = aiResponse.getEffectiveQuestion();
             slot = aiResponse.getSlot() != null ? aiResponse.getSlot() : nextSlot;
             type = aiResponse.getType() != null ? aiResponse.getType() : "text";
             inputType = aiResponse.getInputType();
@@ -183,6 +185,17 @@ public class CheckinService implements CheckinUseCase {
         } else {
             question = FALLBACK_QUESTIONS.getOrDefault(nextSlot, "How was your day?");
             slot = nextSlot;
+        }
+
+        // AI가 finish 신호를 보내도 아직 채우지 못한 슬롯이 있으면 계속 질문
+        int filledCountNow = (int) slotStatus.values().stream().filter("filled"::equals).count();
+        if ("finish".equals(type) && filledCountNow < TURN_LIMIT) {
+            question = FALLBACK_QUESTIONS.getOrDefault(nextSlot, "How was your day?");
+            slot = nextSlot;
+            type = "text";
+            inputType = null;
+            choices = null;
+            scale = null;
         }
 
         return CheckinResponse.NextQuestion.builder()
@@ -274,6 +287,7 @@ public class CheckinService implements CheckinUseCase {
                         .userKey(userId.toString())
                         .sessionId(session.getSessionId().toString())
                         .slots(slotsData)
+                        .stylePrefs(Map.of("tone", "warm"))
                         .build()
         );
 
@@ -292,14 +306,7 @@ public class CheckinService implements CheckinUseCase {
                 .build();
         diaryPort.save(diary);
 
-        String selectedAxis = aiResult.getSelectedAxis();
-        if (selectedAxis == null && aiResult.getWellnessScores() != null) {
-            selectedAxis = aiResult.getWellnessScores().entrySet().stream()
-                    .min(Map.Entry.comparingByValue())
-                    .map(Map.Entry::getKey)
-                    .orElse("AXIS_EMOTIONAL");
-        }
-        selectedAxis = normalizeAxisCode(selectedAxis);
+        String selectedAxis = resolveSelectedAxis(aiResult);
 
         DailyInsight insight = new DailyInsight();
         insight.setSessionId(session.getSessionId());
@@ -310,17 +317,30 @@ public class CheckinService implements CheckinUseCase {
         insight.setSelectedAxis(selectedAxis != null ? selectedAxis : "AXIS_EMOTIONAL");
         dailyInsightPort.save(insight);
 
-        feedbackUseCase.generateRecommendation(userId, session.getSessionId());
-
         TodoItem extractedTodo = null;
         if (aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().isHasSchedule()) {
             extractedTodo = new TodoItem();
             extractedTodo.setUserId(userId);
             extractedTodo.setSessionId(session.getSessionId());
             extractedTodo.setContent(aiResult.getTomorrowAction().getContent());
-            extractedTodo.setDueDate(resolveTodoDueDate(session.getSessionDate(), aiResult.getTomorrowAction()));
+            extractedTodo.setDueDate(null);
             extractedTodo.setStatus("pending");
+            extractedTodo.setIsCompleted(false);
             todoItemPort.save(extractedTodo);
+        }
+
+        feedbackUseCase.generateRecommendation(userId, session.getSessionId());
+
+        if (extractedTodo != null) {
+            Recommendation recommendation = recommendationPort.findByUserIdAndSessionId(userId, session.getSessionId())
+                    .stream()
+                    .findFirst()
+                    .orElse(null);
+            if (recommendation != null) {
+                extractedTodo.setActivityId(recommendation.getActivityId());
+                extractedTodo.setRecommendedRecId(recommendation.getRecId());
+                todoItemPort.update(extractedTodo);
+            }
         }
 
         triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
@@ -328,7 +348,6 @@ public class CheckinService implements CheckinUseCase {
         Map<String, Object> tomorrowActionMap = new LinkedHashMap<>();
         if (aiResult.getTomorrowAction() != null) {
             tomorrowActionMap.put("content", aiResult.getTomorrowAction().getContent());
-            tomorrowActionMap.put("scheduledAt", aiResult.getTomorrowAction().getScheduledAt());
             tomorrowActionMap.put("hasSchedule", aiResult.getTomorrowAction().isHasSchedule());
             if (extractedTodo != null) {
                 tomorrowActionMap.put("todoId", extractedTodo.getTodoId());
@@ -403,7 +422,7 @@ public class CheckinService implements CheckinUseCase {
         }
 
         todo.setStatus(request.getRegistered() ? "accepted" : "rejected");
-        todo.setDecisionAt(LocalDateTime.now(KST));
+        todo.setDecisionAt(OffsetDateTime.now(KST));
         todoItemPort.update(todo);
     }
 
@@ -461,22 +480,23 @@ public class CheckinService implements CheckinUseCase {
     }
 
     private LocalDate currentBusinessDate() {
-        LocalDateTime now = LocalDateTime.now(KST);
+        OffsetDateTime now = OffsetDateTime.now(KST);
         return now.toLocalTime().isBefore(BUSINESS_DAY_START)
                 ? now.toLocalDate().minusDays(1)
                 : now.toLocalDate();
     }
 
-    private LocalDateTime resolveTodoDueDate(LocalDate sessionDate, AiResponse.TomorrowAction tomorrowAction) {
-        if (tomorrowAction.getScheduledAt() == null || tomorrowAction.getScheduledAt().isBlank()) {
-            return sessionDate.plusDays(1).atStartOfDay();
+    private String resolveSelectedAxis(AiResponse.DiaryGenerate aiResult) {
+        Map<String, Double> scores = aiResult.getWellnessScores();
+        if (scores == null || scores.isEmpty()) {
+            return normalizeAxisCode(aiResult.getSelectedAxis());
         }
 
-        try {
-            return LocalDateTime.parse(tomorrowAction.getScheduledAt());
-        } catch (DateTimeParseException e) {
-            return sessionDate.plusDays(1).atStartOfDay();
-        }
+        String lowestAxis = scores.entrySet().stream()
+                .min(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .orElse(aiResult.getSelectedAxis());
+        return normalizeAxisCode(lowestAxis);
     }
 
     private String normalizeAxisCode(String axis) {

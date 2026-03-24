@@ -20,11 +20,11 @@ public final class SecurityUtils {
         return userDetails.getUser().getUserId();
     }
 
-    public static String currentUserEmail() {
+    public static String currentUsername() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails userDetails)) {
             throw new BusinessException(ErrorCode.AUTH_UNAUTHORIZED);
         }
-        return userDetails.getUser().getEmail();
+        return userDetails.getUser().getUsername();
     }
 }

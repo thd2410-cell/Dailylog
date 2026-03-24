@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -172,7 +172,7 @@ public class CalendarService implements CalendarUseCase {
     }
 
     private DiaryResponse.EventInfo toEventInfo(TodoItem todoItem) {
-        LocalDateTime dueDate = todoItem.getDueDate();
+        OffsetDateTime dueDate = todoItem.getDueDate();
         String dateLocal = dueDate != null ? dueDate.toLocalDate().toString() : "";
         String startTime = dueDate != null ? dueDate.toLocalTime().format(TIME_FORMATTER) : "";
 

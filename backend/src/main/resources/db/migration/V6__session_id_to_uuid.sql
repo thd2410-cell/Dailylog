@@ -12,9 +12,17 @@ ALTER TABLE daily_insights DROP CONSTRAINT "FK_DAILY_INSIGHTS_SESSION";
 DROP INDEX IF EXISTS idx_conv_messages_session;
 DROP INDEX IF EXISTS idx_diary_session;
 
--- 3. conversation_sessions PK 변경
+-- 3. 자식 테이블 데이터 삭제 (INT→UUID 변환 불가하므로 초기화)
+DELETE FROM conversation_messages;
+DELETE FROM diary;
+DELETE FROM todo_items;
+DELETE FROM recommendations;
+DELETE FROM daily_insights;
+
+-- 4. conversation_sessions PK 변경
 ALTER TABLE conversation_sessions DROP CONSTRAINT "PK_CONVERSATION_SESSIONS";
 ALTER TABLE conversation_sessions ALTER COLUMN session_id DROP DEFAULT;
+DELETE FROM conversation_sessions;
 ALTER TABLE conversation_sessions
     ALTER COLUMN session_id SET DATA TYPE UUID USING gen_random_uuid();
 ALTER TABLE conversation_sessions
@@ -22,38 +30,23 @@ ALTER TABLE conversation_sessions
 ALTER TABLE conversation_sessions
     ADD CONSTRAINT "PK_CONVERSATION_SESSIONS" PRIMARY KEY (session_id);
 
--- 4. 자식 테이블 session_id 컬럼 타입 변경
+-- 5. 자식 테이블 session_id 컬럼 타입 변경 (데이터가 비어있으므로 안전)
 ALTER TABLE conversation_messages
-    ALTER COLUMN session_id SET DATA TYPE UUID USING (
-        SELECT cs.session_id FROM conversation_sessions cs
-        WHERE cs.session_id IS NOT NULL LIMIT 1
-    );
+    ALTER COLUMN session_id SET DATA TYPE UUID USING gen_random_uuid();
 
 ALTER TABLE diary
-    ALTER COLUMN session_id SET DATA TYPE UUID USING (
-        SELECT cs.session_id FROM conversation_sessions cs
-        WHERE cs.session_id IS NOT NULL LIMIT 1
-    );
+    ALTER COLUMN session_id SET DATA TYPE UUID USING gen_random_uuid();
 
 ALTER TABLE todo_items
-    ALTER COLUMN session_id SET DATA TYPE UUID USING (
-        SELECT cs.session_id FROM conversation_sessions cs
-        WHERE cs.session_id IS NOT NULL LIMIT 1
-    );
+    ALTER COLUMN session_id SET DATA TYPE UUID USING gen_random_uuid();
 
 ALTER TABLE recommendations
-    ALTER COLUMN session_id SET DATA TYPE UUID USING (
-        SELECT cs.session_id FROM conversation_sessions cs
-        WHERE cs.session_id IS NOT NULL LIMIT 1
-    );
+    ALTER COLUMN session_id SET DATA TYPE UUID USING gen_random_uuid();
 
 ALTER TABLE daily_insights
-    ALTER COLUMN session_id SET DATA TYPE UUID USING (
-        SELECT cs.session_id FROM conversation_sessions cs
-        WHERE cs.session_id IS NOT NULL LIMIT 1
-    );
+    ALTER COLUMN session_id SET DATA TYPE UUID USING gen_random_uuid();
 
--- 5. FK 제약조건 재생성
+-- 6. FK 제약조건 재생성
 ALTER TABLE conversation_messages
     ADD CONSTRAINT "FK_CONV_MESSAGES_SESSION"
     FOREIGN KEY (session_id) REFERENCES conversation_sessions(session_id);
@@ -74,9 +67,9 @@ ALTER TABLE daily_insights
     ADD CONSTRAINT "FK_DAILY_INSIGHTS_SESSION"
     FOREIGN KEY (session_id) REFERENCES conversation_sessions(session_id);
 
--- 6. 인덱스 재생성
+-- 7. 인덱스 재생성
 CREATE INDEX IF NOT EXISTS idx_conv_messages_session ON conversation_messages(session_id);
 CREATE INDEX IF NOT EXISTS idx_diary_session ON diary(session_id);
 
--- 7. SERIAL 시퀀스 제거 (더 이상 필요 없음)
+-- 8. SERIAL 시퀀스 제거 (더 이상 필요 없음)
 DROP SEQUENCE IF EXISTS conversation_sessions_session_id_seq;

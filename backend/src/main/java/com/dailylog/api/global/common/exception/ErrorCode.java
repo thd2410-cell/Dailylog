@@ -23,6 +23,11 @@ public enum ErrorCode {
     USER_NOT_FOUND("USER_001", "User not found", 404),
     USER_ALREADY_EXISTS("USER_002", "User already exists", 409),
     USER_DISABLED("USER_003", "User disabled", 403),
+    SAME_AS_OLD_PASSWORD("USER_005", "새로운 비밀번호가 현재 비밀번호와 같습니다", 400),
+
+    // Password Reset
+    VERIFYING_CODE_INVALID("AUTH_006", "인증코드가 일치하지 않습니다", 401),
+    INVALID_RESET_TOKEN("AUTH_007", "비밀번호 재설정 토큰이 일치하지 않습니다", 401),
 
     // Checkin
     CHECKIN_SESSION_NOT_FOUND("CHECKIN_001", "Session not found", 404),

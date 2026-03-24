@@ -37,7 +37,6 @@ public class AuthController {
                 .username(request.getUsername())
                 .password(request.getPassword())
                 .nickname(request.getNickname())
-                .name(request.getName())
                 .birthDate(request.getBirthDate() != null ? java.time.LocalDate.parse(request.getBirthDate()) : null)
                 .gender(request.getGender())
                 .job(request.getJob())
@@ -58,7 +57,16 @@ public class AuthController {
     @Operation(summary = "로그아웃")
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> logout() {
+        authService.logout(SecurityUtils.currentUsername());
         return ResponseEntity.ok(ApiResponse.ok(Map.of("ok", true)));
+    }
+
+    @Operation(summary = "토큰 재발급")
+    @PostMapping("/reissue")
+    public ResponseEntity<ApiResponse<AuthResponse.Reissue>> reissue(
+            @RequestBody AuthRequest.Reissue request) {
+        AuthResponse.Reissue result = authService.reissue(request.getRefreshToken());
+        return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
     @Operation(summary = "프로필 조회")
@@ -102,6 +110,30 @@ public class AuthController {
         UUID userId = SecurityUtils.currentUserId();
         authService.deleteAccount(userId);
         return ResponseEntity.ok(ApiResponse.ok(Map.of("ok", true)));
+    }
+
+    @Operation(summary = "비밀번호 재설정 - 인증번호 발송")
+    @PostMapping("/password-reset/request")
+    public ResponseEntity<ApiResponse<Map<String, String>>> sendResetCode(
+            @RequestBody AuthRequest.PasswordResetRequest request) {
+        authService.sendVerifyingCode(request.getEmail());
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("message", "입력하신 이메일로 인증코드를 발송했습니다.")));
+    }
+
+    @Operation(summary = "비밀번호 재설정 - 인증번호 검증")
+    @PostMapping("/password-reset/verify")
+    public ResponseEntity<ApiResponse<AuthResponse.PasswordVerifyResult>> verifyResetCode(
+            @RequestBody AuthRequest.PasswordVerify request) {
+        AuthResponse.PasswordVerifyResult result = authService.verifyCode(request);
+        return ResponseEntity.ok(ApiResponse.ok(result));
+    }
+
+    @Operation(summary = "비밀번호 재설정 - 새 비밀번호 설정")
+    @PatchMapping("/password-reset/confirm")
+    public ResponseEntity<ApiResponse<Map<String, String>>> resetPassword(
+            @RequestBody AuthRequest.PasswordReset request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("message", "비밀번호 재설정 완료")));
     }
 }
 

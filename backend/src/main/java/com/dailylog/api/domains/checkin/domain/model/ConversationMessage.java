@@ -3,7 +3,7 @@ package com.dailylog.api.domains.checkin.domain.model;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Getter
@@ -13,5 +13,5 @@ public class ConversationMessage {
     private UUID sessionId;
     private String role;
     private String content;
-    private LocalDateTime createdAt;
+    private OffsetDateTime createdAt;
 }

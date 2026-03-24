@@ -3,7 +3,7 @@ package com.dailylog.api.domains.diary.adapter.in.web.dto;
 import lombok.Builder;
 import lombok.Getter;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,8 +29,8 @@ public class DiaryResponse {
         private Map<String, Object> tomorrowAction;
         private boolean isArchived;
         private List<PhotoInfo> photos;
-        private LocalDateTime createdAt;
-        private LocalDateTime updatedAt;
+        private OffsetDateTime createdAt;
+        private OffsetDateTime updatedAt;
     }
 
     @Getter @Builder
@@ -43,8 +43,8 @@ public class DiaryResponse {
         private Integer width;
         private Integer height;
         private Long fileSize;
-        private LocalDateTime uploadedAt;
-        private LocalDateTime createdAt;
+        private OffsetDateTime uploadedAt;
+        private OffsetDateTime createdAt;
     }
 
     @Getter @Builder

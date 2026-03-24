@@ -20,11 +20,13 @@ public class EventsController {
     @Operation(summary = "벌크 이벤트 수집 (스텁)")
     @PostMapping("/bulk")
     public ResponseEntity<ApiResponse<Map<String, Object>>> bulkIngest(
-            @RequestBody List<Map<String, Object>> events) {
-        // 추후 요구사항 확정 시 구현
+            @RequestBody Map<String, Object> body) {
+        // events 필드 래핑({events:[...]}) 또는 raw 배열([...]) 양쪽 허용
+        Object eventsField = body.get("events");
+        int count = (eventsField instanceof List<?> list) ? list.size() : 1;
         return ResponseEntity.ok(ApiResponse.ok(Map.of(
                 "inserted", 0,
-                "skipped", events.size()
+                "skipped", count
         )));
     }
 }

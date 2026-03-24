@@ -11,7 +11,6 @@ public class AuthRequest {
         private String username;
         private String password;
         private String nickname;
-        private String name;
         private String birthDate;
         private String gender;
         private String job;
@@ -27,7 +26,6 @@ public class AuthRequest {
     @Getter @Setter
     public static class ProfileUpdate {
         private String nickname;
-        private String name;
         private String gender;
         private String job;
         private String region;
@@ -43,6 +41,29 @@ public class AuthRequest {
     public static class Onboarding {
         private java.util.List<String> purposeCodeIds;
         private java.util.List<String> interestCodeIds;
+    }
+
+    @Getter @Setter
+    public static class Reissue {
+        private String refreshToken;
+    }
+
+    @Getter @Setter
+    public static class PasswordResetRequest {
+        private String email;
+    }
+
+    @Getter @Setter
+    public static class PasswordVerify {
+        private String email;
+        private String verifyingCode;
+    }
+
+    @Getter @Setter
+    public static class PasswordReset {
+        private String email;
+        private String resetToken;
+        private String newPassword;
     }
 }
 

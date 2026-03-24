@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/dailylog
+    username: dailylog
+    password: dailylog
+
+  flyway:
+    url: jdbc:postgresql://localhost:5432/dailylog
+    user: dailylog
+    password: dailylog
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+ai:
+  server:
+    url: http://localhost:8001
+
+jwt:
+  secret: change_me_in_prod_32chars_minimum!!

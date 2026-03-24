@@ -35,7 +35,7 @@ public class SecurityConfig {
     private static final String[] PUBLIC_ENDPOINTS = {
             "/auth/register",
             "/auth/login",
-            "/auth/refresh",
+            "/auth/reissue",
             "/actuator/health",
             "/actuator/prometheus"
     };

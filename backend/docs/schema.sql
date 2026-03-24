@@ -10,7 +10,6 @@ CREATE TABLE "users" (
     "username"      VARCHAR(30)     NOT NULL,
     "password_hash" VARCHAR(255)    NOT NULL,
     "nickname"      VARCHAR(30)     NOT NULL,
-    "name"          VARCHAR(30)     NOT NULL,
     "birth_date"    DATE            NOT NULL,
     "gender"        VARCHAR(10)     NOT NULL,
     "job"           VARCHAR(30)     NULL,

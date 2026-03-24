@@ -59,6 +59,43 @@
         LIMIT #{limit}
     </select>
 
+    <select id="findTopActivityIdsBySegmentAndAxis" resultType="int">
+        SELECT r.activity_id
+        FROM recommendations r
+        JOIN users u ON r.user_id = u.user_id
+        WHERE r.user_id != #{excludeUserId}
+          AND r.selected_axis = #{selectedAxis}
+          AND r.feedback_score IS NOT NULL
+          AND u.gender = #{gender}
+          AND u.birth_date BETWEEN #{birthDateFrom} AND #{birthDateTo}
+        <if test="job != null and job != ''">
+          AND u.job = #{job}
+        </if>
+        GROUP BY r.activity_id
+        ORDER BY AVG(r.feedback_score) DESC, COUNT(*) DESC, MAX(r.created_at) DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findRecentRatedByUserId" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT rec_id, user_id, session_id, selected_axis, source_type,
+               candidate_ids::text AS candidate_ids_json,
+               activity_id, reason_text, feedback_score, is_success, created_at
+        FROM recommendations
+        WHERE user_id = #{userId}
+          AND feedback_score IS NOT NULL
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findRatedByAxis" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT rec_id, user_id, session_id, selected_axis, source_type,
+               candidate_ids::text AS candidate_ids_json,
+               activity_id, reason_text, feedback_score, is_success, created_at
+        FROM recommendations
+        WHERE selected_axis = #{selectedAxis}
+          AND feedback_score IS NOT NULL
+    </select>
+
     <select id="findYesterdayUnrated" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
         SELECT r.rec_id, r.user_id, r.session_id, r.selected_axis, r.source_type,
                r.candidate_ids::text AS candidate_ids_json,

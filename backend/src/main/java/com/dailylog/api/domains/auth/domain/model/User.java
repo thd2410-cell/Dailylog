@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Getter
@@ -21,13 +21,12 @@ public class User {
     private String username;
     private String passwordHash;
     private String nickname;
-    private String name;
     private LocalDate birthDate;
     private String gender;
     private String job;
     private String region;
     private UserRole role;
     private Boolean isActive;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private OffsetDateTime createdAt;
+    private OffsetDateTime updatedAt;
 }

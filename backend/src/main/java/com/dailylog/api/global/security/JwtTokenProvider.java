@@ -87,6 +87,10 @@ public class JwtTokenProvider {
         return getClaims(token).get("userId", String.class);
     }
 
+    public long getRefreshTokenValidity() {
+        return refreshTokenValidity;
+    }
+
     private Claims getClaims(String token) {
         try {
             return Jwts.parser()

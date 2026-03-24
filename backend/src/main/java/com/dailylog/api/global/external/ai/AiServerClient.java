@@ -30,6 +30,7 @@ public class AiServerClient {
 
     private WebClient webClient;
 
+    @SuppressWarnings("removal")
     @PostConstruct
     void init() {
         ObjectMapper snakeCaseMapper = new ObjectMapper()
@@ -57,8 +58,7 @@ public class AiServerClient {
                     .bodyValue(request)
                     .retrieve()
                     .bodyToMono(AiResponse.CheckinNext.class)
-                    .timeout(Duration.ofSeconds(20))
-                    .retryWhen(Retry.backoff(2, Duration.ofSeconds(1)))
+                    .timeout(Duration.ofSeconds(30))
                     .block();
             apiMetrics.recordAiCall("/ai/checkin/next", true, System.currentTimeMillis() - start);
             return result;

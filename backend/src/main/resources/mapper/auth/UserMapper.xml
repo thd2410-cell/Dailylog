@@ -4,7 +4,7 @@
 <mapper namespace="com.dailylog.api.domains.auth.adapter.out.persistence.UserMapper">
 
     <select id="findByEmail" resultType="com.dailylog.api.domains.auth.domain.model.User">
-        SELECT user_id, email, username, password_hash, nickname, name,
+        SELECT user_id, email, username, password_hash, nickname,
                birth_date, gender, job, region, role, is_active,
                created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
         FROM users
@@ -12,7 +12,7 @@
     </select>
 
     <select id="findByUsername" resultType="com.dailylog.api.domains.auth.domain.model.User">
-        SELECT user_id, email, username, password_hash, nickname, name,
+        SELECT user_id, email, username, password_hash, nickname,
                birth_date, gender, job, region, role, is_active,
                created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
         FROM users
@@ -20,7 +20,7 @@
     </select>
 
     <select id="findById" resultType="com.dailylog.api.domains.auth.domain.model.User">
-        SELECT user_id, email, username, password_hash, nickname, name,
+        SELECT user_id, email, username, password_hash, nickname,
                birth_date, gender, job, region, role, is_active,
                created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
         FROM users
@@ -28,16 +28,16 @@
     </select>
 
     <insert id="save" parameterType="com.dailylog.api.domains.auth.domain.model.User">
-        INSERT INTO users (user_id, email, username, password_hash, nickname, name,
+        INSERT INTO users (user_id, email, username, password_hash, nickname,
                           birth_date, gender, job, region, role, is_active)
-        VALUES (#{userId}, #{email}, #{username}, #{passwordHash}, #{nickname}, #{name},
+        VALUES (#{userId}, #{email}, #{username}, #{passwordHash}, #{nickname},
                 #{birthDate}, #{gender}, #{job}, #{region}, #{role}, #{isActive})
     </insert>
 
     <update id="update" parameterType="com.dailylog.api.domains.auth.domain.model.User">
         UPDATE users
         SET email = #{email}, username = #{username}, nickname = #{nickname},
-            name = #{name}, birth_date = #{birthDate}, gender = #{gender},
+            birth_date = #{birthDate}, gender = #{gender},
             job = #{job}, region = #{region}, role = #{role}, is_active = #{isActive}
         WHERE user_id = #{userId}
     </update>
@@ -48,7 +48,7 @@
 
     <update id="updateProfile">
         UPDATE users
-        SET nickname = #{nickname}, name = #{name}, gender = #{gender},
+        SET nickname = #{nickname}, gender = #{gender},
             job = #{job}, region = #{region}, updated_at = CURRENT_TIMESTAMP
         WHERE user_id = #{userId}
     </update>

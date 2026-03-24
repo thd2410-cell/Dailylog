@@ -8,7 +8,7 @@ public class FeedbackResponse {
 
     @Getter
     @Builder
-    @Schema(description = "오늘 추천 응답")
+    @Schema(description = "오늘 개인화 추천 응답")
     public static class TodayRecommendation {
         @Schema(description = "추천 ID", example = "21")
         private Integer recId;
@@ -22,10 +22,13 @@ public class FeedbackResponse {
         @Schema(description = "추천 활동 설명", example = "5분 동안 목과 어깨를 풀어보세요.")
         private String description;
 
-        @Schema(description = "오늘 대표 부족 축", example = "AXIS_PHYSICAL")
+        @Schema(description = "오늘 추천의 기준이 된 축", example = "AXIS_PHYSICAL")
         private String selectedAxis;
 
-        @Schema(description = "추천 이유 문구", example = "오늘의 부족 축을 보완하기 위해 가벼운 스트레칭을 추천합니다.")
+        @Schema(
+                description = "추천 이유 문구. 축 보완, 과거 유사 상황, 최근 선호 패턴 등을 반영해 생성됩니다.",
+                example = "과거 비슷한 날의 반응을 참고해 가벼운 스트레칭을 추천합니다."
+        )
         private String reasonText;
     }
 
