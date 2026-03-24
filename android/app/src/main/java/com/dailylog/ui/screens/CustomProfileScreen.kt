@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,6 +80,7 @@ fun CustomProfileScreen(
     dashboard: ProfileDashboardData,
     updating: Boolean,
     onOpenEdit: () -> Unit,
+    onLogout: () -> Unit,
     onToggleWeeklyFilter: (String) -> Unit,
     onToggleMonthlyFilter: (String) -> Unit,
     onPrevWeek: () -> Unit,
@@ -102,6 +105,32 @@ fun CustomProfileScreen(
                 .size(72.dp)
                 .clickable(onClick = onBack),
         )
+        Box(
+            modifier = Modifier
+                .zIndex(3f)
+                .align(Alignment.TopEnd)
+                .padding(top = 28.dp, end = 20.dp)
+                .background(
+                    color = Color(0xFFF9F2E4),
+                    shape = RoundedCornerShape(18.dp),
+                )
+                .border(
+                    width = 2.dp,
+                    color = Color(0xFFB88454),
+                    shape = RoundedCornerShape(18.dp),
+                )
+                .clickable(onClick = onLogout)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Text(
+                text = "로그아웃",
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                ),
+                color = Color(0xFF4A3418),
+            )
+        }
         when (profileState) {
             is ProfileUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Color(0xFFE5B84F))
@@ -682,6 +711,7 @@ private fun CustomProfileScreenPreview() {
         dashboard = PreviewDashboard,
         updating = false,
         onOpenEdit = {},
+        onLogout = {},
         onToggleWeeklyFilter = {},
         onToggleMonthlyFilter = {},
         onPrevWeek = {},

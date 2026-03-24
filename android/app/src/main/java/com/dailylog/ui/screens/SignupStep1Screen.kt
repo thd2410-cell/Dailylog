@@ -180,7 +180,7 @@ private fun SignupStep1Stage(
             value = idValue,
             onValueChange = onIdChange,
             placeholder = "ID를 입력해주세요",
-            keyboardType = KeyboardType.Email,
+            keyboardType = KeyboardType.Ascii,
             imeAction = ImeAction.Next,
             modifier = Modifier
                 .offset(x = sx(48f), y = sy(217f) - paperContentOffsetY)
@@ -195,7 +195,7 @@ private fun SignupStep1Stage(
             value = passwordValue,
             onValueChange = onPasswordChange,
             placeholder = "비밀번호를 입력해주세요",
-            keyboardType = KeyboardType.Password,
+            keyboardType = KeyboardType.Ascii,
             imeAction = ImeAction.Next,
             modifier = Modifier
                 .offset(x = sx(48f), y = sy(326f) - paperContentOffsetY)
@@ -211,7 +211,7 @@ private fun SignupStep1Stage(
             value = passwordConfirmValue,
             onValueChange = onPasswordConfirmChange,
             placeholder = "비밀번호를 다시 입력해주세요",
-            keyboardType = KeyboardType.Password,
+            keyboardType = KeyboardType.Ascii,
             imeAction = ImeAction.Next,
             modifier = Modifier
                 .offset(x = sx(48f), y = sy(436f) - paperContentOffsetY)

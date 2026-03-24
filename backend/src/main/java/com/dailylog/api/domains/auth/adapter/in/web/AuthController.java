@@ -7,6 +7,8 @@ import com.dailylog.api.domains.auth.application.port.in.RegisterUserUseCase;
 import com.dailylog.api.domains.auth.application.port.in.command.RegisterUserCommand;
 import com.dailylog.api.domains.auth.application.service.AuthService;
 import com.dailylog.api.global.common.dto.ApiResponse;
+import com.dailylog.api.global.common.exception.BusinessException;
+import com.dailylog.api.global.common.exception.ErrorCode;
 import com.dailylog.api.global.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,6 +19,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 import java.util.UUID;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
 @Tag(name = "Auth", description = "인증/사용자 API")
 @RestController
@@ -32,18 +36,42 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthResponse.Register>> register(
             @RequestBody AuthRequest.Register request) {
+        LocalDate birthDate = parseRequiredBirthDate(request.getBirthDate());
         RegisterUserCommand command = RegisterUserCommand.builder()
-                .email(request.getEmail())
-                .username(request.getUsername())
-                .password(request.getPassword())
-                .nickname(request.getNickname())
-                .birthDate(request.getBirthDate() != null ? java.time.LocalDate.parse(request.getBirthDate()) : null)
-                .gender(request.getGender())
-                .job(request.getJob())
-                .region(request.getRegion())
+                .email(requireText(request.getEmail(), "이메일은 필수입니다."))
+                .username(requireText(request.getUsername(), "아이디는 필수입니다."))
+                .password(requireText(request.getPassword(), "비밀번호는 필수입니다."))
+                .nickname(requireText(request.getNickname(), "닉네임은 필수입니다."))
+                .birthDate(birthDate)
+                .gender(requireText(request.getGender(), "성별은 필수입니다."))
+                .job(blankToNull(request.getJob()))
+                .region(blankToNull(request.getRegion()))
                 .build();
         AuthResponse.Register result = registerUserUseCase.register(command);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(result));
+    }
+
+    private static String requireText(String value, String message) {
+        if (value == null || value.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, message);
+        }
+        return value.trim();
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private static LocalDate parseRequiredBirthDate(String birthDate) {
+        String raw = requireText(birthDate, "생년월일은 필수입니다.");
+        try {
+            return LocalDate.parse(raw);
+        } catch (DateTimeParseException e) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "생년월일 형식이 올바르지 않습니다. (YYYY-MM-DD)");
+        }
     }
 
     @Operation(summary = "로그인")
@@ -136,4 +164,3 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.ok(Map.of("message", "비밀번호 재설정 완료")));
     }
 }
-

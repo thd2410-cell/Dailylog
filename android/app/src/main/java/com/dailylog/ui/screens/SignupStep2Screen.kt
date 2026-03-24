@@ -36,9 +36,13 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -54,6 +58,36 @@ import com.dailylog.ui.components.fontScale
 
 private const val SignupStep2WidthPx = 380f
 private const val SignupStep2HeightPx = 760f
+
+private object SignupStep2BirthDateVisualTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val digits = text.text.filter(Char::isDigit).take(8)
+        val formatted = buildString {
+            digits.forEachIndexed { index, c ->
+                append(c)
+                if ((index == 3 || index == 5) && index != digits.lastIndex) {
+                    append('-')
+                }
+            }
+        }
+        val offsetMapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int = when {
+                offset <= 4 -> offset
+                offset <= 6 -> offset + 1
+                offset <= 8 -> offset + 2
+                else -> formatted.length
+            }
+
+            override fun transformedToOriginal(offset: Int): Int = when {
+                offset <= 4 -> offset
+                offset <= 7 -> offset - 1
+                offset <= 10 -> offset - 2
+                else -> digits.length
+            }.coerceIn(0, digits.length)
+        }
+        return TransformedText(AnnotatedString(formatted), offsetMapping)
+    }
+}
 
 @Composable
 fun SignupStep2Screen(
@@ -133,6 +167,8 @@ private fun SignupStep2Stage(
 
     fun sx(value: Float): Dp = stageWidth * (value / SignupStep2WidthPx)
     fun sy(value: Float): Dp = stageHeight * (value / SignupStep2HeightPx)
+    val pencilWidth = sx(118f)
+    val pencilHeight = sx(177f)
     val paperContentOffsetY = sy(30f)
 
     Box(
@@ -176,12 +212,12 @@ private fun SignupStep2Stage(
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
-                .offset(x = sx(6f), y = sy(404f) - paperContentOffsetY)
-                .width(sx(149.5f))
-                .height(sx(224.25f))
+                .offset(x = stageWidth - pencilWidth - sx(42f), y = sy(105f) - paperContentOffsetY)
+                .width(pencilWidth)
+                .height(pencilHeight)
                 .zIndex(0.1f)
                 .graphicsLayer {
-                    rotationZ = -12f
+                    rotationZ = -72f
                 },
         )
 
@@ -190,7 +226,7 @@ private fun SignupStep2Stage(
             value = emailValue,
             onValueChange = onEmailChange,
             placeholder = "이메일을 입력해주세요",
-            keyboardType = KeyboardType.Email,
+            keyboardType = KeyboardType.Ascii,
             imeAction = ImeAction.Next,
             modifier = Modifier
                 .offset(x = sx(48f), y = sy(219f) - paperContentOffsetY)
@@ -420,6 +456,7 @@ private fun BirthAndGenderField(
                     keyboardType = KeyboardType.Number,
                     imeAction = ImeAction.Next,
                 ),
+                visualTransformation = SignupStep2BirthDateVisualTransformation,
                 cursorBrush = SolidColor(Color(0xFF19140E)),
                 modifier = Modifier.fillMaxWidth(),
                 decorationBox = { innerTextField ->

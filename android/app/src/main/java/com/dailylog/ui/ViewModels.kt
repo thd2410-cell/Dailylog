@@ -91,6 +91,7 @@ class AuthViewModel(
     private fun parseError(e: Exception, fallback: String): String {
         val msg = e.message ?: fallback
         return when {
+            "AUTH_DUPLICATE_USERNAME" in msg || "Username already exists" in msg -> "사용이 불가능한 아이디입니다."
             "409" in msg || "USER_ALREADY_EXISTS" in msg || "User already exists" in msg -> "이미 사용 중인 이메일입니다."
             "401" in msg || "invalid_credentials" in msg      -> "아이디 또는 비밀번호가 올바르지 않습니다."
             "400" in msg                                       -> msg

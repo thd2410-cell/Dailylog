@@ -29,6 +29,18 @@ private fun formatBirthDateForServer(value: String): String? {
     return "${digits.substring(0, 4)}-${digits.substring(4, 6)}-${digits.substring(6, 8)}"
 }
 
+private fun normalizePasswordForSubmit(value: String): String =
+    value.filterNot(Char::isWhitespace)
+
+private fun normalizeBirthDateInput(value: String): String =
+    value.filter(Char::isDigit).take(8)
+
+private fun normalizeEmailInput(value: String): String =
+    value.trim()
+
+private fun isAsciiOnly(value: String): Boolean =
+    value.all { it.code in 32..126 }
+
 private val EmailRegex = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")
 
 @Composable
@@ -63,7 +75,12 @@ fun CustomLoginScreen(
         statusMessage = statusMessageState.value,
         onIdChange = { usernameState.value = it },
         onPasswordChange = { passwordState.value = it },
-        onLogin = { onLogin(usernameState.value.trim(), passwordState.value) },
+        onLogin = {
+            onLogin(
+                usernameState.value.trim(),
+                normalizePasswordForSubmit(passwordState.value),
+            )
+        },
         onGoSignup = onRegister,
         onForgotPassword = onForgotPassword,
     )
@@ -181,13 +198,17 @@ fun CustomRegisterScreen(
             onNameChange = { nicknameState.value = it; clearError() },
             onPrev = onBack,
             onNext = {
+                val normalizedPassword = normalizePasswordForSubmit(passwordState.value)
+                val normalizedPasswordConfirm = normalizePasswordForSubmit(passwordConfirmState.value)
                 localErrorState.value = when {
                     usernameState.value.isBlank() || passwordState.value.isBlank() || passwordConfirmState.value.isBlank() || nicknameState.value.isBlank() -> "모든 항목을 입력해 주세요."
+                    !isAsciiOnly(usernameState.value.trim()) -> "아이디 형식이 올바르지 않습니다."
+                    !isAsciiOnly(passwordState.value) || !isAsciiOnly(passwordConfirmState.value) -> "비밀번호 형식이 올바르지 않습니다."
                     usernameState.value.length < 3 -> "아이디는 3자 이상이어야 합니다."
                     usernameState.value.trim().length > 30 -> "아이디는 30자 이하여야 합니다."
                     nicknameState.value.trim().length > 30 -> "닉네임은 30자 이하여야 합니다."
-                    passwordState.value.length < 6 -> "비밀번호는 6자 이상이어야 합니다."
-                    passwordState.value != passwordConfirmState.value -> "비밀번호 확인이 일치하지 않습니다."
+                    normalizedPassword.length < 6 -> "비밀번호는 6자 이상이어야 합니다."
+                    normalizedPassword != normalizedPasswordConfirm -> "비밀번호 확인이 일치하지 않습니다."
                     else -> ""
                 }
                 if (localErrorState.value.isBlank()) stepState.intValue = 1
@@ -203,8 +224,11 @@ fun CustomRegisterScreen(
             regionValue = regionState.value,
             isLoading = state is AuthUiState.Loading,
             statusMessage = statusMessage,
-            onEmailChange = { emailState.value = it; clearError() },
-            onBirthDateChange = { birthDateState.value = it; clearError() },
+            onEmailChange = {
+                emailState.value = normalizeEmailInput(it)
+                clearError()
+            },
+            onBirthDateChange = { birthDateState.value = normalizeBirthDateInput(it); clearError() },
             onGenderChange = { genderState.value = it; clearError() },
             onJobChange = { jobState.value = it; clearError() },
             onRegionChange = { regionState.value = it; clearError() },
@@ -212,10 +236,11 @@ fun CustomRegisterScreen(
             onNext = {
                 localErrorState.value = when {
                     emailState.value.isBlank() -> "이메일을 입력해주세요."
+                    !isAsciiOnly(emailState.value.trim()) -> "이메일 형식이 올바르지 않습니다."
                     !EmailRegex.matches(emailState.value.trim()) -> "이메일 형식이 올바르지 않습니다."
                     emailState.value.trim().length > 30 -> "이메일은 30자 이하여야 합니다."
                     birthDateState.value.isBlank() -> "생년월일을 입력해주세요."
-                    !birthDateState.value.matches(Regex("\\d{8}")) -> "생년월일이 유효하지 않습니다."
+                    birthDateState.value.length != 8 -> "생년월일 8자리를 입력해주세요."
                     genderState.value.isBlank() -> "성별을 선택해주세요."
                     jobState.value.trim().length > 30 -> "직업은 30자 이하여야 합니다."
                     regionState.value.trim().length > 100 -> "지역은 100자 이하여야 합니다."
@@ -292,7 +317,7 @@ fun CustomRegisterScreen(
                         RegisterReq(
                             username = usernameState.value.trim(),
                             email = emailState.value.trim(),
-                            password = passwordState.value,
+                            password = normalizePasswordForSubmit(passwordState.value),
                             nickname = nicknameState.value.trim(),
                             birthDate = formatBirthDateForServer(birthDateState.value),
                             gender = displayGenderToServer(genderState.value),

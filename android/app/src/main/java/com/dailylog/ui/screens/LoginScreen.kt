@@ -188,7 +188,7 @@ fun LoginScreen(
             textSize = ssp(24f, 19.2f, 26.4f),
             borderWidth = sx(4f).coerceAtLeast(2.dp),
             cornerRadius = sx(9f),
-            keyboardType = KeyboardType.Text,
+            keyboardType = KeyboardType.Ascii,
             contentPaddingHorizontal = sx(14f).coerceAtLeast(10.dp),
             modifier = Modifier
                 .zIndex(1f)
@@ -212,7 +212,7 @@ fun LoginScreen(
                 textSize = ssp(24f, 19.2f, 26.4f),
                 borderWidth = sx(4f).coerceAtLeast(2.dp),
                 cornerRadius = sx(9f),
-                keyboardType = KeyboardType.Password,
+                keyboardType = KeyboardType.Ascii,
                 contentPaddingHorizontal = sx(12f).coerceAtLeast(10.dp),
                 modifier = Modifier
                     .width(sx(322f))
@@ -316,4 +316,3 @@ private fun LoginScreenActualPreview() {
         )
     }
 }
-

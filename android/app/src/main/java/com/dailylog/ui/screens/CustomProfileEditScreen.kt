@@ -94,7 +94,6 @@ fun CustomProfileEditScreen(
     updating: Boolean,
     onSaveProfile: (String?, String?, String?) -> Unit,
     onChangePassword: (String, String, (Boolean, String) -> Unit) -> Unit,
-    onLogout: (onDone: (Boolean) -> Unit) -> Unit,
     onDeleteAccount: (onDone: (Boolean) -> Unit) -> Unit,
     onBack: () -> Unit,
     initialPage: Int = 0,
@@ -131,7 +130,6 @@ fun CustomProfileEditScreen(
             updating = updating,
             onSaveProfile = onSaveProfile,
             onChangePassword = onChangePassword,
-            onLogout = onLogout,
             onDeleteAccount = onDeleteAccount,
             onBack = onBack,
             initialPage = initialPage,
@@ -145,7 +143,6 @@ private fun CustomProfileEditContent(
     updating: Boolean,
     onSaveProfile: (String?, String?, String?) -> Unit,
     onChangePassword: (String, String, (Boolean, String) -> Unit) -> Unit,
-    onLogout: (onDone: (Boolean) -> Unit) -> Unit,
     onDeleteAccount: (onDone: (Boolean) -> Unit) -> Unit,
     onBack: () -> Unit,
     initialPage: Int,
@@ -157,7 +154,6 @@ private fun CustomProfileEditContent(
     var newPassword by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
     var showMessage by remember { mutableStateOf<String?>(null) }
-    var showLogoutConfirm by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val showSavedMessage = { showMessage = "프로필 정보를 저장했어요." }
     val showEmptyPasswordMessage = { showMessage = "새 비밀번호를 입력해 주세요." }
@@ -177,31 +173,6 @@ private fun CustomProfileEditContent(
         ProfileEditMessageDialog(
             message = msg,
             onDismiss = dismissMessage,
-        )
-    }
-
-    if (showLogoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showLogoutConfirm = false },
-            title = { Text("로그아웃", fontFamily = AppBodyFamily) },
-            text = { Text("로그아웃 하시겠습니까?", fontFamily = AppBodyFamily) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showLogoutConfirm = false
-                        onLogout { ok ->
-                            if (ok) onBack() else showMessageText("로그아웃에 실패했어요.")
-                        }
-                    },
-                ) {
-                    Text("로그아웃", fontFamily = AppBodyFamily)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) {
-                    Text("취소", fontFamily = AppBodyFamily)
-                }
-            },
         )
     }
 
@@ -295,7 +266,6 @@ private fun CustomProfileEditContent(
                             }
                         }
                     },
-                    onRequestLogout = { showLogoutConfirm = true },
                     onRequestDeleteAccount = { showDeleteConfirm = true },
                     onPrev = goToFirstPage,
                     sx = ::sx,
@@ -344,7 +314,6 @@ private fun CustomProfileEditPageOnePreview() {
         updating = false,
         onSaveProfile = { _, _, _ -> },
         onChangePassword = { _, _, onDone -> onDone(true, "") },
-        onLogout = { done -> done(true) },
         onDeleteAccount = { done -> done(false) },
         onBack = {},
         initialPage = 0,
@@ -361,7 +330,6 @@ private fun CustomProfileEditPageTwoPreview() {
         updating = false,
         onSaveProfile = { _, _, _ -> },
         onChangePassword = { _, _, onDone -> onDone(true, "") },
-        onLogout = { done -> done(true) },
         onDeleteAccount = { done -> done(false) },
         onBack = {},
         initialPage = 1,
@@ -483,7 +451,6 @@ private fun ProfileEditPageTwoOverlay(
     onNewPasswordChange: (String) -> Unit,
     onConfirmPasswordChange: (String) -> Unit,
     onChangePassword: () -> Unit,
-    onRequestLogout: () -> Unit,
     onRequestDeleteAccount: () -> Unit,
     onPrev: () -> Unit,
     sx: (Float) -> androidx.compose.ui.unit.Dp,
@@ -668,17 +635,10 @@ private fun ProfileEditPageTwoOverlay(
     Row(
         modifier = Modifier
             .offset(x = dx(67f), y = dy(578f))
-            .width(sx(214f)),
-        horizontalArrangement = Arrangement.spacedBy(sx(22f)),
+            .width(sx(98f)),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ActionButton(
-            modifier = Modifier
-                .width(sx(98f))
-                .height(sy(38f)),
-            label = "로그아웃",
-            onClick = onRequestLogout,
-        )
         DangerActionButton(
             modifier = Modifier
                 .width(sx(98f))

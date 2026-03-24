@@ -26,8 +26,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,6 +102,7 @@ import com.dailylog.ui.screens.DiaryWriteScreen
 import com.dailylog.ui.screens.MainRoomHomeScreen
 import com.dailylog.ui.screens.MainRoomTutorialScreen
 import com.dailylog.ui.screens.RecommendationRatingDialog
+import com.dailylog.ui.screens.SignupStep2EmailVerificationScreen
 import com.dailylog.ui.components.SignupStatusPopup
 import com.dailylog.ui.components.AppBodyFamily
 import com.dailylog.util.SttManager
@@ -106,6 +110,7 @@ import com.dailylog.util.TtsManager
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.delay
+import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
 
@@ -287,7 +292,7 @@ private fun DailyLogLoadingScreen(
 private enum class AppScreen {
     SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING, DEV_HUB,
     HOME, HOME_TUTORIAL, CHECKIN, DIARY, DIARY_EDIT, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR,
-    PROFILE, PROFILE_EDIT, INSIGHT_GRAPH,
+    PROFILE, PROFILE_EDIT, INSIGHT_GRAPH, SIGNUP_STEP2_EMAIL_PREVIEW,
 }
 
 private data class AppDependencies(
@@ -393,6 +398,20 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
     var screen by remember { mutableStateOf(initialScreen) }
     var userId by remember { mutableStateOf<String?>(null) }
     var pendingOnboardingPurpose by remember { mutableStateOf<String?>(null) }
+    val token by dependencies.sessionRepository.tokenFlow().collectAsStateWithLifecycle()
+    var previewEmail by rememberSaveable { mutableStateOf("") }
+    var previewVerificationCode by rememberSaveable { mutableStateOf("") }
+    var previewBirthDate by rememberSaveable { mutableStateOf("") }
+    var previewGender by rememberSaveable { mutableStateOf("남") }
+    var previewJob by rememberSaveable { mutableStateOf("") }
+    var previewRegion by rememberSaveable { mutableStateOf("") }
+    var previewEmailCode by rememberSaveable { mutableStateOf("") }
+    var previewVerificationVisible by rememberSaveable { mutableStateOf(false) }
+    var previewEmailVerified by rememberSaveable { mutableStateOf(false) }
+    var previewSending by rememberSaveable { mutableStateOf(false) }
+    var previewStatusMessage by rememberSaveable { mutableStateOf("") }
+    var previewCooldownSeconds by rememberSaveable { mutableIntStateOf(0) }
+    var previewLastActionAt by rememberSaveable { mutableLongStateOf(0L) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -406,6 +425,15 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
         return
     }
 
+    LaunchedEffect(token) {
+        if (token.isNullOrBlank()) {
+            userId = null
+            if (screen !in listOf(AppScreen.LOGIN, AppScreen.REGISTER, AppScreen.FORGOT_PASSWORD)) {
+                screen = AppScreen.LOGIN
+            }
+        }
+    }
+
     val authVm: AuthViewModel = viewModel(factory = dependencies.authFactory)
     val authState by authVm.state.collectAsStateWithLifecycle()
 
@@ -415,6 +443,27 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
             authVm.resetState()
             screen = AppScreen.HOME
         }
+    }
+
+    LaunchedEffect(previewCooldownSeconds) {
+        if (previewCooldownSeconds <= 0) return@LaunchedEffect
+        delay(1000)
+        if (previewCooldownSeconds > 0) {
+            previewCooldownSeconds -= 1
+        }
+    }
+
+    LaunchedEffect(previewSending) {
+        if (!previewSending) return@LaunchedEffect
+        delay(600)
+        val code = Random.nextInt(100000, 999999).toString()
+        previewEmailCode = code
+        previewVerificationCode = ""
+        previewVerificationVisible = true
+        previewEmailVerified = false
+        previewCooldownSeconds = 15
+        previewSending = false
+        previewStatusMessage = "인증번호가 전송되었습니다. 테스트 코드: $code"
     }
 
     when (screen) {
@@ -476,10 +525,75 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
                 DevHubDestination("프로필") { screen = AppScreen.PROFILE },
                 DevHubDestination("로딩") { screen = AppScreen.SPLASH },
                 DevHubDestination("로그인") { screen = AppScreen.LOGIN },
+                DevHubDestination("회원가입2 인증") { screen = AppScreen.SIGNUP_STEP2_EMAIL_PREVIEW },
             )
         )
 
         AppScreen.SPLASH -> Unit
+
+        AppScreen.SIGNUP_STEP2_EMAIL_PREVIEW -> SignupStep2EmailVerificationScreen(
+            emailValue = previewEmail,
+            emailVerificationValue = previewVerificationCode,
+            birthDateValue = previewBirthDate,
+            gender = previewGender,
+            jobValue = previewJob,
+            regionValue = previewRegion,
+            isLoading = false,
+            isEmailSending = previewSending,
+            isEmailVerified = previewEmailVerified,
+            isEmailVerificationVisible = previewVerificationVisible,
+            emailCooldownSeconds = previewCooldownSeconds,
+            statusMessage = previewStatusMessage,
+            onEmailChange = {
+                previewEmail = it.trim()
+                previewEmailCode = ""
+                previewVerificationCode = ""
+                previewVerificationVisible = false
+                previewEmailVerified = false
+                previewCooldownSeconds = 0
+                previewStatusMessage = ""
+            },
+            onEmailVerificationChange = {
+                previewVerificationCode = it.filter(Char::isDigit).take(6)
+                previewStatusMessage = ""
+            },
+            onBirthDateChange = { previewBirthDate = it.filter(Char::isDigit).take(8) },
+            onGenderChange = { previewGender = it },
+            onJobChange = { previewJob = it },
+            onRegionChange = { previewRegion = it },
+            onSendVerification = {
+                val now = System.currentTimeMillis()
+                val email = previewEmail.trim()
+                when {
+                    previewSending -> Unit
+                    previewCooldownSeconds > 0 -> Unit
+                    now - previewLastActionAt < 800L -> Unit
+                    email.isBlank() -> previewStatusMessage = "이메일을 입력해주세요."
+                    !Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$").matches(email) -> previewStatusMessage = "이메일 형식이 올바르지 않습니다."
+                    email.length > 30 -> previewStatusMessage = "이메일은 30자 이하여야 합니다."
+                    else -> {
+                        previewLastActionAt = now
+                        previewSending = true
+                    }
+                }
+            },
+            onConfirmVerification = {
+                previewStatusMessage = when {
+                    !previewVerificationVisible -> "먼저 인증하기를 눌러주세요."
+                    previewVerificationCode.length != 6 -> "인증번호 6자리를 입력해주세요."
+                    previewEmailCode.isBlank() -> "인증번호를 다시 전송해주세요."
+                    previewVerificationCode != previewEmailCode -> "인증번호가 일치하지 않습니다."
+                    else -> {
+                        previewEmailVerified = true
+                        "이메일 인증이 완료되었습니다."
+                    }
+                }
+            },
+            onBackToHub = { screen = AppScreen.DEV_HUB },
+            onPrev = {},
+            onNext = {},
+            onStatusDismiss = { previewStatusMessage = "" },
+        )
 
         else -> MainContent(
             screen = screen,
@@ -787,6 +901,10 @@ private fun MainContent(
             dashboard = profileDashboard,
             updating = updating,
             onOpenEdit = { onScreen(AppScreen.PROFILE_EDIT) },
+            onLogout = {
+                dependencies.sessionRepository.clearSession()
+                onScreen(AppScreen.LOGIN)
+            },
             onToggleWeeklyFilter = { key -> profileVm.toggleWeeklyFilter(key) },
             onToggleMonthlyFilter = { key -> profileVm.toggleMonthlyFilter(key) },
             onPrevWeek = { profileVm.prevWeek() },
@@ -804,11 +922,6 @@ private fun MainContent(
             },
             onChangePassword = { cur, new, onDone ->
                 profileVm.changePassword(cur, new, onDone)
-            },
-            onLogout = { onDone ->
-                dependencies.sessionRepository.clearSession()
-                onDone(true)
-                onScreen(AppScreen.LOGIN)
             },
             onDeleteAccount = { onDone ->
                 profileVm.deleteAccount { ok ->

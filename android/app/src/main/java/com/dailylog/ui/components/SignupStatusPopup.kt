@@ -1,6 +1,7 @@
 package com.dailylog.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -42,7 +43,8 @@ fun SignupStatusPopup(
             modifier = Modifier
                 .width(width)
                 .aspectRatio(527f / 200f)
-                .zIndex(3f),
+                .zIndex(3f)
+                .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center,
         ) {
             Image(

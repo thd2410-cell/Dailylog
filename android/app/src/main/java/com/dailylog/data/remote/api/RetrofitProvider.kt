@@ -40,6 +40,15 @@ object RetrofitProvider {
             chain.proceed(request)
         }
 
+        val unauthorizedInterceptor = Interceptor { chain ->
+            val response = chain.proceed(chain.request())
+            if (response.code == 401 && !sessionStore.token().isNullOrBlank()) {
+                sessionStore.clear()
+                invalidate()
+            }
+            response
+        }
+
         val logging = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC
                     else HttpLoggingInterceptor.Level.NONE
@@ -50,6 +59,7 @@ object RetrofitProvider {
             .readTimeout(60, TimeUnit.SECONDS)  // AI 응답 대기 여유
             .writeTimeout(30, TimeUnit.SECONDS)
             .addInterceptor(authInterceptor)
+            .addInterceptor(unauthorizedInterceptor)
             .addInterceptor(logging)
             .build()
 

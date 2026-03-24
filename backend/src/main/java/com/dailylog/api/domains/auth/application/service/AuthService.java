@@ -73,6 +73,8 @@ public class AuthService implements LoginUseCase, RegisterUserUseCase, LoadUserQ
     public AuthResponse.Register register(RegisterUserCommand command) {
         loadUserPort.findByEmail(command.getEmail())
                 .ifPresent(u -> { throw new BusinessException(ErrorCode.USER_ALREADY_EXISTS); });
+        loadUserPort.findByUsername(command.getUsername())
+                .ifPresent(u -> { throw new BusinessException(ErrorCode.AUTH_DUPLICATE_USERNAME); });
 
         User user = User.builder()
                 .userId(UUID.randomUUID())
@@ -316,4 +318,3 @@ public class AuthService implements LoginUseCase, RegisterUserUseCase, LoadUserQ
         return String.valueOf(java.util.concurrent.ThreadLocalRandom.current().nextInt(100000, 1000000));
     }
 }
-

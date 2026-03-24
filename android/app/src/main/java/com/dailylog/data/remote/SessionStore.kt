@@ -1,6 +1,9 @@
 package com.dailylog.data.remote
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
@@ -15,6 +18,10 @@ class SessionStore(context: Context) {
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
     )
 
+    init {
+        syncState()
+    }
+
     fun token(): String?          = prefs.getString(KEY_TOKEN, null)
     fun userId(): String?         = prefs.getString(KEY_USER_ID, null)
     fun nickname(): String?       = prefs.getString(KEY_NICKNAME, null)
@@ -23,6 +30,7 @@ class SessionStore(context: Context) {
 
     fun saveSession(userId: String, token: String) {
         prefs.edit().putString(KEY_USER_ID, userId).putString(KEY_TOKEN, token).apply()
+        syncState()
     }
 
     fun saveProfile(nickname: String) {
@@ -39,9 +47,17 @@ class SessionStore(context: Context) {
 
     fun clear() {
         prefs.edit().clear().apply()
+        syncState()
+    }
+
+    fun tokenFlow(): StateFlow<String?> = tokenState.asStateFlow()
+
+    private fun syncState() {
+        tokenState.value = token()
     }
 
     companion object {
+        private val tokenState = MutableStateFlow<String?>(null)
         private const val KEY_TOKEN           = "token"
         private const val KEY_USER_ID         = "user_id"
         private const val KEY_NICKNAME        = "nickname"
