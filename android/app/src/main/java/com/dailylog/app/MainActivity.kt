@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dailylog.data.remote.SessionStore
 import com.dailylog.data.remote.api.RetrofitProvider
+import com.dailylog.data.remote.dto.DiaryPhotoRes
 import com.dailylog.data.remote.dto.DiaryEntryRes
 import com.dailylog.R
 import com.dailylog.data.repository.AuthRepository
@@ -237,10 +238,10 @@ private fun DailyLogLoadingScreen(
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 51.sp,
+                    fontSize = 76.5.sp,
                 ),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.padding(bottom = 12.dp),
             )
 
             if (frames.isNotEmpty()) {
@@ -248,14 +249,14 @@ private fun DailyLogLoadingScreen(
                     painter = painterResource(id = frames[frameIndex]),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(250.dp),
+                    modifier = Modifier.size(375.dp),
                 )
             } else {
                 Image(
                     painter = painterResource(id = R.drawable.cat),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(220.dp),
+                    modifier = Modifier.size(330.dp),
                 )
             }
 
@@ -265,12 +266,12 @@ private fun DailyLogLoadingScreen(
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 28.sp,
+                    fontSize = 42.sp,
                 ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .offset(y = (-28).dp)
-                    .width(160.dp),
+                    .offset(y = (-42).dp)
+                    .width(240.dp),
             )
         }
 
@@ -292,7 +293,37 @@ private fun DailyLogLoadingScreen(
 private enum class AppScreen {
     SPLASH, LOGIN, REGISTER, FORGOT_PASSWORD, ONBOARDING, DEV_HUB,
     HOME, HOME_TUTORIAL, CHECKIN, DIARY, DIARY_EDIT, DIARY_WRITE, DIARY_RESULT, FEEDBACK, CALENDAR,
-    PROFILE, PROFILE_EDIT, INSIGHT_GRAPH, SIGNUP_STEP2_EMAIL_PREVIEW,
+    PROFILE, PROFILE_EDIT, INSIGHT_GRAPH, SIGNUP_STEP2_EMAIL_PREVIEW, DIARY_MOCK, DIARY_EDIT_MOCK,
+}
+
+private fun devHubDiaryMockEntry(): DiaryEntryRes {
+    return DiaryEntryRes(
+        entryId = "devhub-entry-1",
+        title = "반가운 일로 채워진 하루",
+        content = "오늘은 반가운 일을 많이 만난 하루였다. 아침부터 마음이 가벼웠고, 작은 일에도 웃음이 났다. 점심 이후에는 생각보다 일이 술술 풀려서 성취감도 컸다.\n\n집에 돌아와서는 천천히 하루를 돌아봤다. 특별한 사건이 있던 건 아니지만, 사소한 순간들이 모여 좋은 하루를 만들었다는 느낌이 남는다. 이런 감정을 오래 기억하고 싶다.\n\n오전에는 창문 사이로 들어오는 햇살이 유난히 따뜻하게 느껴졌다. 평소와 다르지 않은 풍경인데도 오늘은 그 장면이 아주 선명하게 기억에 남았다. 커피를 내리는 동안 천천히 숨을 고르고, 오늘 해야 할 일들을 하나씩 정리해보니 막연했던 마음이 조금씩 단단해졌다.\n\n점심 무렵에는 예상보다 일이 빠르게 정리되었다. 미뤄두었던 작업을 끝내고 나니 작은 성취감이 밀려왔고, 그 덕분에 다음 일정까지도 가볍게 이어갈 수 있었다. 누군가와 나눈 짧은 대화도 좋았다. 대단한 내용은 아니었지만, 서로의 하루를 묻고 답하는 그 짧은 순간이 생각보다 오래 마음에 남았다.\n\n저녁에는 집에 돌아와 의자에 앉아 오늘 하루를 다시 떠올렸다. 분주했던 순간도 있었고 잠깐 멈춰 서 있던 순간도 있었지만, 전체적으로는 부드럽고 따뜻한 흐름 안에 있었던 것 같다. 이런 날은 기록으로 남겨두면 나중에 다시 꺼내봤을 때 큰 위로가 될 것 같다.\n\n지금의 나는 아주 대단한 변화를 바라기보다는, 이렇게 작지만 분명한 기쁨을 차곡차곡 쌓아가고 싶다. 오늘의 좋은 감정이 내일의 나에게도 자연스럽게 이어지길 바란다.",
+        body = "오늘은 반가운 일을 많이 만난 하루였다. 아침부터 마음이 가벼웠고, 작은 일에도 웃음이 났다. 점심 이후에는 생각보다 일이 술술 풀려서 성취감도 컸다.\n\n집에 돌아와서는 천천히 하루를 돌아봤다. 특별한 사건이 있던 건 아니지만, 사소한 순간들이 모여 좋은 하루를 만들었다는 느낌이 남는다. 이런 감정을 오래 기억하고 싶다.\n\n오전에는 창문 사이로 들어오는 햇살이 유난히 따뜻하게 느껴졌다. 평소와 다르지 않은 풍경인데도 오늘은 그 장면이 아주 선명하게 기억에 남았다. 커피를 내리는 동안 천천히 숨을 고르고, 오늘 해야 할 일들을 하나씩 정리해보니 막연했던 마음이 조금씩 단단해졌다.\n\n점심 무렵에는 예상보다 일이 빠르게 정리되었다. 미뤄두었던 작업을 끝내고 나니 작은 성취감이 밀려왔고, 그 덕분에 다음 일정까지도 가볍게 이어갈 수 있었다. 누군가와 나눈 짧은 대화도 좋았다. 대단한 내용은 아니었지만, 서로의 하루를 묻고 답하는 그 짧은 순간이 생각보다 오래 마음에 남았다.\n\n저녁에는 집에 돌아와 의자에 앉아 오늘 하루를 다시 떠올렸다. 분주했던 순간도 있었고 잠깐 멈춰 서 있던 순간도 있었지만, 전체적으로는 부드럽고 따뜻한 흐름 안에 있었던 것 같다. 이런 날은 기록으로 남겨두면 나중에 다시 꺼내봤을 때 큰 위로가 될 것 같다.\n\n지금의 나는 아주 대단한 변화를 바라기보다는, 이렇게 작지만 분명한 기쁨을 차곡차곡 쌓아가고 싶다. 오늘의 좋은 감정이 내일의 나에게도 자연스럽게 이어지길 바란다.",
+        dominantEmotion = "happy",
+        wellnessMetrics = mapOf(
+            "stability" to 0.72,
+            "achievement" to 0.85,
+            "energy" to 0.45,
+            "connection" to 0.60,
+            "joy" to 0.78,
+            "ease" to 0.38,
+        ),
+        tomorrowAction = mapOf(
+            "text" to "오늘은 전반적으로 안정감과 성취감이 높은 흐름이었고, 여유와 활력은 상대적으로 낮게 나타났어요. 하루를 잘 해낸 힘은 충분히 있었지만, 회복을 위한 빈 공간은 조금 부족했던 것으로 보여요.\n\n내일은 해야 할 일을 빠르게 몰아서 하기보다, 오전에 가장 중요한 일 하나만 먼저 끝낸 뒤 짧게 바람을 쐬는 시간을 넣어보는 편이 좋아 보여요.\n\n추천 할 일: 점심 전에 10분만 산책하면서 머리를 환기하기",
+            "todo" to "점심 전에 10분만 산책하면서 머리를 환기하기",
+        ),
+        highlights = listOf("회의 정리", "산책 10분"),
+        tags = listOf("산책", "커피"),
+        photos = listOf(
+            DiaryPhotoRes(photoId = "mock-photo-1", url = "mock://photo/1"),
+            DiaryPhotoRes(photoId = "mock-photo-2", url = "mock://photo/2"),
+        ),
+        createdAt = "2026-03-16T09:00:00",
+        updatedAt = "2026-03-16T21:00:00",
+    )
 }
 
 private data class AppDependencies(
@@ -521,6 +552,8 @@ private fun DailyLogAppScreen(micPermissionGranted: Boolean) {
                 DevHubDestination("튜토리얼") { screen = AppScreen.HOME_TUTORIAL },
                 DevHubDestination("일기 작성") { screen = AppScreen.DIARY_WRITE },
                 DevHubDestination("일기 결과") { screen = AppScreen.DIARY_RESULT },
+                DevHubDestination("일기 확인 목업") { screen = AppScreen.DIARY_MOCK },
+                DevHubDestination("일기 편집 목업") { screen = AppScreen.DIARY_EDIT_MOCK },
                 DevHubDestination("캘린더") { screen = AppScreen.CALENDAR },
                 DevHubDestination("프로필") { screen = AppScreen.PROFILE },
                 DevHubDestination("로딩") { screen = AppScreen.SPLASH },
@@ -859,6 +892,32 @@ private fun MainContent(
                 }
             },
         )
+
+        AppScreen.DIARY_MOCK -> {
+            val mockEntry = remember { devHubDiaryMockEntry() }
+            CustomDiaryScreen(
+                entry = mockEntry,
+                onBack = { onScreen(AppScreen.DEV_HUB) },
+                onCreateEvent = {},
+                onEdit = { onScreen(AppScreen.DIARY_EDIT_MOCK) },
+                onArchive = {},
+                hasPrevEntry = false,
+                hasNextEntry = false,
+                onPrevEntry = null,
+                onNextEntry = null,
+            )
+        }
+
+        AppScreen.DIARY_EDIT_MOCK -> {
+            val mockEntry = remember { devHubDiaryMockEntry() }
+            DiaryEditScreen(
+                entry = mockEntry,
+                isSaving = false,
+                onBack = { onScreen(AppScreen.DIARY_MOCK) },
+                onAttachPhoto = {},
+                onSave = {},
+            )
+        }
 
         AppScreen.FEEDBACK -> FeedbackScreen(
             state = feedbackState,

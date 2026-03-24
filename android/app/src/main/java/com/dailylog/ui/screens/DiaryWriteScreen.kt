@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,10 +16,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,12 +35,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dailylog.R
 import com.dailylog.ui.components.AppBodyFamily
+import kotlinx.coroutines.delay
 private const val diaryWriteWidth = 390f
 private const val diaryWriteHeight = 845f
 
 private fun resolveDiaryWriteDrawableId(name: String, fallback: Int): Int {
     return when (name) {
         "diary_cat_face" -> R.drawable.diary_cat_face
+        "diary_progress_cat" -> R.drawable.loading_cat_frame_010
         "diary_question_box" -> R.drawable.diary_question_box
         "diary_write_background" -> R.drawable.diary_write_background
         else -> fallback
@@ -55,17 +61,46 @@ fun DiaryWriteScreen(
     val maxSkips = 2
     val totalQuestions = 7
     val requiredProgressCount = 5
+    val context = LocalContext.current
     var progressCount by remember { mutableIntStateOf(0) }
     var skipRemaining by remember { mutableIntStateOf(maxSkips) }
     var isAnswering by remember { androidx.compose.runtime.mutableStateOf(false) }
     val catFace = androidx.compose.runtime.remember {
         resolveDiaryWriteDrawableId("diary_cat_face", R.drawable.diary_cat_face)
     }
+    val progressCat = androidx.compose.runtime.remember {
+        resolveDiaryWriteDrawableId("diary_progress_cat", R.drawable.loading_cat_frame_010)
+    }
     val questionBox = androidx.compose.runtime.remember {
         resolveDiaryWriteDrawableId("diary_question_box", R.drawable.diary_question_box)
     }
     val background = androidx.compose.runtime.remember {
         resolveDiaryWriteDrawableId("diary_write_background", R.drawable.diary_write_background)
+    }
+    val progressCatFrames = remember(context) {
+        (0 until 30).mapNotNull { index ->
+            val resId = context.resources.getIdentifier(
+                "loading_cat_frame_${index.toString().padStart(3, '0')}",
+                "drawable",
+                context.packageName,
+            )
+            resId.takeIf { it != 0 }
+        }.ifEmpty { listOf(progressCat) }
+    }
+    var progressCatFrameIndex by remember(progressCatFrames) { mutableStateOf(0) }
+    LaunchedEffect(progressCatFrames) {
+        if (progressCatFrames.isEmpty()) return@LaunchedEffect
+        while (true) {
+            progressCatFrameIndex = (progressCatFrameIndex + 1) % progressCatFrames.size
+            delay(47)
+        }
+    }
+    val progressCatPainter = painterResource(id = progressCatFrames[progressCatFrameIndex])
+    val progressCatIntrinsicSize = progressCatPainter.intrinsicSize
+    val progressCatAspectRatio = if (progressCatIntrinsicSize.height > 0f) {
+        progressCatIntrinsicSize.width / progressCatIntrinsicSize.height
+    } else {
+        1f
     }
     val progressFraction = progressCount.toFloat() / totalQuestions.toFloat()
     val currentQuestionText = when {
@@ -173,12 +208,26 @@ fun DiaryWriteScreen(
             )
         }
 
+        val progressCatHeight = 50f
+        val progressCatWidth = progressCatHeight * progressCatAspectRatio
+        val progressCatX = (65f + (260f * progressFraction) - (progressCatWidth / 2f) - 10f)
+            .coerceIn(65f - (progressCatWidth / 2f), 325f - (progressCatWidth / 2f))
+        Image(
+            painter = progressCatPainter,
+            contentDescription = "진행 게이지 고양이",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .offset(x = sx(progressCatX), y = sy(590f))
+                .height(sy(progressCatHeight))
+                .aspectRatio(progressCatAspectRatio),
+        )
+
         LabelButton(
-            label = "스킵 ${skipRemaining}/${maxSkips}",
+            label = "스킵 $skipRemaining",
             x = sx(47f),
             y = sy(705f),
             width = sx(61f),
-            height = sy(37f),
+            height = sy(48.1f),
             enabled = skipRemaining > 0 && progressCount < totalQuestions && !isLoadingQuestion,
             onClick = {
                 if (skipRemaining > 0 && progressCount < totalQuestions) {
@@ -194,7 +243,7 @@ fun DiaryWriteScreen(
             x = sx(143f),
             y = sy(705f),
             width = sx(104f),
-            height = sy(37f),
+            height = sy(48.1f),
             enabled = progressCount < totalQuestions && !isLoadingQuestion,
             backgroundColor = if (isAnswering) Color(0xFFE18E8A) else Color(0xFFF1D0A9),
             disabledBackgroundColor = if (isAnswering) Color(0xFFE6C1BE) else Color(0xFFE3D5C6),
@@ -208,7 +257,7 @@ fun DiaryWriteScreen(
             x = sx(285f),
             y = sy(705f),
             width = sx(61f),
-            height = sy(37f),
+            height = sy(48.1f),
             enabled = progressCount >= requiredProgressCount,
             onClick = {
                 if (progressCount >= requiredProgressCount) {
@@ -282,6 +331,7 @@ private fun LabelButton(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.Bold,
+                fontSize = MaterialTheme.typography.labelMedium.fontSize * 1.56f,
             ),
         )
     }

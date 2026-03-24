@@ -119,6 +119,18 @@ private val diaryMetricKoMap = mapOf(
     "ease" to "여유",
 )
 
+private fun diaryEmotionLabel(
+    emotion: String,
+): String = when (emotion.lowercase()) {
+    "happy", "happiness" -> "기쁨"
+    "surprised", "surprise" -> "놀람"
+    "angry", "anger" -> "분노"
+    "sad", "sadness" -> "슬픔"
+    "disgust" -> "혐오"
+    "fearful", "fear" -> "두려움"
+    else -> emotion
+}
+
 private fun resolveDiaryResultDrawableId(name: String, fallback: Int): Int {
     return when (name) {
         "diary_book_open" -> R.drawable.diary_book_open
@@ -472,6 +484,7 @@ fun DiaryResultScreen(
             style = MaterialTheme.typography.titleSmall.copy(
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.Bold,
+                fontSize = 24.sp,
             ),
             modifier = Modifier.offset(x = sx(128f), y = sy(116f)),
         )
@@ -482,7 +495,7 @@ fun DiaryResultScreen(
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp,
+                fontSize = 24.sp,
             ),
             modifier = Modifier.offset(x = sx(64f), y = sy(164f)),
         )
@@ -495,7 +508,7 @@ fun DiaryResultScreen(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
             ),
-            modifier = Modifier.offset(x = sx(64f), y = sy(613f)),
+            modifier = Modifier.offset(x = sx(64f), y = sy(603f)),
         )
 
         Image(
@@ -505,7 +518,12 @@ fun DiaryResultScreen(
             modifier = Modifier
                 .offset(x = sx(266f), y = sy(100f))
                 .width(sx(60f))
-                .height(sy(60f)),
+                .height(sy(60f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = openGraphPopup,
+                ),
         )
 
         DiaryLinedContent(
@@ -568,6 +586,7 @@ fun DiaryResultScreen(
         if (showGraphPopup) {
             DiaryGraphPopup(
                 emotionIcon = emotionIcon,
+                emotionLabel = diaryEmotionLabel(diary.emotion),
                 paperDrawableId = graphPopupPaper,
                 graphFrameDrawableId = graphFrame,
                 metrics = diary.metrics,
@@ -697,6 +716,7 @@ private fun ProvidePhotoSourceTextStyle(
 @Composable
 private fun DiaryGraphPopup(
     emotionIcon: Int,
+    emotionLabel: String,
     paperDrawableId: Int,
     graphFrameDrawableId: Int,
     metrics: Map<String, Double>,
@@ -710,10 +730,9 @@ private fun DiaryGraphPopup(
     val normalizedMetrics = diaryMetricOrder.associateWith { key -> metrics[key] ?: 0.0 }
     val metricLabels = remember(normalizedMetrics) {
         diaryMetricOrder.map { key ->
-            val title = diaryMetricTitleMap[key] ?: key
             val ko = diaryMetricKoMap[key] ?: key
             val score = ((normalizedMetrics[key] ?: 0.0) * 100).toInt()
-            "$title $score  ($ko)"
+            "$ko: $score"
         }
     }
 
@@ -771,6 +790,17 @@ private fun DiaryGraphPopup(
                     .size(sx(129.6f)),
             )
 
+            Text(
+                text = "오늘의 감정: $emotionLabel",
+                color = Color(0xFF5A4334),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = MaterialTheme.typography.titleMedium.fontSize * 1.62f,
+                ),
+                modifier = Modifier.offset(x = sx(26f), y = sy(202f)),
+            )
+
             Box(
                 modifier = Modifier
                     .offset(x = sx(162f), y = sy(68f))
@@ -802,10 +832,21 @@ private fun DiaryGraphPopup(
                 )
             }
 
+            Text(
+                text = "감정 6각 그래프",
+                color = Color(0xFF5A4334),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = MaterialTheme.typography.titleMedium.fontSize * 1.62f,
+                ),
+                modifier = Modifier.offset(x = sx(176f), y = sy(202f)),
+            )
+
             if (showMetricLabels) {
                 Column(
                     modifier = Modifier
-                        .offset(x = sx(28f), y = sy(208f))
+                        .offset(x = sx(28f), y = sy(251f))
                         .width(sx(250f)),
                     verticalArrangement = Arrangement.spacedBy(sy(4f)),
                 ) {
@@ -817,6 +858,7 @@ private fun DiaryGraphPopup(
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = AppBodyFamily,
                                 fontWeight = FontWeight.Medium,
+                                fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.44f,
                             ),
                         )
                     }
@@ -825,9 +867,9 @@ private fun DiaryGraphPopup(
 
             Column(
                 modifier = Modifier
-                    .offset(x = sx(28f), y = if (showMetricLabels) sy(366f) else sy(208f))
+                    .offset(x = sx(28f), y = if (showMetricLabels) sy(411f) else sy(238f))
                     .width(sx(250f))
-                    .height(if (showMetricLabels) sy(270f) else sy(428f))
+                    .height(if (showMetricLabels) sy(275f) else sy(468f))
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(sy(12f)),
             ) {
@@ -837,6 +879,7 @@ private fun DiaryGraphPopup(
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = AppBodyFamily,
                         fontWeight = FontWeight.Bold,
+                        fontSize = MaterialTheme.typography.titleMedium.fontSize * 1.8f,
                     ),
                 )
                 Text(
@@ -844,7 +887,8 @@ private fun DiaryGraphPopup(
                     color = Color(0xFF5A4334),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontFamily = AppBodyFamily,
-                        lineHeight = 26.sp,
+                        lineHeight = 31.sp,
+                        fontSize = MaterialTheme.typography.bodyLarge.fontSize * 1.8f,
                     ),
                 )
             }
@@ -948,7 +992,7 @@ private fun DiaryLinedContent(
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
-    val lineHeight = 28.sp
+    val lineHeight = 34.sp
     val horizontalPadding = 8.dp
     val curveHeight = 4.5.dp
     val lineGapPx = with(density) { lineHeight.toPx() }
@@ -961,7 +1005,7 @@ private fun DiaryLinedContent(
             measurer = textMeasurer,
             style = TextStyle(
                 color = Color(0xFF7B5843),
-                fontSize = 14.sp,
+                fontSize = 20.sp,
                 lineHeight = lineHeight,
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.Medium,
@@ -971,15 +1015,15 @@ private fun DiaryLinedContent(
         )
     }
     val totalLineCount = maxOf(baseLineCount, curvedLines.size + 2)
-    val contentHeight = with(density) { (lineGapPx * totalLineCount).toDp() } + 28.dp
+    val contentHeight = with(density) { (lineGapPx * totalLineCount).toDp() } + 34.dp
     val textPaint = remember(density) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color(0xFF7B5843).toArgb()
-            textSize = with(density) { 14.sp.toPx() }
+            textSize = with(density) { 20.sp.toPx() }
         }
     }
     val textBaselineOffset = remember(density) {
-        with(density) { 14.sp.toPx() - 6.dp.toPx() }
+        with(density) { 20.sp.toPx() - 8.dp.toPx() }
     }
 
     Box(

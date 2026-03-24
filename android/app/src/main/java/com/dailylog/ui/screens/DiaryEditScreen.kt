@@ -188,7 +188,7 @@ fun DiaryEditScreen(
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = AppBodyFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp,
+                fontSize = 24.sp,
             ),
             modifier = Modifier.offset(x = sx(64f), y = sy(164f)),
         )
@@ -200,23 +200,17 @@ fun DiaryEditScreen(
                 .height(sy(381f)),
         ) {
             val scrollState = rememberScrollState()
-            val lineHeight = 28.sp
+            val lineHeight = 34.sp
             val horizontalPadding = 6.dp
             val verticalPadding = 2.dp
-
-            DiaryEditStraightLines(
-                modifier = Modifier.fillMaxSize(),
-                lineHeight = lineHeight,
-                horizontalPadding = horizontalPadding,
-                verticalPadding = verticalPadding,
-            )
+            val bottomContentPadding = 34.dp
 
             BasicTextField(
                 value = content.value,
                 onValueChange = { content.value = it },
                 textStyle = TextStyle(
                     color = Color(0xFF6F503D),
-                    fontSize = 16.sp,
+                    fontSize = 20.sp,
                     lineHeight = lineHeight,
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.Medium,
@@ -226,22 +220,44 @@ fun DiaryEditScreen(
                     .verticalScroll(scrollState),
                 decorationBox = { innerTextField ->
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
+                        DiaryEditStraightLines(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = horizontalPadding,
+                                    top = verticalPadding,
+                                    end = horizontalPadding,
+                                    bottom = bottomContentPadding,
+                                ),
+                            lineHeight = lineHeight,
+                            horizontalPadding = 0.dp,
+                            verticalPadding = verticalPadding,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = horizontalPadding,
+                                    top = verticalPadding,
+                                    end = horizontalPadding,
+                                    bottom = bottomContentPadding,
+                                ),
+                        ) {
                         if (content.value.isBlank()) {
                             Text(
                                 text = "오늘의 감정과 기억을 적어보세요.",
                                 color = Color(0xFFA8907E),
                                 style = TextStyle(
-                                    fontSize = 16.sp,
+                                    fontSize = 20.sp,
                                     lineHeight = lineHeight,
                                     fontFamily = AppBodyFamily,
                                 ),
                             )
                         }
                         innerTextField()
+                        }
                     }
                 },
             )
@@ -344,7 +360,7 @@ private fun DiaryEditStraightLines(
 
     Canvas(modifier = modifier) {
         val strokeColor = Color(0xFFD8B8A7)
-        var yPx = topInsetPx + lineGapPx
+        var yPx = topInsetPx + (lineGapPx * 0.5f)
         while (yPx < size.height) {
             drawLine(
                 color = strokeColor,

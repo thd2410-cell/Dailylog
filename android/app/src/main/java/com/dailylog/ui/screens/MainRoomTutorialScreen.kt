@@ -933,6 +933,58 @@ private fun TutorialDiaryResultButtonsHighlightReal(
 }
 
 @Composable
+private fun TutorialDiaryResultBodyHighlightReal(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(4.5f)
+            .offset(x = sx(68f), y = sy(194f))
+            .width(sx(232f))
+            .height(sy(395f))
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color.White)
+            .border(4.dp, Color(0xFFE35D5D), RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = 20.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = tutorialDiaryEntry.title,
+                color = Color(0xFF2F2015),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                ),
+            )
+            Text(
+                text = "대표 감정  ${tutorialDiaryEntry.dominantEmotion}",
+                color = Color(0xFF8A5A35),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                ),
+            )
+            Text(
+                text = tutorialDiaryEntry.content,
+                color = Color(0xFF4C3A2C),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 20.sp,
+                    fontSize = 13.sp,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
 private fun TutorialDiaryViewMoreButtonHighlight(
     sx: (Float) -> Dp,
     sy: (Float) -> Dp,
@@ -997,6 +1049,58 @@ private fun TutorialDiaryViewScheduleCardHighlight(
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontFamily = AppBodyFamily,
                     fontWeight = FontWeight.Black,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TutorialDiaryViewBodyHighlightReal(
+    sx: (Float) -> Dp,
+    sy: (Float) -> Dp,
+) {
+    Box(
+        modifier = Modifier
+            .zIndex(5.5f)
+            .offset(x = sx(57f), y = sy(194f))
+            .width(sx(274f))
+            .height(sy(370f))
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color.White)
+            .border(4.dp, Color(0xFFE35D5D), RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = tutorialDiaryEntry.title,
+                color = Color(0xFF2F2015),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                ),
+            )
+            Text(
+                text = "오늘의 기록",
+                color = Color(0xFF8A5A35),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                ),
+            )
+            Text(
+                text = tutorialDiaryEntry.content,
+                color = Color(0xFF4C3A2C),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = AppBodyFamily,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 20.sp,
+                    fontSize = 13.sp,
                 ),
             )
         }
@@ -1641,12 +1745,28 @@ private fun TutorialHighlight(
         TutorialDiaryWriteDoneButtonHighlight(sx = sx, sy = sy)
     } else if (
         step.scene == TutorialScene.DIARY_RESULT &&
+        step.x == 68f &&
+        step.y == 194f &&
+        step.width == 232f &&
+        step.height == 395f
+    ) {
+        TutorialDiaryResultBodyHighlightReal(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.DIARY_RESULT &&
         step.x == 24f &&
         step.y == 730f &&
         step.width == 324f &&
         step.height == 78f
     ) {
         TutorialDiaryResultButtonsHighlightReal(sx = sx, sy = sy)
+    } else if (
+        step.scene == TutorialScene.DIARY_VIEW &&
+        step.x == 57f &&
+        step.y == 194f &&
+        step.width == 274f &&
+        step.height == 370f
+    ) {
+        TutorialDiaryViewBodyHighlightReal(sx = sx, sy = sy)
     } else if (
         step.scene == TutorialScene.DIARY_VIEW &&
         step.x == 257f &&
@@ -1769,19 +1889,15 @@ private fun TutorialHighlight(
                 cornerRadius = radius,
             )
         }
-        drawRoundRect(
-            color = if (isDiaryAreaHighlight || isDiaryViewAreaHighlight) Color(0xFFE35D5D) else Color.White,
-            topLeft = Offset(left - 8f, top - 8f),
-            size = androidx.compose.ui.geometry.Size(width + 16f, height + 16f),
-            cornerRadius = radius,
-            style = if (isDiaryAreaHighlight) {
-                Stroke(width = 8f)
-            } else if (isDiaryViewAreaHighlight) {
-                Stroke(width = 4f)
-            } else {
-                Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)))
-            },
-        )
+        if (!isDiaryAreaHighlight && !isDiaryViewAreaHighlight) {
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(left - 8f, top - 8f),
+                size = androidx.compose.ui.geometry.Size(width + 16f, height + 16f),
+                cornerRadius = radius,
+                style = Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f))),
+            )
+        }
     }
 }
 
