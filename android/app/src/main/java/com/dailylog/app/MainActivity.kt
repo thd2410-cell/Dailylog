@@ -800,7 +800,7 @@ private fun MainContent(
             profileState = profileState,
             updating = updating,
             onSaveProfile = { nickname, job, region ->
-                profileVm.updateProfile(nickname, null, null, job, region) { _ -> }
+                profileVm.updateProfile(nickname, null, job, region) { _ -> }
             },
             onChangePassword = { cur, new, onDone ->
                 profileVm.changePassword(cur, new, onDone)

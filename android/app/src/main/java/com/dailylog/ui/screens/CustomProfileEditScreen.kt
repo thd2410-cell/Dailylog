@@ -151,7 +151,7 @@ private fun CustomProfileEditContent(
     initialPage: Int,
 ) {
     var page by rememberSaveable { mutableIntStateOf(initialPage.coerceIn(0, 1)) }
-    var nickname by rememberSaveable(profile.userId) { mutableStateOf(profile.nickname.ifBlank { profile.name }) }
+    var nickname by rememberSaveable(profile.userId) { mutableStateOf(profile.nickname) }
     var job by rememberSaveable(profile.userId) { mutableStateOf(profile.job.orEmpty()) }
     var region by rememberSaveable(profile.userId) { mutableStateOf(profile.region.orEmpty()) }
     var newPassword by rememberSaveable { mutableStateOf("") }
@@ -168,7 +168,7 @@ private fun CustomProfileEditContent(
     val dismissMessage = { showMessage = null }
 
     LaunchedEffect(profile.userId) {
-        nickname = profile.nickname.ifBlank { profile.name }
+        nickname = profile.nickname
         job = profile.job.orEmpty()
         region = profile.region.orEmpty()
     }
@@ -321,7 +321,6 @@ private val PreviewEditProfile = ProfileRes(
     email = "preview@example.com",
     username = "preview_user",
     nickname = "김싸피",
-    name = "김싸피",
     gender = "여성",
     birthDate = "2000-01-01",
     job = "교육 수강생",

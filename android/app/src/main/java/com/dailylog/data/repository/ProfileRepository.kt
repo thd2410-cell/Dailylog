@@ -16,7 +16,6 @@ class ProfileRepository(
     suspend fun updateProfile(
         nickname: String?,
         gender: String?,
-        name: String?,
         job: String?,
         region: String?,
     ): ProfileRes {
@@ -24,7 +23,6 @@ class ProfileRepository(
             ProfileUpdateReq(
                 nickname = nickname,
                 gender = gender,
-                name = name,
                 job = job,
                 region = region,
             )

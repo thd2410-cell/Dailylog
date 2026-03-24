@@ -181,29 +181,29 @@ private fun SignupStep3Stage(
             SignupOptionCard(
                 text = "꾸준히 일기 써보기",
                 iconRes = R.drawable.diary1,
-                selected = selectedOption == "steady",
+                selected = selectedOption == "PURPOSE_STEADY",
                 textSize = cardTextSize,
                 cardHeight = optionCardHeight,
                 iconSize = optionCardIconSize,
-                onClick = { onOptionChange("steady") },
+                onClick = { onOptionChange("PURPOSE_STEADY") },
             )
             SignupOptionCard(
                 text = "나의 기분을 정리하기",
                 iconRes = R.drawable.emotion1,
-                selected = selectedOption == "mood",
+                selected = selectedOption == "PURPOSE_MOOD",
                 textSize = cardTextSize,
                 cardHeight = optionCardHeight,
                 iconSize = optionCardIconSize,
-                onClick = { onOptionChange("mood") },
+                onClick = { onOptionChange("PURPOSE_MOOD") },
             )
             SignupOptionCard(
                 text = "오늘있었던 일을 정리하기",
                 iconRes = R.drawable.calender1,
-                selected = selectedOption == "today",
+                selected = selectedOption == "PURPOSE_TODAY",
                 textSize = cardTextSize,
                 cardHeight = optionCardHeight,
                 iconSize = optionCardIconSize,
-                onClick = { onOptionChange("today") },
+                onClick = { onOptionChange("PURPOSE_TODAY") },
             )
         }
 
@@ -342,7 +342,7 @@ private fun SignupOptionCard(
 @Composable
 private fun SignupStep3ScreenPreview() {
     SignupStep3Screen(
-        selectedOption = "steady",
+        selectedOption = "PURPOSE_STEADY",
         statusMessage = "",
         onOptionChange = {},
         isLoading = false,

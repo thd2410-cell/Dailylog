@@ -631,7 +631,6 @@ private val PreviewProfile = ProfileRes(
     email = "preview@example.com",
     username = "preview_user",
     nickname = "김싸피",
-    name = "김싸피",
     gender = "여성",
     birthDate = "2000-01-01",
     job = "대학생",

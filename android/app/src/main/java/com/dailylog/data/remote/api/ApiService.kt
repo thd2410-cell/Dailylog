@@ -41,6 +41,7 @@ interface ApiService {
 
     // Feedback
     @GET("feedback/today")     suspend fun feedbackToday(): ApiEnvelope<FeedbackRes>
+    @GET("feedback/pending")   suspend fun feedbackPending(): ApiEnvelope<PendingFeedbackRes>
     @POST("feedback/rate")     suspend fun feedbackRate(@Body req: RateReq): ApiEnvelope<Map<String, Boolean>>
 
     // Insight graph (6축 웰니스)

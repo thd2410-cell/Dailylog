@@ -376,7 +376,7 @@ fun RegisterScreen(
                             username = username,
                             email = email,
                             password = password,
-                            name = nickname, nickname = nickname,
+                            nickname = nickname,
                             birthDate = birthday.ifBlank { null },
                             gender = gender.ifBlank { "OTHER" },
                             job = job.ifBlank { null },
@@ -441,31 +441,50 @@ fun ForgotPasswordScreen(
 fun OnboardingScreen(initialPurpose: String? = null, state: OnboardingUiState, onSubmit: (List<String>, List<String>) -> Unit) {
     var selectedPurpose by remember(initialPurpose) { mutableStateOf(initialPurpose.orEmpty()) }
     val selectedInterests = remember { mutableStateListOf<String>() }
-    val purposes  = listOf("꾸준히 일기 써보기", "나의 기분을 정리하기", "오늘 있었던 일을 정리하기")
-    val interests = listOf("노래","게임","러닝","웹툰","반려동물","SNS","건강","독서","스타트업","재테크","커리어","자기계발","사진","영상","패션","뷰티","강좌","테크","창작","인테리어","드라마","영화","전시","아이들","헬스","요리")
+    data class CodeItem(val codeId: String, val label: String)
+    val purposes = listOf(
+        CodeItem("PURPOSE_STEADY", "꾸준히 일기 써보기"),
+        CodeItem("PURPOSE_MOOD", "나의 기분을 정리하기"),
+        CodeItem("PURPOSE_TODAY", "오늘 있었던 일을 정리하기"),
+    )
+    val interests = listOf(
+        CodeItem("INTEREST_SING", "노래"), CodeItem("INTEREST_GAME", "게임"),
+        CodeItem("INTEREST_RUNNING", "러닝"), CodeItem("INTEREST_WEBTOON", "웹툰"),
+        CodeItem("INTEREST_PET", "반려동물"), CodeItem("INTEREST_SNS", "SNS"),
+        CodeItem("INTEREST_HEALTH", "건강"), CodeItem("INTEREST_READING", "독서"),
+        CodeItem("INTEREST_STARTUP", "스타트업"), CodeItem("INTEREST_FINANCE", "재테크"),
+        CodeItem("INTEREST_CAREER", "커리어"), CodeItem("INTEREST_SELFDEV", "자기계발"),
+        CodeItem("INTEREST_PHOTO", "사진"), CodeItem("INTEREST_VIDEO", "영상"),
+        CodeItem("INTEREST_FASHION", "패션"), CodeItem("INTEREST_BEAUTY", "뷰티"),
+        CodeItem("INTEREST_LECTURE", "강좌"), CodeItem("INTEREST_TECH", "테크"),
+        CodeItem("INTEREST_CREATE", "창작"), CodeItem("INTEREST_INTERIOR", "인테리어"),
+        CodeItem("INTEREST_DRAMA", "드라마"), CodeItem("INTEREST_MOVIE", "영화"),
+        CodeItem("INTEREST_EXHIBIT", "전시"), CodeItem("INTEREST_IDOL", "아이돌"),
+        CodeItem("INTEREST_FITNESS", "헬스"), CodeItem("INTEREST_COOKING", "요리"),
+    )
 
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Spacer(Modifier.height(16.dp))
         Text("DailyLog를 어떻게 활용하시겠어요?", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
         Text("일기 목적을 하나 선택해주세요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         purposes.forEach { p ->
-            val sel = selectedPurpose == p
-            Card(modifier = Modifier.fillMaxWidth().clickable { selectedPurpose = p },
+            val sel = selectedPurpose == p.codeId
+            Card(modifier = Modifier.fillMaxWidth().clickable { selectedPurpose = p.codeId },
                 colors = CardDefaults.cardColors(containerColor = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
                 border = if (sel) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = sel, onClick = { selectedPurpose = p })
+                    RadioButton(selected = sel, onClick = { selectedPurpose = p.codeId })
                     Spacer(Modifier.width(8.dp))
-                    Text(p, style = MaterialTheme.typography.bodyLarge)
+                    Text(p.label, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
         Divider()
         Text("관심사를 선택해주세요", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            interests.forEach { interest ->
-                val sel = interest in selectedInterests
-                FilterChip(selected = sel, onClick = { if (sel) selectedInterests.remove(interest) else selectedInterests.add(interest) }, label = { Text(interest) })
+            interests.forEach { item ->
+                val sel = item.codeId in selectedInterests
+                FilterChip(selected = sel, onClick = { if (sel) selectedInterests.remove(item.codeId) else selectedInterests.add(item.codeId) }, label = { Text(item.label) })
             }
         }
         if (state is OnboardingUiState.Error) Text(state.msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -1678,7 +1697,6 @@ private val PreviewProfile = ProfileRes(
     email = "preview@example.com",
     username = "dailylog_user",
     nickname = "하루",
-    name = "홍길동",
     gender = "OTHER",
     birthDate = "1998-03-12",
     job = "개발자",

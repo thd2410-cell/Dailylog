@@ -179,11 +179,11 @@ class ProfileViewModel(
         }
     }
 
-    fun updateProfile(nickname: String?, gender: String?, name: String?, job: String?, region: String? = null, onDone: (Boolean) -> Unit) {
+    fun updateProfile(nickname: String?, gender: String?, job: String?, region: String? = null, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
             _updating.value = true
             try {
-                val profile = profileRepository.updateProfile(nickname, gender, name, job, region)
+                val profile = profileRepository.updateProfile(nickname, gender, job, region)
                 _state.value = ProfileUiState.Ready(profile)
                 onDone(true)
             } catch (e: Exception) {
@@ -445,7 +445,7 @@ class CheckinViewModel(
             try {
                 val res = checkinRepository.submitAnswer(userId, sid, q, answerPayload)
                 q.slot?.let { _filledSlots.value = _filledSlots.value + it }
-                if (res.status == "finished") generateDiary()
+                if (res.status == "completed") generateDiary()
                 else fetchNextQuestion()
             } catch (e: Exception) {
                 _state.value = CheckinUiState.Error(e.message ?: "저장 실패")
@@ -476,9 +476,11 @@ class CheckinViewModel(
 // ── DiaryWriteViewModel ───────────────────────────────────────────────────────
 
 sealed class DiaryWriteUiState {
-    object Loading                           : DiaryWriteUiState()
-    data class Question(val text: String)    : DiaryWriteUiState()
-    data class Error(val msg: String)        : DiaryWriteUiState()
+    object Loading                        : DiaryWriteUiState()
+    data class Question(val text: String) : DiaryWriteUiState()
+    data class Error(val msg: String)     : DiaryWriteUiState()
+    object AlreadyDone                    : DiaryWriteUiState()
+    data class Done(val result: com.dailylog.data.remote.dto.FinishRes) : DiaryWriteUiState()
 }
 
 class DiaryWriteViewModel(
@@ -489,36 +491,76 @@ class DiaryWriteViewModel(
     private val _state = MutableStateFlow<DiaryWriteUiState>(DiaryWriteUiState.Loading)
     val state: StateFlow<DiaryWriteUiState> = _state.asStateFlow()
 
+    private val _filledCount = MutableStateFlow(0)
+    val filledCount: StateFlow<Int> = _filledCount.asStateFlow()
+
     private var sessionId: String? = null
     private var currentQuestion: NextQuestionRes? = null
 
     fun start() {
+        _state.value = DiaryWriteUiState.Loading
+        _filledCount.value = 0
         viewModelScope.launch {
-            _state.value = DiaryWriteUiState.Loading
             try {
                 val sess = checkinRepository.start(LocalDate.now().toString())
                 sessionId = sess.sessionId
-                fetchNextQuestion()
+                _filledCount.value = sess.turnCount
+                when (sess.status) {
+                    "generated" -> _state.value = DiaryWriteUiState.AlreadyDone
+                    "finished" -> _state.value = DiaryWriteUiState.AlreadyDone
+                    else -> fetchNextQuestion()
+                }
             } catch (e: Exception) {
                 _state.value = DiaryWriteUiState.Error(e.message ?: "네트워크 오류")
             }
         }
     }
 
-    /** 질문 클릭(답변 완료) — placeholder 답변을 제출하고 다음 질문 fetch */
     fun advance() {
+        advanceWithAnswer("넘어가기")
+    }
+
+    fun advanceWithAnswer(text: String) {
+        if (_filledCount.value >= 7) return
         val sid = sessionId ?: return
         val q   = currentQuestion ?: return
         viewModelScope.launch {
             _state.value = DiaryWriteUiState.Loading
             try {
-                checkinRepository.submitAnswer(userId, sid, q, mapOf("text" to "넘어가기"))
-            } catch (_: Exception) { /* 제출 실패해도 다음 질문은 가져옴 */ }
+                val res = checkinRepository.submitAnswer(userId, sid, q, mapOf("text" to text))
+                _filledCount.value = res.filledCount
+                if (res.status == "completed") {
+                    _state.value = DiaryWriteUiState.Question(
+                        "질문을 모두 확인했어요. 완료 버튼으로 결과 페이지를 볼 수 있어요.",
+                    )
+                    return@launch
+                }
+            } catch (_: Exception) {
+                if (_filledCount.value >= 7) {
+                    _state.value = DiaryWriteUiState.Question(
+                        "질문을 모두 확인했어요. 완료 버튼으로 결과 페이지를 볼 수 있어요.",
+                    )
+                    return@launch
+                }
+            }
             fetchNextQuestion()
         }
     }
 
-    /** 스킵 — 답변 제출 없이 다음 질문 fetch */
+    fun finish() {
+        if (_state.value is DiaryWriteUiState.Loading || _state.value is DiaryWriteUiState.Done) return
+        val sid = sessionId ?: return
+        viewModelScope.launch {
+            _state.value = DiaryWriteUiState.Loading
+            try {
+                val res = checkinRepository.finish(sid)
+                _state.value = DiaryWriteUiState.Done(res)
+            } catch (e: Exception) {
+                _state.value = DiaryWriteUiState.Error(e.message ?: "일기 생성에 실패했습니다.")
+            }
+        }
+    }
+
     fun skip() {
         viewModelScope.launch {
             fetchNextQuestion()
@@ -531,8 +573,7 @@ class DiaryWriteViewModel(
         try {
             val q = checkinRepository.nextQuestion(sid)
             currentQuestion = q
-            val text = if (q.type == "finish") "질문을 모두 확인했어요."
-                       else q.question ?: "질문을 불러오는 중..."
+            val text = q.question ?: "질문을 불러오는 중..."
             _state.value = DiaryWriteUiState.Question(text)
         } catch (e: Exception) {
             _state.value = DiaryWriteUiState.Error(e.message ?: "질문 로딩 실패")
@@ -673,6 +714,10 @@ class FeedbackViewModel(
 
     private val _state = MutableStateFlow<FeedbackUiState>(FeedbackUiState.Loading)
     val state: StateFlow<FeedbackUiState> = _state.asStateFlow()
+    private val _pendingRating = MutableStateFlow(false)
+    val pendingRating: StateFlow<Boolean> = _pendingRating.asStateFlow()
+    private val _pendingRecId = MutableStateFlow<Int?>(null)
+    val pendingRecId: StateFlow<Int?> = _pendingRecId.asStateFlow()
 
     private var currentRecId: Int? = null
 
@@ -681,7 +726,10 @@ class FeedbackViewModel(
             _state.value = FeedbackUiState.Loading
             try {
                 val res = feedbackRepository.loadToday()
+                val pending = feedbackRepository.loadPending()
                 currentRecId = res.recId
+                _pendingRating.value = pending.pending
+                _pendingRecId.value = pending.yesterdayRecId
                 _state.value = FeedbackUiState.Ready(res)
             } catch (e: Exception) {
                 _state.value = FeedbackUiState.Error(e.message ?: "피드백 로딩 실패")
@@ -700,6 +748,8 @@ class FeedbackViewModel(
         val recId = currentRecId ?: return
         viewModelScope.launch {
             feedbackRepository.submitRating(userId, recId, rating)
+            _pendingRating.value = false
+            _pendingRecId.value = null
         }
     }
 

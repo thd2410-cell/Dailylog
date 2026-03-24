@@ -44,15 +44,35 @@ import com.dailylog.ui.components.fontScale
 private const val SignupStep4WidthPx = 380f
 private const val SignupStep4HeightPx = 760f
 
+private data class InterestItem(val codeId: String, val displayText: String)
+
 private val SignupInterests = listOf(
-    "노래", "게임", "러닝", "웹툰",
-    "반려동물", "SNS", "건강",
-    "독서", "스타트업", "재테크",
-    "커리어", "자기계발", "사진",
-    "영상", "패션", "뷰티", "강좌",
-    "테크", "창작", "인테리어",
-    "드라마", "영화", "전시",
-    "아이돌", "헬스", "요리",
+    InterestItem("INTEREST_SING", "노래"),
+    InterestItem("INTEREST_GAME", "게임"),
+    InterestItem("INTEREST_RUNNING", "러닝"),
+    InterestItem("INTEREST_WEBTOON", "웹툰"),
+    InterestItem("INTEREST_PET", "반려동물"),
+    InterestItem("INTEREST_SNS", "SNS"),
+    InterestItem("INTEREST_HEALTH", "건강"),
+    InterestItem("INTEREST_READING", "독서"),
+    InterestItem("INTEREST_STARTUP", "스타트업"),
+    InterestItem("INTEREST_FINANCE", "재테크"),
+    InterestItem("INTEREST_CAREER", "커리어"),
+    InterestItem("INTEREST_SELFDEV", "자기계발"),
+    InterestItem("INTEREST_PHOTO", "사진"),
+    InterestItem("INTEREST_VIDEO", "영상"),
+    InterestItem("INTEREST_FASHION", "패션"),
+    InterestItem("INTEREST_BEAUTY", "뷰티"),
+    InterestItem("INTEREST_LECTURE", "강좌"),
+    InterestItem("INTEREST_TECH", "테크"),
+    InterestItem("INTEREST_CREATE", "창작"),
+    InterestItem("INTEREST_INTERIOR", "인테리어"),
+    InterestItem("INTEREST_DRAMA", "드라마"),
+    InterestItem("INTEREST_MOVIE", "영화"),
+    InterestItem("INTEREST_EXHIBIT", "전시"),
+    InterestItem("INTEREST_IDOL", "아이돌"),
+    InterestItem("INTEREST_FITNESS", "헬스"),
+    InterestItem("INTEREST_COOKING", "요리"),
 )
 
 @Composable
@@ -169,12 +189,12 @@ private fun SignupStep4Stage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             maxItemsInEachRow = 4,
         ) {
-            SignupInterests.forEach { interest ->
+            SignupInterests.forEach { item ->
                 InterestChip(
-                    text = interest,
-                    selected = interest in selectedInterests,
+                    text = item.displayText,
+                    selected = item.codeId in selectedInterests,
                     textSize = chipTextSize,
-                    onClick = { onToggleInterest(interest) },
+                    onClick = { onToggleInterest(item.codeId) },
                 )
             }
         }
@@ -290,7 +310,7 @@ private fun InterestChip(
 @Composable
 private fun SignupStep4ScreenPreview() {
     SignupStep4Screen(
-        selectedInterests = listOf("노래", "SNS", "독서"),
+        selectedInterests = listOf("INTEREST_SING", "INTEREST_SNS", "INTEREST_READING"),
         onToggleInterest = {},
         isLoading = false,
         statusMessage = "",

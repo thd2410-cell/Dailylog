@@ -3,6 +3,7 @@ package com.dailylog.data.repository
 import android.content.Context
 import com.dailylog.data.remote.api.ApiService
 import com.dailylog.data.remote.dto.FeedbackRes
+import com.dailylog.data.remote.dto.PendingFeedbackRes
 import com.dailylog.data.remote.dto.RecItem
 import com.dailylog.data.remote.dto.RateReq
 import com.dailylog.data.remote.dto.requireSuccess
@@ -34,6 +35,14 @@ class FeedbackRepository(
             )
         }
         return data.copy(recommendations = synthesizedRecommendations)
+    }
+
+    suspend fun loadPending(): PendingFeedbackRes {
+        val response = api.feedbackPending()
+        if (!response.success) {
+            throw IllegalStateException(response.error?.message?.ifBlank { null } ?: "Request failed")
+        }
+        return response.data ?: PendingFeedbackRes()
     }
 
     suspend fun trackItemChosen(userId: String, recId: String, itemId: String) {

@@ -57,14 +57,14 @@ private const val SignupStep2HeightPx = 760f
 
 @Composable
 fun SignupStep2Screen(
-    nameValue: String,
+    emailValue: String,
     birthDateValue: String,
     gender: String,
     jobValue: String,
     regionValue: String,
     isLoading: Boolean,
     statusMessage: String,
-    onNameChange: (String) -> Unit,
+    onEmailChange: (String) -> Unit,
     onBirthDateChange: (String) -> Unit,
     onGenderChange: (String) -> Unit,
     onJobChange: (String) -> Unit,
@@ -85,14 +85,14 @@ fun SignupStep2Screen(
                 val availableWidth = this.maxWidth
                 SignupStep2Stage(
                     stageWidth = availableWidth,
-                    nameValue = nameValue,
+                    emailValue = emailValue,
                     birthDateValue = birthDateValue,
                     gender = gender,
                     jobValue = jobValue,
                     regionValue = regionValue,
                     isLoading = isLoading,
                     statusMessage = statusMessage,
-                    onNameChange = onNameChange,
+                    onEmailChange = onEmailChange,
                     onBirthDateChange = onBirthDateChange,
                     onGenderChange = onGenderChange,
                     onJobChange = onJobChange,
@@ -109,14 +109,14 @@ fun SignupStep2Screen(
 @Composable
 private fun SignupStep2Stage(
     stageWidth: Dp,
-    nameValue: String,
+    emailValue: String,
     birthDateValue: String,
     gender: String,
     jobValue: String,
     regionValue: String,
     isLoading: Boolean,
     statusMessage: String,
-    onNameChange: (String) -> Unit,
+    onEmailChange: (String) -> Unit,
     onBirthDateChange: (String) -> Unit,
     onGenderChange: (String) -> Unit,
     onJobChange: (String) -> Unit,
@@ -187,8 +187,8 @@ private fun SignupStep2Stage(
 
         UnderlineField(
             label = "이메일 *",
-            value = nameValue,
-            onValueChange = onNameChange,
+            value = emailValue,
+            onValueChange = onEmailChange,
             placeholder = "이메일을 입력해주세요",
             keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Next,
@@ -533,14 +533,14 @@ private fun GenderChoice(
 @Composable
 private fun SignupStep2ScreenPreview() {
     SignupStep2Screen(
-        nameValue = "",
+        emailValue = "",
         birthDateValue = "",
         gender = "남",
         jobValue = "",
         regionValue = "",
         isLoading = false,
         statusMessage = "",
-        onNameChange = {},
+        onEmailChange = {},
         onBirthDateChange = {},
         onGenderChange = {},
         onJobChange = {},

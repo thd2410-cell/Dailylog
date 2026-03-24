@@ -137,11 +137,7 @@ fun CustomRegisterScreen(
     val remoteErrorState = rememberSaveable { mutableStateOf("") }
 
     val statusMessage = localErrorState.value.ifBlank { remoteErrorState.value }
-    val purposeLabel = when (purposeState.value) {
-        "steady" -> "꾸준히 일기 써보기"
-        "mood" -> "나의 기분을 정리하기"
-        else -> "오늘 있었던 일을 정리하기"
-    }
+    val purposeLabel = purposeState.value
 
     fun dismissStatus() {
         if (localErrorState.value.isNotBlank()) localErrorState.value = ""
@@ -200,14 +196,14 @@ fun CustomRegisterScreen(
         )
 
         1 -> SignupStep2Screen(
-            nameValue = emailState.value,
+            emailValue = emailState.value,
             birthDateValue = birthDateState.value,
             gender = genderState.value,
             jobValue = jobState.value,
             regionValue = regionState.value,
             isLoading = state is AuthUiState.Loading,
             statusMessage = statusMessage,
-            onNameChange = { emailState.value = it; clearError() },
+            onEmailChange = { emailState.value = it; clearError() },
             onBirthDateChange = { birthDateState.value = it; clearError() },
             onGenderChange = { genderState.value = it; clearError() },
             onJobChange = { jobState.value = it; clearError() },
@@ -297,7 +293,6 @@ fun CustomRegisterScreen(
                             username = usernameState.value.trim(),
                             email = emailState.value.trim(),
                             password = passwordState.value,
-                            name = nicknameState.value.trim(),
                             nickname = nicknameState.value.trim(),
                             birthDate = formatBirthDateForServer(birthDateState.value),
                             gender = displayGenderToServer(genderState.value),
@@ -321,4 +316,3 @@ fun CustomRegisterScreen(
         )
     }
 }
-

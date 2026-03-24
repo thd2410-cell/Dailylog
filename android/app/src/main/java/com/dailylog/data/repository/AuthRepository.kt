@@ -25,7 +25,14 @@ class AuthRepository(
     }
 
     suspend fun register(req: RegisterReq): RegisterRes {
-        return api.register(req).requireData()
+        val res = api.register(req).requireData()
+        persistAuthSession(
+            userId = res.userId,
+            token = res.accessToken,
+            nickname = res.nickname,
+            onboardingDone = false,
+        )
+        return res
     }
 
     suspend fun submitOnboarding(purposes: List<String>, interests: List<String>) {

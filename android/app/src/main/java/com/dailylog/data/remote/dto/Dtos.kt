@@ -29,14 +29,19 @@ data class RegisterReq(
     val username: String,
     val email: String,
     val password: String,
-    val name: String,
     val nickname: String? = null,
     val birthDate: String? = null,   // "YYYY-MM-DD"
     val gender: String = "OTHER",
     val job: String? = null,
     val region: String? = null,
 )
-data class RegisterRes(val userId: String, val username: String = "", val token: String = "", val nickname: String = "")
+data class RegisterRes(
+    val userId: String,
+    val username: String = "",
+    val accessToken: String = "",
+    val refreshToken: String? = null,
+    val nickname: String = "",
+)
 
 data class LoginReq(val username: String, val password: String)
 data class LoginRes(
@@ -60,7 +65,6 @@ data class ProfileRes(
     val email: String = "",
     val username: String,
     val nickname: String,
-    val name: String,
     val gender: String = "OTHER",
     val birthDate: String? = null,
     val job: String? = null,
@@ -72,7 +76,6 @@ data class ProfileRes(
 data class ProfileUpdateReq(
     val nickname: String? = null,
     val gender: String? = null,
-    val name: String? = null,
     val job: String? = null,
     val region: String? = null,
 )
@@ -193,6 +196,11 @@ data class FeedbackRes(
     val insight: InsightData = InsightData(),
     val recommendations: List<RecItem> = emptyList(),
     val wellnessMetrics: Map<String, Double> = emptyMap(),
+)
+
+data class PendingFeedbackRes(
+    val pending: Boolean = false,
+    val yesterdayRecId: Int? = null,
 )
 
 data class InsightData(
