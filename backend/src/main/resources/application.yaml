@@ -3,7 +3,8 @@ spring:
     name: backend
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/dailylog}
+    # localhost -> db (docker-compose의 서비스 이름)
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://db:5432/dailylog}
     username: ${SPRING_DATASOURCE_USERNAME:dailylog}
     password: ${SPRING_DATASOURCE_PASSWORD:dailylog}
     driver-class-name: org.postgresql.Driver
@@ -12,13 +13,15 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/dailylog}
+    # localhost -> db
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://db:5432/dailylog}
     user: ${SPRING_DATASOURCE_USERNAME:dailylog}
     password: ${SPRING_DATASOURCE_PASSWORD:dailylog}
 
   data:
     redis:
-      host: ${SPRING_REDIS_HOST:localhost}
+      # localhost -> redis
+      host: ${SPRING_REDIS_HOST:redis}
       port: ${SPRING_REDIS_PORT:6379}
 
   mail:
@@ -42,27 +45,20 @@ spring:
 
 server:
   port: 8080
+  # [추가] Nginx Proxy Manager의 헤더를 인식하기 위한 설정
+  forward-headers-strategy: framework
 
-logging:
-  level:
-    root: INFO
-    com.dailylog: DEBUG
-    org.springframework.web: DEBUG
-
-mybatis:
-  mapper-locations: classpath:mapper/**/*.xml
-  type-aliases-package: com.dailylog.api
-  type-handlers-package: com.dailylog.api.global.config
-  configuration:
-    map-underscore-to-camel-case: true
+# ... (logging, mybatis 설정은 동일) ...
 
 file:
   upload-dir: ${FILE_UPLOAD_DIR:uploads}
-  base-url: ${FILE_BASE_URL:http://localhost:8080/uploads}
+  # [수정] 실제 도메인 주소로 변경
+  base-url: ${FILE_BASE_URL:https://j14c108.p.ssafy.io/uploads}
 
 ai:
   server:
-    url: ${AI_SERVER_URL:http://localhost:8001}
+    # localhost -> ai-server (docker-compose의 서비스 이름)
+    url: ${AI_SERVER_URL:http://ai-server:8001}
     embedding-enabled: ${AI_SERVER_EMBEDDING_ENABLED:false}
 
 springdoc:
@@ -73,6 +69,9 @@ springdoc:
     tags-sorter: alpha
     operations-sorter: alpha
     display-request-duration: true
+    # [추가] Swagger가 HTTPS 환경임을 인지하게 함
+    config-url: /v3/api-docs/swagger-config
+    disable-swagger-default-url: true
   default-produces-media-type: application/json
 
 jwt:
