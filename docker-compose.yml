@@ -67,7 +67,7 @@ services:
       - backend_uploads:/app/uploads
 
   kafka:
-    image: 'bitnami/kafka:3.7'
+    image: 'bitnami/kafka:3.7.0'
     restart: always
     environment:
       - KAFKA_CFG_NODE_ID=1
