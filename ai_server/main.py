@@ -12,9 +12,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from routers import checkin_ai, diary_ai, feedback_ai, recsys_ops, recsys_serve
-# embed_ai: semantic embed 경로 미사용 (앱 LocalRagStore가 wellness 벡터 메모리 담당)
-# 재활성화 시: from routers import embed_ai 후 app.include_router(embed_ai.router, ...) 추가
+from routers import checkin_ai, diary_ai, embed_ai, feedback_ai, recsys_ops, recsys_serve
 from services.claude_client import init_claude_client
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s — %(message)s")
@@ -54,6 +52,7 @@ async def global_error_handler(request: Request, exc: Exception):
 # ── 라우터 ────────────────────────────────────────────────────────────────────
 app.include_router(checkin_ai.router,  prefix="/ai/checkin",  tags=["checkin"])
 app.include_router(diary_ai.router,    prefix="/ai/diary",    tags=["diary"])
+app.include_router(embed_ai.router,    prefix="/ai/embed",    tags=["embed"])
 app.include_router(feedback_ai.router, prefix="/ai/feedback", tags=["feedback"])
 app.include_router(feedback_ai.router, prefix="/ai/insight",  tags=["insight"])   # /ai/insight/text
 app.include_router(recsys_ops.router,   prefix="/ai/recsys",   tags=["recsys-ops"])

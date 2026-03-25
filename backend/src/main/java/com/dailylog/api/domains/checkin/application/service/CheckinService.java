@@ -14,7 +14,9 @@ import com.dailylog.api.domains.diary.domain.model.TodoItem;
 import com.dailylog.api.domains.recommendation.application.port.in.FeedbackUseCase;
 import com.dailylog.api.domains.recommendation.application.port.out.RecommendationPort;
 import com.dailylog.api.domains.recommendation.application.port.out.DailyInsightPort;
+import com.dailylog.api.domains.recommendation.application.port.out.DiaryEmbeddingPort;
 import com.dailylog.api.domains.recommendation.domain.model.DailyInsight;
+import com.dailylog.api.domains.recommendation.domain.model.DiaryEmbedding;
 import com.dailylog.api.domains.recommendation.domain.model.Recommendation;
 import com.dailylog.api.global.common.exception.BusinessException;
 import com.dailylog.api.global.common.exception.ErrorCode;
@@ -57,6 +59,7 @@ public class CheckinService implements CheckinUseCase {
     private final DiaryPort diaryPort;
     private final TodoItemPort todoItemPort;
     private final DailyInsightPort dailyInsightPort;
+    private final DiaryEmbeddingPort diaryEmbeddingPort;
     private final FeedbackUseCase feedbackUseCase;
     private final RecommendationPort recommendationPort;
     private final AiServerClient aiServerClient;
@@ -350,6 +353,8 @@ public class CheckinService implements CheckinUseCase {
             }
         }
 
+        triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
+
         Map<String, Object> tomorrowActionMap = new LinkedHashMap<>();
         if (aiResult.getTomorrowAction() != null) {
             tomorrowActionMap.put("content", aiResult.getTomorrowAction().getContent());
@@ -440,14 +445,36 @@ public class CheckinService implements CheckinUseCase {
             return;
         }
         try {
-            aiServerClient.embedEntry(AiRequest.Embed.builder()
+            AiResponse.Embed response = aiServerClient.embedEntry(AiRequest.Embed.builder()
                     .userId(userId.toString())
                     .diaryId(diaryId)
                     .text(text)
                     .build());
+            if (response == null || response.getEmbedding() == null || response.getEmbedding().isEmpty()) {
+                log.warn("Embedding response is empty. skip diaryId={}", diaryId);
+                return;
+            }
+            DiaryEmbedding diaryEmbedding = new DiaryEmbedding();
+            diaryEmbedding.setDiaryId(diaryId);
+            diaryEmbedding.setUserId(userId);
+            diaryEmbedding.setEmbeddingLiteral(toVectorLiteral(response.getEmbedding()));
+            diaryEmbedding.setModelVersion("voyage-3");
+            diaryEmbeddingPort.save(diaryEmbedding);
         } catch (Exception e) {
             log.warn("Embedding call failed: {}", e.getMessage());
         }
+    }
+
+    private String toVectorLiteral(List<Double> embedding) {
+        StringBuilder builder = new StringBuilder("[");
+        for (int i = 0; i < embedding.size(); i++) {
+            if (i > 0) {
+                builder.append(',');
+            }
+            builder.append(embedding.get(i));
+        }
+        builder.append(']');
+        return builder.toString();
     }
 
     private String findNextSlot(Map<String, String> slotStatus) {
