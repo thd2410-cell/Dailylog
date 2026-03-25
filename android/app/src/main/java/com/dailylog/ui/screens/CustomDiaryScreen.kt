@@ -402,17 +402,6 @@ fun CustomDiaryScreen(
             cardHeight = sy(548f),
         )
 
-        Text(
-            text = "첨부 사진 ${entry.photos.size}장",
-            color = Color(0xFF8E6C55),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = AppBodyFamily,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-            ),
-            modifier = Modifier.offset(x = sx(61f), y = bookTopY + (bookHeight * 0.86f)),
-        )
-
         Image(
             painter = painterResource(id = emotionDrawableFor(entry.dominantEmotion)),
             contentDescription = null,

@@ -322,20 +322,6 @@ fun DiaryEditScreen(
             )
         }
 
-        Text(
-            text = "첨부 사진 ${photos.size}장",
-            color = Color(0xFF8E6C55),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = AppBodyFamily,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-            ),
-            modifier = Modifier.offset(
-                x = sx(61f),
-                y = sy(diaryEditBookTop + diaryEditBookHeight - (diaryEditBookHeight * 0.15f)),
-            ),
-        )
-
         DiaryEditPhotoBoard(
             photos = photos,
             photoPositions = photoPositions,
@@ -346,41 +332,28 @@ fun DiaryEditScreen(
         )
 
         DiaryEditIconButton(
-            drawableId = R.drawable.diary_photo_button,
-            contentDescription = "사진 추가",
-            x = sx(68f),
-            y = 0.dp,
-            width = sx(78f),
-            height = sy(78f),
-            modifier = Modifier
-                .align(androidx.compose.ui.Alignment.BottomStart)
-                .padding(bottom = sy(42f)),
-            onClick = { showPhotoSourceDialog.value = true },
-        )
-
-        DiaryEditIconButton(
             drawableId = R.drawable.diary_edit_mic_button,
             contentDescription = "마이크",
-            x = sx(157f),
+            x = sx(76f),
             y = 0.dp,
             width = sx(78f),
             height = sy(78f),
             modifier = Modifier
                 .align(androidx.compose.ui.Alignment.BottomStart)
-                .padding(bottom = sy(42f)),
+                .padding(bottom = sy(52f)),
             onClick = onMicTap,
         )
 
         DiaryEditIconButton(
             drawableId = R.drawable.diary_edit_save_action_button,
             contentDescription = "저장",
-            x = sx(247f),
+            x = sx(236f),
             y = 0.dp,
             width = sx(78f),
             height = sy(78f),
             modifier = Modifier
                 .align(androidx.compose.ui.Alignment.BottomStart)
-                .padding(bottom = sy(42f)),
+                .padding(bottom = sy(52f)),
             onClick = {
                 onSave(
                     content.value.trimEnd(),
@@ -633,21 +606,7 @@ private fun DiaryEditPhotoBoard(
             .height(boardHeight)
             .background(Color.Transparent),
     ) {
-        if (photos.isEmpty()) {
-            Text(
-                text = "사진을 추가하면 여기서 스티커처럼 배치할 수 있습니다.",
-                color = Color(0xFF8A6247),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = AppBodyFamily,
-                    fontSize = 13.sp,
-                ),
-                modifier = Modifier
-                    .align(androidx.compose.ui.Alignment.Center)
-                    .padding(horizontal = 12.dp),
-            )
-            return
-        }
+        if (photos.isEmpty()) return
 
         photos.forEach { photo ->
             val position = photoPositions[photo.photoId] ?: Offset.Zero

@@ -507,23 +507,12 @@ fun DiaryResultScreen(
             modifier = Modifier.offset(x = sx(64f), y = sy(164f)),
         )
 
-        Text(
-            text = "첨부 사진 ${diary.photoCount}장",
-            color = Color(0xFF8E6C55),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = AppBodyFamily,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-            ),
-            modifier = Modifier.offset(x = sx(64f), y = sy(603f)),
-        )
-
         Image(
             painter = painterResource(id = emotionIcon),
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier
-                .offset(x = sx(266f), y = sy(100f))
+                .offset(x = sx(296f), y = sy(100f))
                 .width(sx(60f))
                 .height(sy(60f))
                 .clickable(
@@ -542,27 +531,15 @@ fun DiaryResultScreen(
         )
 
         IconAssetButton(
-            drawableId = photoButton,
-            contentDescription = "사진",
-            x = sx(28f),
-            y = 0.dp,
-            width = sx(72.45f),
-            height = sy(71.42f),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(bottom = sy(42f)),
-            onClick = openPhotoSourceDialog,
-        )
-        IconAssetButton(
             drawableId = graphButton,
             contentDescription = "그래프",
-            x = sx(111f),
+            x = sx(70f),
             y = 0.dp,
             width = sx(70.38f),
             height = sy(69.35f),
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(bottom = sy(42f)),
+                .padding(bottom = sy(52f)),
             onClick = {
                 openGraphPopup()
                 onGraph()
@@ -571,25 +548,25 @@ fun DiaryResultScreen(
         IconAssetButton(
             drawableId = homeButton,
             contentDescription = "홈",
-            x = sx(194f),
+            x = sx(160f),
             y = 0.dp,
             width = sx(70.38f),
             height = sy(69.35f),
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(bottom = sy(42f)),
+                .padding(bottom = sy(52f)),
             onClick = onHome,
         )
         IconAssetButton(
             drawableId = calendarButton,
             contentDescription = "캘린더",
-            x = sx(275f),
+            x = sx(250f),
             y = 0.dp,
             width = sx(68.31f),
             height = sy(70.38f),
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(bottom = sy(42f)),
+                .padding(bottom = sy(52f)),
             onClick = onCalendar,
         )
 
