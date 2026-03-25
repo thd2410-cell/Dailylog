@@ -32,4 +32,7 @@ public interface UserMapper extends LoadUserPort {
 
     @Override
     void updatePassword(User user);
+
+    @Override
+    void updateNotificationSettings(User user);
 }

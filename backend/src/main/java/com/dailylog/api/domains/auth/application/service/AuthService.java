@@ -30,6 +30,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -312,6 +313,30 @@ public class AuthService implements LoginUseCase, RegisterUserUseCase, LoadUserQ
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         loadUserPort.updatePassword(user);
+    }
+
+    @Transactional(readOnly = true)
+    public AuthResponse.NotificationSettings getNotificationSettings(UUID userId) {
+        User user = loadUserPort.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+
+        return AuthResponse.NotificationSettings.builder()
+                .notificationsEnabled(Boolean.TRUE.equals(user.getNotificationsEnabled()))
+                .notificationTime(user.getNotificationTime() != null ? user.getNotificationTime().toString() : "09:00")
+                .timezone(user.getTimezone() != null ? user.getTimezone() : "Asia/Seoul")
+                .build();
+    }
+
+    @Transactional
+    public void updateNotificationSettings(UUID userId, AuthRequest.NotificationSettings request) {
+        User user = loadUserPort.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+
+        user.setNotificationsEnabled(request.getNotificationsEnabled());
+        user.setNotificationTime(LocalTime.parse(request.getNotificationTime()));
+        user.setTimezone(request.getTimezone());
+
+        loadUserPort.updateNotificationSettings(user);
     }
 
     private String generateVerifyingCode() {

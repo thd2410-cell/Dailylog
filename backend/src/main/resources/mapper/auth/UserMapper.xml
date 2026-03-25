@@ -6,7 +6,8 @@
     <select id="findByEmail" resultType="com.dailylog.api.domains.auth.domain.model.User">
         SELECT user_id, email, username, password_hash, nickname,
                birth_date, gender, job, region, role, is_active,
-               created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
+               created_at::timestamp AS created_at, updated_at::timestamp AS updated_at,
+               notifications_enabled, notification_time, timezone
         FROM users
         WHERE email = #{email}
     </select>
@@ -14,7 +15,8 @@
     <select id="findByUsername" resultType="com.dailylog.api.domains.auth.domain.model.User">
         SELECT user_id, email, username, password_hash, nickname,
                birth_date, gender, job, region, role, is_active,
-               created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
+               created_at::timestamp AS created_at, updated_at::timestamp AS updated_at,
+               notifications_enabled, notification_time, timezone
         FROM users
         WHERE username = #{username}
     </select>
@@ -22,7 +24,8 @@
     <select id="findById" resultType="com.dailylog.api.domains.auth.domain.model.User">
         SELECT user_id, email, username, password_hash, nickname,
                birth_date, gender, job, region, role, is_active,
-               created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
+               created_at::timestamp AS created_at, updated_at::timestamp AS updated_at,
+               notifications_enabled, notification_time, timezone
         FROM users
         WHERE user_id = #{userId}
     </select>
@@ -56,6 +59,15 @@
     <update id="updatePassword">
         UPDATE users
         SET password_hash = #{passwordHash}, updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = #{userId}
+    </update>
+
+    <update id="updateNotificationSettings">
+        UPDATE users
+        SET notifications_enabled = #{notificationsEnabled},
+            notification_time = #{notificationTime},
+            timezone = #{timezone},
+            updated_at = CURRENT_TIMESTAMP
         WHERE user_id = #{userId}
     </update>
 

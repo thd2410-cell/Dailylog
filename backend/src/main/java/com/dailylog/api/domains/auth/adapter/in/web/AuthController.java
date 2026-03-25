@@ -156,6 +156,23 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
+    @Operation(summary = "알림 설정 조회")
+    @GetMapping("/notification-settings")
+    public ResponseEntity<ApiResponse<AuthResponse.NotificationSettings>> getNotificationSettings() {
+        UUID userId = SecurityUtils.currentUserId();
+        AuthResponse.NotificationSettings result = authService.getNotificationSettings(userId);
+        return ResponseEntity.ok(ApiResponse.ok(result));
+    }
+
+    @Operation(summary = "알림 설정 변경")
+    @PutMapping("/notification-settings")
+    public ResponseEntity<ApiResponse<Map<String, Boolean>>> updateNotificationSettings(
+            @RequestBody AuthRequest.NotificationSettings request) {
+        UUID userId = SecurityUtils.currentUserId();
+        authService.updateNotificationSettings(userId, request);
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("ok", true)));
+    }
+
     @Operation(summary = "비밀번호 재설정 - 새 비밀번호 설정")
     @PatchMapping("/password-reset/confirm")
     public ResponseEntity<ApiResponse<Map<String, String>>> resetPassword(

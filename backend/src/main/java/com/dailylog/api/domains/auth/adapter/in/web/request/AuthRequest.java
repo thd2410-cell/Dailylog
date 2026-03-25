@@ -65,5 +65,12 @@ public class AuthRequest {
         private String resetToken;
         private String newPassword;
     }
+
+    @Getter @Setter
+    public static class NotificationSettings {
+        private Boolean notificationsEnabled;
+        private String notificationTime;
+        private String timezone;
+    }
 }
 

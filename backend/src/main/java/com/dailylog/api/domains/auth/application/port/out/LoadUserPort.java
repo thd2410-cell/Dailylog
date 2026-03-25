@@ -14,4 +14,5 @@ public interface LoadUserPort {
     void deactivate(UUID userId);
     void updateProfile(User user);
     void updatePassword(User user);
+    void updateNotificationSettings(User user);
 }

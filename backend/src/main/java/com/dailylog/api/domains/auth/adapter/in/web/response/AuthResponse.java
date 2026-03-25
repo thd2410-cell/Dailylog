@@ -50,4 +50,11 @@ public class AuthResponse {
     public static class PasswordVerifyResult {
         private String resetToken;
     }
+
+    @Getter @Builder
+    public static class NotificationSettings {
+        private boolean notificationsEnabled;
+        private String notificationTime;
+        private String timezone;
+    }
 }

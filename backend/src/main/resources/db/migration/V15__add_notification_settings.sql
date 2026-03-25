@@ -1,0 +1,3 @@
+ALTER TABLE "users" ADD COLUMN "notifications_enabled" BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE "users" ADD COLUMN "notification_time" TIME NOT NULL DEFAULT '09:00';
+ALTER TABLE "users" ADD COLUMN "timezone" VARCHAR(50) NOT NULL DEFAULT 'Asia/Seoul';
