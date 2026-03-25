@@ -79,6 +79,12 @@ jwt:
   access-token-validity: ${JWT_ACCESS_TOKEN_VALIDITY:3600000}
   refresh-token-validity: ${JWT_REFRESH_TOKEN_VALIDITY:604800000}
 
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-handlers-package: com.dailylog.api.global.config
+  configuration:
+    map-underscore-to-camel-case: true
+
 auth:
   permit-urls:
     - /auth/register

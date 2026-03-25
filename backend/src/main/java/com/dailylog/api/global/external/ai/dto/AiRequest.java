@@ -40,8 +40,8 @@ public class AiRequest {
 
     @Getter @Builder
     public static class Embed {
-        private String userId;
-        private Integer diaryId;
-        private String text;
+        private String entryId;
+        private String content;
+        private List<String> tags;
     }
 }

@@ -31,7 +31,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -339,6 +338,8 @@ public class CheckinService implements CheckinUseCase {
             todoItemPort.save(extractedTodo);
         }
 
+        triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
+
         feedbackUseCase.generateRecommendation(userId, session.getSessionId());
 
         if (extractedTodo != null) {
@@ -352,9 +353,6 @@ public class CheckinService implements CheckinUseCase {
                 todoItemPort.update(extractedTodo);
             }
         }
-
-        triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
-
         Map<String, Object> tomorrowActionMap = new LinkedHashMap<>();
         if (aiResult.getTomorrowAction() != null) {
             tomorrowActionMap.put("content", aiResult.getTomorrowAction().getContent());
@@ -438,7 +436,6 @@ public class CheckinService implements CheckinUseCase {
         todoItemPort.update(todo);
     }
 
-    @Async
     protected void triggerEmbedding(UUID userId, Integer diaryId, String text) {
         if (!embeddingEnabled) {
             log.debug("AI embedding disabled. skip diaryId={}", diaryId);
@@ -446,9 +443,9 @@ public class CheckinService implements CheckinUseCase {
         }
         try {
             AiResponse.Embed response = aiServerClient.embedEntry(AiRequest.Embed.builder()
-                    .userId(userId.toString())
-                    .diaryId(diaryId)
-                    .text(text)
+                    .entryId(String.valueOf(diaryId))
+                    .content(text)
+                    .tags(List.of())
                     .build());
             if (response == null || response.getEmbedding() == null || response.getEmbedding().isEmpty()) {
                 log.warn("Embedding response is empty. skip diaryId={}", diaryId);
@@ -458,7 +455,7 @@ public class CheckinService implements CheckinUseCase {
             diaryEmbedding.setDiaryId(diaryId);
             diaryEmbedding.setUserId(userId);
             diaryEmbedding.setEmbeddingLiteral(toVectorLiteral(response.getEmbedding()));
-            diaryEmbedding.setModelVersion("voyage-3");
+            diaryEmbedding.setModelVersion(response.getModelVersion() != null ? response.getModelVersion() : "voyage-3");
             diaryEmbeddingPort.save(diaryEmbedding);
         } catch (Exception e) {
             log.warn("Embedding call failed: {}", e.getMessage());

@@ -14,6 +14,19 @@
         WHERE diary_id = #{diaryId}
     </select>
 
+    <select id="findSimilarByUserId" resultType="com.dailylog.api.domains.recommendation.domain.model.SimilarDiaryMatch">
+        SELECT de.diary_id,
+               de.user_id,
+               d.session_id,
+               1 - (de.embedding &lt;=&gt; CAST(#{embeddingLiteral} AS vector)) AS similarity
+        FROM diary_embeddings de
+        JOIN diary d ON de.diary_id = d.diary_id
+        WHERE de.user_id = #{userId}
+          AND de.diary_id != #{excludeDiaryId}
+        ORDER BY de.embedding &lt;=&gt; CAST(#{embeddingLiteral} AS vector)
+        LIMIT #{limit}
+    </select>
+
     <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.DiaryEmbedding">
         INSERT INTO diary_embeddings (
             diary_id, user_id, embedding, model_version

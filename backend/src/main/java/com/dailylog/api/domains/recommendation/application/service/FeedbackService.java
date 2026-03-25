@@ -14,6 +14,7 @@ import com.dailylog.api.domains.recommendation.application.port.in.FeedbackUseCa
 import com.dailylog.api.domains.recommendation.application.port.out.ActivityCatalogPort;
 import com.dailylog.api.domains.recommendation.application.port.out.BanditStatPort;
 import com.dailylog.api.domains.recommendation.application.port.out.DailyInsightPort;
+import com.dailylog.api.domains.recommendation.application.port.out.DiaryEmbeddingPort;
 import com.dailylog.api.domains.recommendation.application.port.out.RecommendationFeedbackPort;
 import com.dailylog.api.domains.recommendation.application.port.out.RecommendationImpressionPort;
 import com.dailylog.api.domains.recommendation.application.port.out.InterestAxisMappingPort;
@@ -24,9 +25,11 @@ import com.dailylog.api.domains.recommendation.domain.model.InterestAxisMapping;
 import com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog;
 import com.dailylog.api.domains.recommendation.domain.model.BanditStat;
 import com.dailylog.api.domains.recommendation.domain.model.DailyInsight;
+import com.dailylog.api.domains.recommendation.domain.model.DiaryEmbedding;
 import com.dailylog.api.domains.recommendation.domain.model.Recommendation;
 import com.dailylog.api.domains.recommendation.domain.model.RecommendationFeedback;
 import com.dailylog.api.domains.recommendation.domain.model.RecommendationImpression;
+import com.dailylog.api.domains.recommendation.domain.model.SimilarDiaryMatch;
 import com.dailylog.api.global.common.exception.BusinessException;
 import com.dailylog.api.global.common.exception.ErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -67,6 +70,7 @@ public class FeedbackService implements FeedbackUseCase {
     private static final int MIN_FEEDBACK_COUNT_FOR_PERSONAL = 3;
     private static final int SUCCESS_SCORE_THRESHOLD = 7;
     private static final int RECENT_HISTORY_LIMIT = 20;
+    private static final int SIMILAR_DIARY_LIMIT = 5;
     private static final double PERSONAL_WEIGHT_MIN = 0.2d;
     private static final double PERSONAL_WEIGHT_MAX = 0.8d;
     private static final Pattern TOKEN_SPLIT = Pattern.compile("[^\\p{IsAlphabetic}\\p{IsDigit}\\p{IsIdeographic}]+");
@@ -75,6 +79,7 @@ public class FeedbackService implements FeedbackUseCase {
     private final ActivityCatalogPort activityCatalogPort;
     private final BanditStatPort banditStatPort;
     private final DailyInsightPort dailyInsightPort;
+    private final DiaryEmbeddingPort diaryEmbeddingPort;
     private final ConversationSessionPort sessionPort;
     private final DiaryPort diaryPort;
     private final TodoItemPort todoItemPort;
@@ -197,7 +202,7 @@ public class FeedbackService implements FeedbackUseCase {
         recommendation.setSourceType(sourceType);
         recommendation.setCandidateIdsJson(toJson(selection.rankedCandidateIds()));
         recommendation.setActivityId(selection.activity().getActivityId());
-        recommendation.setReasonText(buildReasonText(sourceType, selectedAxis, selection));
+        recommendation.setReasonText(buildRecommendationReason(sourceType, selectedAxis, selection));
         recommendationPort.save(recommendation);
 
         saveImpressions(recommendation, sessionId, selectedAxis, sourceType, selection.candidates());
@@ -285,7 +290,7 @@ public class FeedbackService implements FeedbackUseCase {
         }
 
         ContextSignals currentSignals = buildContextSignals(currentDiary, currentInsight, currentTodos, selectedAxis);
-
+        Map<Integer, Double> similarSituationScores = buildSimilarSituationScores(userId, currentDiary);
         Map<Integer, Double> cohortAvgScores = buildCohortAvgScores(selectedAxis);
         Map<String, Double> interestAxisWeights = buildInterestAxisWeights(userId);
 
@@ -314,6 +319,7 @@ public class FeedbackService implements FeedbackUseCase {
             double cohortScore = cohortAvgScores.getOrDefault(activityId, 0.0d) * cohortWeight;
             double contextScore = calculateContextScore(activity, currentSignals);
             double onboardingScore = interestAxisWeights.getOrDefault(activity.getTargetAxis(), 0.0d) * 0.2d * cohortWeight;
+            double similarSituationScore = similarSituationScores.getOrDefault(activityId, 0.0d) * personalWeight;
             double banditScore = sampleBeta(alpha, beta) * 0.35d;
             double diversityPenalty = 0.0d;
             if (recentActivityIds.contains(activityId)) {
@@ -321,12 +327,13 @@ public class FeedbackService implements FeedbackUseCase {
             } else if (recentCategories.contains(activity.getCategory())) {
                 diversityPenalty = -0.15d;
             }
-            double totalScore = axisScore + cohortScore + onboardingScore + contextScore + banditScore + diversityPenalty;
+            double totalScore = axisScore + cohortScore + onboardingScore + contextScore + similarSituationScore + banditScore + diversityPenalty;
 
             scoredCandidates.add(new CandidateScore(
                     activity,
                     totalScore,
                     axisScore,
+                    similarSituationScore,
                     contextScore,
                     banditScore
             ));
@@ -344,7 +351,7 @@ public class FeedbackService implements FeedbackUseCase {
         ActivityCatalog fallback = activityCatalogPort.findByTargetAxis(selectedAxis).stream()
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.INTERNAL_ERROR));
-        CandidateScore fallbackScore = new CandidateScore(fallback, 1.0d, 1.0d, 0.0d, 0.0d);
+        CandidateScore fallbackScore = new CandidateScore(fallback, 1.0d, 1.0d, 0.0d, 0.0d, 0.0d);
         return new ScoredSelection(fallback, List.of(fallback.getActivityId()), List.of(fallbackScore));
     }
 
@@ -395,6 +402,37 @@ public class FeedbackService implements FeedbackUseCase {
         };
     }
 
+    private String buildRecommendationReason(String sourceType, String selectedAxis, ScoredSelection selection) {
+        ActivityCatalog activity = selection.activity();
+        CandidateScore top = selection.candidates().isEmpty() ? null : selection.candidates().get(0);
+        if (top == null) {
+            return activity.getTitle() + "을(를) 추천합니다.";
+        }
+
+        String title = activity.getTitle();
+        double maxComponent = 0.0d;
+        String dominant = "axis";
+
+        if (top.similarSituationScore() > maxComponent) {
+            maxComponent = top.similarSituationScore();
+            dominant = "similar";
+        }
+        if (top.contextScore() > maxComponent) {
+            maxComponent = top.contextScore();
+            dominant = "context";
+        }
+        if (top.banditScore() > maxComponent) {
+            dominant = "bandit";
+        }
+
+        return switch (dominant) {
+            case "similar" -> "비슷한 상태였던 이전 기록에서 반응이 좋았던 활동이라 " + title + "을(를) 추천합니다.";
+            case "context" -> "오늘의 상태와 일정 부담을 고려해 " + title + "을(를) 추천합니다.";
+            case "bandit" -> "새로운 반응을 탐색하기 위해 " + title + "을(를) 추천합니다.";
+            default -> "오늘 부족한 " + selectedAxis + " 축을 보완하기 위해 " + title + "을(를) 추천합니다.";
+        };
+    }
+
     private Map<String, Double> buildInterestAxisWeights(UUID userId) {
         List<UserInterest> interests = userInterestPort.findByUserId(userId);
         if (interests.isEmpty()) {
@@ -427,6 +465,40 @@ public class FeedbackService implements FeedbackUseCase {
             avgScores.put(entry.getKey(), (avg - 5.0) / 5.0);
         }
         return avgScores;
+    }
+
+    private Map<Integer, Double> buildSimilarSituationScores(UUID userId, Diary currentDiary) {
+        if (currentDiary == null || currentDiary.getDiaryId() == null) {
+            return Map.of();
+        }
+
+        Optional<DiaryEmbedding> currentEmbeddingOpt = diaryEmbeddingPort.findByDiaryId(currentDiary.getDiaryId());
+        if (currentEmbeddingOpt.isEmpty() || currentEmbeddingOpt.get().getEmbeddingLiteral() == null) {
+            return Map.of();
+        }
+
+        List<SimilarDiaryMatch> similarDiaries = diaryEmbeddingPort.findSimilarByUserId(
+                userId,
+                currentDiary.getDiaryId(),
+                currentEmbeddingOpt.get().getEmbeddingLiteral(),
+                SIMILAR_DIARY_LIMIT
+        );
+        if (similarDiaries.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<Integer, Double> scores = new HashMap<>();
+        for (SimilarDiaryMatch match : similarDiaries) {
+            List<Recommendation> recommendations = recommendationPort.findByUserIdAndSessionId(userId, match.getSessionId());
+            for (Recommendation recommendation : recommendations) {
+                if (recommendation.getFeedbackScore() == null) {
+                    continue;
+                }
+                double score = match.getSimilarity() * normalizeFeedbackScore(recommendation.getFeedbackScore());
+                scores.merge(recommendation.getActivityId(), score, Double::sum);
+            }
+        }
+        return scores;
     }
 
     private LocalDate currentBusinessDate() {
@@ -610,6 +682,7 @@ public class FeedbackService implements FeedbackUseCase {
             impression.setRankOrder(rank++);
             impression.setScoreTotal(candidate.totalScore());
             impression.setScoreAxis(candidate.axisScore());
+            impression.setScoreSimilarity(candidate.similarSituationScore());
             impression.setScoreContext(candidate.contextScore());
             impression.setScoreBandit(candidate.banditScore());
             impression.setShownAt(OffsetDateTime.now(KST));
@@ -712,6 +785,7 @@ public class FeedbackService implements FeedbackUseCase {
             ActivityCatalog activity,
             double totalScore,
             double axisScore,
+            double similarSituationScore,
             double contextScore,
             double banditScore
     ) {
