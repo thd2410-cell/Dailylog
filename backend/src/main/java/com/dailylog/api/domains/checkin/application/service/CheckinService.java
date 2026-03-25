@@ -350,8 +350,6 @@ public class CheckinService implements CheckinUseCase {
             }
         }
 
-        triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
-
         Map<String, Object> tomorrowActionMap = new LinkedHashMap<>();
         if (aiResult.getTomorrowAction() != null) {
             tomorrowActionMap.put("content", aiResult.getTomorrowAction().getContent());
