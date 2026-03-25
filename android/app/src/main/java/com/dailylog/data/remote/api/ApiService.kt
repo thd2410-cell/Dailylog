@@ -32,8 +32,6 @@ interface ApiService {
     suspend fun uploadPhoto(
         @Path("entryId") id: String,
         @Part file: MultipartBody.Part,
-        @Query("sortOrder") sortOrder: Int = 0,
-        @Query("rotation")  rotation: Int = 0,
     ): ApiEnvelope<JsonNode>
     @DELETE("diary/entries/{entryId}/photos/{photoId}")
     suspend fun deletePhoto(@Path("entryId") entryId: String, @Path("photoId") photoId: String): ApiEnvelope<Map<String, Boolean>>

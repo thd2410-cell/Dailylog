@@ -306,8 +306,7 @@ private fun FinishRes.autoScheduleKey(): String? {
     if (!hasSchedule) return null
 
     val todoId = tomorrowAction["todoId"]?.toString()?.takeIf { it.isNotBlank() }
-    val content = listOf("content", "text", "todo")
-        .firstNotNullOfOrNull { key -> tomorrowAction[key]?.toString()?.trim()?.takeIf(String::isNotBlank) }
+    val content = tomorrowAction["content"]?.toString()?.trim()?.takeIf(String::isNotBlank)
 
     return todoId ?: content?.let { "${entryId.trim()}:$it" }
 }
@@ -317,8 +316,7 @@ private fun FinishRes.toAutoScheduleRequest(): CalendarEventReq? {
     val hasSchedule = tomorrowAction["hasSchedule"] as? Boolean ?: false
     if (!hasSchedule) return null
 
-    val content = listOf("content", "text", "todo")
-        .firstNotNullOfOrNull { key -> tomorrowAction[key]?.toString()?.trim()?.takeIf(String::isNotBlank) }
+    val content = tomorrowAction["content"]?.toString()?.trim()?.takeIf(String::isNotBlank)
         ?: return null
 
     val dateLocal = tomorrowAction["dateLocal"]?.toString()?.takeIf { it.isNotBlank() }
@@ -373,8 +371,8 @@ private fun devHubDiaryMockEntry(): DiaryEntryRes {
             "ease" to 0.38,
         ),
         tomorrowAction = mapOf(
-            "text" to "오늘은 전반적으로 안정감과 성취감이 높은 흐름이었고, 여유와 활력은 상대적으로 낮게 나타났어요. 하루를 잘 해낸 힘은 충분히 있었지만, 회복을 위한 빈 공간은 조금 부족했던 것으로 보여요.\n\n내일은 해야 할 일을 빠르게 몰아서 하기보다, 오전에 가장 중요한 일 하나만 먼저 끝낸 뒤 짧게 바람을 쐬는 시간을 넣어보는 편이 좋아 보여요.\n\n추천 할 일: 점심 전에 10분만 산책하면서 머리를 환기하기",
-            "todo" to "점심 전에 10분만 산책하면서 머리를 환기하기",
+            "content" to "점심 전에 10분만 산책하면서 머리를 환기하기",
+            "hasSchedule" to true,
         ),
         highlights = listOf("회의 정리", "산책 10분"),
         tags = listOf("산책", "커피"),

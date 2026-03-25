@@ -829,7 +829,7 @@ class DiaryViewModel(
     ) {
         val orderedPhotos = photoLayouts ?: _photos.value.mapIndexed { index, photo ->
             DiaryPhotoOrderReq(
-                photoId = photo.photoId,
+                photoId = photo.photoId.toIntOrNull() ?: 0,
                 displayOrder = index + 1,
                 positionX = photo.positionX,
                 positionY = photo.positionY,

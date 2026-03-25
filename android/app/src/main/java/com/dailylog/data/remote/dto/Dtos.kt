@@ -95,7 +95,14 @@ data class StartCheckinReq(
     val dateLocal: String,
     val forceNew: Boolean? = null,
 )
-data class StartCheckinRes(val sessionId: String, val entryId: String? = null, val status: String, val turnCount: Int, val turnLimit: Int)
+data class StartCheckinRes(
+    val sessionId: String,
+    val entryId: String? = null,
+    val sessionDate: String? = null,
+    val status: String,
+    val turnCount: Int,
+    val turnLimit: Int,
+)
 data class AnswerReq(val sessionId: String, val slot: String, val questionText: String, val answerPayload: Map<String, Any>)
 data class AnswerRes(val ok: Boolean, val turnCount: Int, val status: String, val filledCount: Int = 0)
 data class FinishReq(val sessionId: String)
@@ -167,7 +174,7 @@ data class DiaryPhotoRes(
 )
 
 data class DiaryPhotoOrderReq(
-    val photoId: String,
+    val photoId: Int,
     val displayOrder: Int,
     val positionX: Int = 0,
     val positionY: Int = 0,
@@ -196,7 +203,6 @@ data class DiaryEntryRes(
 data class DiaryEditReq(
     val title: String? = null,
     val body: String? = null,
-    val content: String? = null,
     val photos: List<DiaryPhotoOrderReq> = emptyList(),
 )
 

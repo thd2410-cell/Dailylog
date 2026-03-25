@@ -410,7 +410,7 @@ private fun buildDiaryEditPhotoLayouts(
     return photos.mapIndexed { index, photo ->
         val offset = positions[photo.photoId] ?: Offset.Zero
         DiaryPhotoOrderReq(
-            photoId = photo.photoId,
+            photoId = photo.photoId.toIntOrNull() ?: 0,
             displayOrder = index + 1,
             positionX = if (maxX == 0f) 0 else ((offset.x / maxX) * 1000f).roundToInt().coerceIn(0, 1000),
             positionY = if (maxY == 0f) 0 else ((offset.y / maxY) * 1000f).roundToInt().coerceIn(0, 1000),

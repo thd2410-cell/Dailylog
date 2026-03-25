@@ -505,8 +505,7 @@ fun CustomDiaryScreen(
                 paperDrawableId = graphPopupPaper,
                 graphFrameDrawableId = graphFrame,
                 metrics = entry.wellnessMetrics,
-                recommendation = entry.tomorrowAction["text"]?.toString()
-                    ?: entry.tomorrowAction["todo"]?.toString()
+                recommendation = entry.tomorrowAction["content"]?.toString()
                     ?: "추천할 일이 아직 없어요.",
                 sx = ::sx,
                 sy = ::sy,

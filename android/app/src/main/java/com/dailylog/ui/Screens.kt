@@ -763,7 +763,7 @@ fun DiaryScreen(
                     }
                 }
             }
-            val tomorrowText = entry.tomorrowAction["text"]?.toString()
+            val tomorrowText = entry.tomorrowAction["content"]?.toString()
             if (!tomorrowText.isNullOrBlank()) {
                 item {
                     Card {
@@ -800,7 +800,7 @@ fun DiaryEditDialog(entry: DiaryEntryRes, onSave: (DiaryEditReq) -> Unit, onDism
                 OutlinedTextField(value = content, onValueChange = { content = it }, label = { Text("내용") }, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp), maxLines = 10)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("취소") }; Spacer(Modifier.width(8.dp))
-                    Button(onClick = { onSave(DiaryEditReq(title = title, content = content)) }) { Text("저장") }
+                    Button(onClick = { onSave(DiaryEditReq(title = title, body = content)) }) { Text("저장") }
                 }
             }
         }
@@ -1646,7 +1646,7 @@ private val PreviewDiaryEntry = DiaryEntryRes(
     ),
     highlights = listOf("회의 자료 정리 완료", "저녁에 책 30페이지 읽기"),
     challenges = listOf("오후 집중력이 잠시 떨어짐"),
-    tomorrowAction = mapOf("text" to "점심 전에 산책 15분 하기"),
+    tomorrowAction = mapOf("content" to "점심 전에 산책 15분 하기"),
     createdAt = "2026-03-13T09:00:00",
 )
 

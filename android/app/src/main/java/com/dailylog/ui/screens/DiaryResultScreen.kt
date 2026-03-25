@@ -169,11 +169,7 @@ private fun copyUriToTempFile(context: Context, uri: Uri): File? = runCatching {
 }.getOrNull()
 
 private fun DiaryEntryRes.resultRecommendation(): String {
-    return listOf("text", "todo", "content", "recommendation")
-        .firstNotNullOfOrNull { key ->
-            tomorrowAction[key]?.toString()?.trim()?.takeIf(String::isNotBlank)
-        }
-        .orEmpty()
+    return tomorrowAction["content"]?.toString()?.trim()?.takeIf(String::isNotBlank).orEmpty()
 }
 
 private fun DiaryEntryRes.resultMetrics(): Map<String, Double> {
@@ -1108,7 +1104,7 @@ private fun DiaryResultScreenPreview() {
                 "joy" to 0.78,
                 "ease" to 0.38,
             ),
-            tomorrowAction = mapOf("text" to "점심 전에 10분만 산책하면서 머리를 환기하기"),
+            tomorrowAction = mapOf("content" to "점심 전에 10분만 산책하면서 머리를 환기하기"),
             createdAt = "2026-03-25T00:10:00",
         ),
         onHome = {},

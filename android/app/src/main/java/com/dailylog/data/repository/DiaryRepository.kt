@@ -42,7 +42,7 @@ class DiaryRepository(
         sortOrder: Int = 0,
         rotation: Int = 0,
     ): DiaryPhotoRes {
-        return api.uploadPhoto(entryId, file, sortOrder, rotation).requireData().toDiaryPhotoRes().normalized()
+        return api.uploadPhoto(entryId, file).requireData().toDiaryPhotoRes().normalized()
     }
 
     suspend fun deletePhoto(entryId: String, photoId: String) {

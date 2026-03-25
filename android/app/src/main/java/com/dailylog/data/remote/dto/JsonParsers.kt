@@ -3,145 +3,146 @@ package com.dailylog.data.remote.dto
 import com.fasterxml.jackson.databind.JsonNode
 
 fun JsonNode.toProfileRes(): ProfileRes = ProfileRes(
-    userId = text("userId", "user_id"),
+    userId = text("user_id"),
     email = text("email"),
     username = text("username"),
     nickname = text("nickname"),
     gender = text("gender").ifBlank { "OTHER" },
-    birthDate = text("birthDate", "birth_date").ifBlank { null },
+    birthDate = text("birth_date").ifBlank { null },
     job = text("job").ifBlank { null },
     region = text("region").ifBlank { null },
-    createdAt = text("createdAt", "created_at"),
-    purposes = stringList("purposes", "purposeCodeIds", "purpose_code_ids"),
-    interests = stringList("interests", "interestCodeIds", "interest_code_ids"),
+    createdAt = text("created_at"),
+    purposes = stringList("purposes"),
+    interests = stringList("interests"),
 )
 
 fun JsonNode.toRegisterRes(): RegisterRes = RegisterRes(
-    userId = text("userId", "user_id"),
+    userId = text("user_id"),
     username = text("username"),
-    accessToken = text("accessToken", "access_token"),
-    refreshToken = text("refreshToken", "refresh_token").ifBlank { null },
+    accessToken = text("access_token"),
+    refreshToken = text("refresh_token").ifBlank { null },
     nickname = text("nickname"),
 )
 
 fun JsonNode.toLoginRes(): LoginRes = LoginRes(
-    accessToken = text("accessToken", "access_token"),
-    refreshToken = text("refreshToken", "refresh_token").ifBlank { null },
-    userId = text("userId", "user_id"),
+    accessToken = text("access_token"),
+    refreshToken = text("refresh_token").ifBlank { null },
+    userId = text("user_id"),
     nickname = text("nickname"),
-    onboardingDone = bool("onboardingDone", "onboarding_done"),
+    onboardingDone = bool("onboarding_done"),
 )
 
 fun JsonNode.toStartCheckinRes(): StartCheckinRes = StartCheckinRes(
-    sessionId = text("sessionId", "session_id"),
-    entryId = text("entryId", "entry_id").ifBlank { null },
+    sessionId = text("session_id"),
+    entryId = text("entry_id").ifBlank { null },
+    sessionDate = text("session_date").ifBlank { null },
     status = text("status"),
-    turnCount = int("turnCount", "turn_count"),
-    turnLimit = int("turnLimit", "turn_limit"),
+    turnCount = int("turn_count"),
+    turnLimit = int("turn_limit"),
 )
 
 fun JsonNode.toNextQuestionRes(): NextQuestionRes = NextQuestionRes(
     type = text("type"),
     slot = text("slot").ifBlank { null },
     question = text("question").ifBlank { null },
-    inputType = text("inputType", "input_type").ifBlank { null },
+    inputType = text("input_type").ifBlank { null },
     choices = stringList("choices").ifEmpty { null },
     scale = intMap("scale").ifEmpty { null },
     reason = text("reason").ifBlank { null },
-    modelVersion = text("modelVersion", "model_version").ifBlank { null },
+    modelVersion = text("model_version").ifBlank { null },
 )
 
 fun JsonNode.toAnswerRes(): AnswerRes = AnswerRes(
     ok = bool("ok"),
-    turnCount = int("turnCount", "turn_count"),
+    turnCount = int("turn_count"),
     status = text("status"),
-    filledCount = int("filledCount", "filled_count"),
+    filledCount = int("filled_count"),
 )
 
 fun JsonNode.toFinishRes(): FinishRes = FinishRes(
-    entryId = text("entryId", "entry_id"),
+    entryId = text("entry_id"),
     diary = DiaryData(
         title = firstField("diary")?.text("title") ?: text("title"),
-        content = firstField("diary")?.text("content", "body") ?: text("content", "body"),
+        content = firstField("diary")?.text("content") ?: text("content"),
         tags = firstField("diary")?.stringList("tags") ?: stringList("tags"),
-        moodVector = firstField("diary")?.doubleMap("moodVector", "mood_vector") ?: doubleMap("moodVector", "mood_vector"),
-        dominantEmotion = (firstField("diary")?.text("dominantEmotion", "dominant_emotion")
-            ?: text("dominantEmotion", "dominant_emotion")).ifBlank { "neutral" },
-        ekmanEmotions = firstField("diary")?.doubleMap("ekmanEmotions", "ekman_emotions") ?: doubleMap("ekmanEmotions", "ekman_emotions"),
-        wellnessMetrics = firstField("diary")?.doubleMap("wellnessMetrics", "wellness_metrics", "wellnessScores", "wellness_scores")
-            ?: doubleMap("wellnessMetrics", "wellness_metrics", "wellnessScores", "wellness_scores"),
-        tomorrowAction = firstField("diary")?.anyMap("tomorrowAction", "tomorrow_action") ?: anyMap("tomorrowAction", "tomorrow_action"),
+        moodVector = firstField("diary")?.doubleMap("mood_vector") ?: doubleMap("mood_vector"),
+        dominantEmotion = (firstField("diary")?.text("dominant_emotion")
+            ?: text("dominant_emotion")).ifBlank { "neutral" },
+        ekmanEmotions = firstField("diary")?.doubleMap("ekman_emotions") ?: doubleMap("ekman_emotions"),
+        wellnessMetrics = firstField("diary")?.doubleMap("wellness_metrics")
+            ?: doubleMap("wellness_metrics"),
+        tomorrowAction = firstField("diary")?.anyMap("tomorrow_action") ?: anyMap("tomorrow_action"),
         highlights = firstField("diary")?.stringList("highlights") ?: stringList("highlights"),
         challenges = firstField("diary")?.stringList("challenges") ?: stringList("challenges"),
-        modelVersion = (firstField("diary")?.text("modelVersion", "model_version") ?: text("modelVersion", "model_version")).ifBlank { "diary-v2" },
+        modelVersion = (firstField("diary")?.text("model_version") ?: text("model_version")).ifBlank { "diary-v2" },
     ),
 )
 
 fun JsonNode.toDiaryPhotoRes(): DiaryPhotoRes = DiaryPhotoRes(
-    photoId = text("photoId", "photo_id"),
-    url = text("url", "imageUrl", "image_url"),
-    imageUrl = text("imageUrl", "image_url", "url"),
-    sortOrder = int("sortOrder", "sort_order"),
-    displayOrder = int("displayOrder", "display_order"),
-    positionX = int("positionX", "position_x"),
-    positionY = int("positionY", "position_y"),
-    uploadedAt = text("uploadedAt", "uploaded_at"),
-    createdAt = text("createdAt", "created_at"),
-    fileSize = long("fileSize", "file_size"),
+    photoId = text("photo_id"),
+    url = text("url"),
+    imageUrl = text("image_url"),
+    sortOrder = int("sort_order"),
+    displayOrder = int("display_order"),
+    positionX = int("position_x"),
+    positionY = int("position_y"),
+    uploadedAt = text("uploaded_at"),
+    createdAt = text("created_at"),
+    fileSize = long("file_size"),
     metadata = anyMap("metadata"),
 )
 
 fun JsonNode.toDiaryEntry(): DiaryEntryRes = DiaryEntryRes(
-    entryId = text("entryId", "entry_id", "diaryId", "diary_id"),
+    entryId = text("entry_id"),
     title = text("title"),
-    content = text("content", "body"),
-    body = text("body", "content"),
+    content = text("content"),
+    body = text("content"),
     tags = stringList("tags"),
-    moodVector = doubleMap("moodVector", "mood_vector"),
-    dominantEmotion = text("dominantEmotion", "dominant_emotion").ifBlank { "neutral" },
-    ekmanEmotions = doubleMap("ekmanEmotions", "ekman_emotions"),
-    wellnessMetrics = doubleMap("wellnessMetrics", "wellness_metrics", "wellnessScores", "wellness_scores"),
-    selectedAxis = text("selectedAxis", "selected_axis"),
+    moodVector = doubleMap("mood_vector"),
+    dominantEmotion = text("dominant_emotion").ifBlank { "neutral" },
+    ekmanEmotions = doubleMap("ekman_emotions"),
+    wellnessMetrics = doubleMap("wellness_metrics"),
+    selectedAxis = text("selected_axis"),
     highlights = stringList("highlights"),
     challenges = stringList("challenges"),
-    tomorrowAction = anyMap("tomorrowAction", "tomorrow_action"),
-    isArchived = bool("isArchived", "is_archived"),
+    tomorrowAction = anyMap("tomorrow_action"),
+    isArchived = bool("is_archived"),
     photos = objectList("photos").map { it.toDiaryPhotoRes() },
-    createdAt = text("createdAt", "created_at"),
-    updatedAt = text("updatedAt", "updated_at"),
+    createdAt = text("created_at"),
+    updatedAt = text("updated_at"),
 )
 
 fun JsonNode.toFeedbackRes(): FeedbackRes = FeedbackRes(
-    recId = int("recId", "rec_id"),
-    activityId = int("activityId", "activity_id"),
+    recId = int("rec_id"),
+    activityId = int("activity_id"),
     title = text("title"),
-    description = text("description", "desc"),
-    selectedAxis = text("selectedAxis", "selected_axis"),
-    reasonText = text("reasonText", "reason_text"),
+    description = text("description"),
+    selectedAxis = text("selected_axis"),
+    reasonText = text("reason_text"),
     insight = firstField("insight")?.toInsightData() ?: InsightData(),
     recommendations = objectList("recommendations").map { it.toRecItem() },
-    wellnessMetrics = doubleMap("wellnessMetrics", "wellness_metrics", "wellnessScores", "wellness_scores"),
+    wellnessMetrics = doubleMap("wellness_metrics"),
 )
 
 fun JsonNode.toPendingFeedbackRes(): PendingFeedbackRes = PendingFeedbackRes(
     pending = bool("pending"),
-    yesterdayRecId = int("yesterdayRecId", "yesterday_rec_id").takeIf { it != 0 },
+    yesterdayRecId = int("yesterday_rec_id").takeIf { it != 0 },
 )
 
 fun JsonNode.toInsightData(): InsightData = InsightData(
     metric = text("metric"),
     percentile = int("percentile"),
-    sampleN = int("sampleN", "sample_n"),
+    sampleN = int("sample_n"),
     statement = text("statement"),
-    wellnessPct = intMap("wellnessPct", "wellness_pct"),
+    wellnessPct = intMap("wellness_pct"),
 )
 
 fun JsonNode.toRecItem(): RecItem = RecItem(
-    activityId = int("activityId", "activity_id"),
+    activityId = int("activity_id"),
     title = text("title"),
-    desc = text("desc", "description"),
-    targetAxis = text("targetAxis", "target_axis"),
-    itemId = text("itemId", "item_id"),
+    desc = text("description"),
+    targetAxis = text("target_axis"),
+    itemId = text("item_id"),
     category = text("category"),
     duration = int("duration").takeIf { it != 0 } ?: 15,
 )
@@ -150,8 +151,8 @@ fun JsonNode.toInsightGraphRes(): InsightGraphRes = InsightGraphRes(
     entries = objectList("entries").map { entry ->
         InsightGraphEntry(
             date = entry.text("date"),
-            ekmanEmotions = entry.doubleMap("ekmanEmotions", "ekman_emotions"),
-            wellnessScores = entry.doubleMap("wellnessScores", "wellness_scores", "wellnessMetrics", "wellness_metrics"),
+            ekmanEmotions = entry.doubleMap("ekman_emotions"),
+            wellnessScores = entry.doubleMap("wellness_scores"),
         )
     },
 )
@@ -162,13 +163,13 @@ fun JsonNode.toCalendarMonthRes(): CalendarMonthRes = CalendarMonthRes(
 
 fun JsonNode.toCalendarMonthItemRes(): CalendarMonthItemRes = CalendarMonthItemRes(
     date = text("date"),
-    hasDiary = bool("hasDiary", "has_diary"),
-    entryId = text("entryId", "entry_id"),
+    hasDiary = bool("has_diary"),
+    entryId = text("entry_id"),
     title = text("title").ifBlank { null },
-    moodVector = doubleMap("moodVector", "mood_vector"),
-    dominantEmotion = text("dominantEmotion", "dominant_emotion").ifBlank { null },
-    wellnessMetrics = doubleMap("wellnessMetrics", "wellness_metrics"),
-    wellnessScores = doubleMap("wellnessScores", "wellness_scores"),
+    moodVector = doubleMap("mood_vector"),
+    dominantEmotion = text("dominant_emotion").ifBlank { null },
+    wellnessMetrics = doubleMap("wellness_metrics"),
+    wellnessScores = doubleMap("wellness_scores"),
 )
 
 fun JsonNode.toCalendarDayRes(): CalendarDayRes = CalendarDayRes(
@@ -178,18 +179,18 @@ fun JsonNode.toCalendarDayRes(): CalendarDayRes = CalendarDayRes(
 )
 
 fun JsonNode.toCalendarEventRes(): CalendarEventRes = CalendarEventRes(
-    eventId = text("eventId", "event_id", "todoId", "todo_id"),
-    todoId = text("todoId", "todo_id"),
-    dateLocal = text("dateLocal", "date_local", "date", "dueDate", "due_date"),
+    eventId = text("event_id"),
+    todoId = text("todo_id"),
+    dateLocal = text("date_local"),
     title = text("title"),
     description = text("description"),
-    startTime = text("startTime", "start_time"),
-    endTime = text("endTime", "end_time"),
+    startTime = text("start_time"),
+    endTime = text("end_time"),
     source = text("source").ifBlank { "manual" },
-    entryId = text("entryId", "entry_id"),
-    createdAt = text("createdAt", "created_at"),
-    updatedAt = text("updatedAt", "updated_at"),
-    dueDate = text("dueDate", "due_date"),
+    entryId = text("entry_id"),
+    createdAt = text("created_at"),
+    updatedAt = text("updated_at"),
+    dueDate = text("due_date"),
 )
 
 fun JsonNode.text(vararg names: String): String = scalarText(*names)
