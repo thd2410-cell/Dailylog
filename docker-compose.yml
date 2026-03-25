@@ -5,8 +5,8 @@ services:
       POSTGRES_DB: dailylog
       POSTGRES_USER: dailylog
       POSTGRES_PASSWORD: dailylog
-    ports:
-      - "5432:5432"
+    # ports:  <-- 가이드 준수: 외부 노출 제거 (삭제 또는 주석 처리)
+    #   - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -17,8 +17,8 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    # ports:  <-- 가이드 준수: 외부 노출 제거 (삭제 또는 주석 처리)
+    #   - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -46,6 +46,7 @@ services:
     build: ./backend
     ports:
       - "8080:8080"
+      # - "8989:8080"  <-- 8989는 Nginx(npm)가 담당하므로 여기서 제거
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/dailylog
       SPRING_DATASOURCE_USERNAME: dailylog
@@ -64,6 +65,21 @@ services:
         condition: service_healthy
     volumes:
       - backend_uploads:/app/uploads
+
+  # --- Nginx Proxy Manager (NPM) 서비스 추가 ---
+  nginx-proxy:
+    image: 'jc21/nginx-proxy-manager:latest'
+    restart: always
+    ports:
+      - '80:80'    # HTTP
+      - '81:81'    # NPM 관리자 대시보드
+      - '443:443'  # HTTPS
+      - '8989:8989' # API 접속 포트
+    volumes:
+      - ./nginx_data:/data
+      - ./letsencrypt:/etc/letsencrypt
+    depends_on:
+      - backend
 
 volumes:
   postgres_data:
