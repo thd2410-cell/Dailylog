@@ -5,8 +5,6 @@ services:
       POSTGRES_DB: dailylog
       POSTGRES_USER: dailylog
       POSTGRES_PASSWORD: dailylog
-    # ports:  <-- 가이드 준수: 외부 노출 제거 (삭제 또는 주석 처리)
-    #   - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -17,8 +15,6 @@ services:
 
   redis:
     image: redis:7-alpine
-    # ports:  <-- 가이드 준수: 외부 노출 제거 (삭제 또는 주석 처리)
-    #   - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -47,7 +43,6 @@ services:
     build: ./backend
     ports:
       - "8080:8080"
-      # - "8989:8080"  <-- 8989는 Nginx(npm)가 담당하므로 여기서 제거
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/dailylog
       SPRING_DATASOURCE_USERNAME: dailylog
@@ -58,6 +53,7 @@ services:
       AI_SERVER_EMBEDDING_ENABLED: "true"
       JWT_SECRET: ${JWT_SECRET:-change_me_in_prod_32chars_minimum!!}
       FILE_UPLOAD_DIR: /app/uploads
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       db:
         condition: service_healthy
@@ -65,18 +61,39 @@ services:
         condition: service_healthy
       ai-server:
         condition: service_healthy
+      kafka:
+        condition: service_healthy
     volumes:
       - backend_uploads:/app/uploads
 
-  # --- Nginx Proxy Manager (NPM) 서비스 추가 ---
+  kafka:
+    image: 'bitnami/kafka:3.7'
+    restart: always
+    environment:
+      - KAFKA_CFG_NODE_ID=1
+      - KAFKA_CFG_PROCESS_ROLES=controller,broker
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093
+      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      - KAFKA_CFG_LOG_RETENTION_HOURS=168
+    volumes:
+      - kafka_data:/bitnami/kafka
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   nginx-proxy:
     image: 'jc21/nginx-proxy-manager:latest'
     restart: always
     ports:
-      - '80:80'    # HTTP
-      - '81:81'    # NPM 관리자 대시보드
-      - '443:443'  # HTTPS
-      - '8989:8989' # API 접속 포트
+      - '80:80'
+      - '81:81'
+      - '443:443'
+      - '8989:8989'
     volumes:
       - ./nginx_data:/data
       - ./letsencrypt:/etc/letsencrypt
@@ -86,3 +103,4 @@ services:
 volumes:
   postgres_data:
   backend_uploads:
+  kafka_data:
