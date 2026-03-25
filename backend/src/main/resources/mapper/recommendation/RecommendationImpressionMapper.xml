@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.RecommendationImpressionMapper">
+
+    <insert id="saveAll" parameterType="java.util.List">
+        INSERT INTO recommendation_impressions (
+            user_id, session_id, rec_id, activity_id, selected_axis, source_type,
+            rank_order, score_total, score_axis, score_preference, score_similarity,
+            score_context, score_bandit, shown_at
+        )
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+                #{item.userId}, #{item.sessionId}, #{item.recId}, #{item.activityId},
+                #{item.selectedAxis}, #{item.sourceType}, #{item.rankOrder},
+                #{item.scoreTotal}, #{item.scoreAxis}, #{item.scorePreference},
+                #{item.scoreSimilarity}, #{item.scoreContext}, #{item.scoreBandit},
+                #{item.shownAt}
+            )
+        </foreach>
+    </insert>
+
+</mapper>

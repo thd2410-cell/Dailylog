@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.diary.adapter.out.persistence.DiaryPhotoMapper">
+
+    <select id="findByDiaryIdOrderByDisplayOrder" resultType="com.dailylog.api.domains.diary.domain.model.DiaryPhoto">
+        SELECT photo_id, diary_id, image_url, display_order, uploaded_at, position_x, position_y, width, height, file_size
+        FROM diary_photo
+        WHERE diary_id = #{diaryId}
+        ORDER BY display_order
+    </select>
+
+    <select id="findById" resultType="com.dailylog.api.domains.diary.domain.model.DiaryPhoto">
+        SELECT photo_id, diary_id, image_url, display_order, uploaded_at, position_x, position_y, width, height, file_size
+        FROM diary_photo
+        WHERE photo_id = #{photoId}
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.diary.domain.model.DiaryPhoto"
+            useGeneratedKeys="true" keyProperty="photoId" keyColumn="photo_id">
+        INSERT INTO diary_photo (diary_id, image_url, display_order, position_x, position_y, width, height, file_size)
+        VALUES (#{diaryId}, #{imageUrl}, #{displayOrder}, #{positionX}, #{positionY}, #{width}, #{height}, #{fileSize})
+    </insert>
+
+    <update id="update" parameterType="com.dailylog.api.domains.diary.domain.model.DiaryPhoto">
+        UPDATE diary_photo
+        SET image_url = #{imageUrl},
+            uploaded_at = CURRENT_TIMESTAMP,
+            display_order = #{displayOrder},
+            position_x = #{positionX},
+            position_y = #{positionY},
+            width = #{width},
+            height = #{height},
+            file_size = #{fileSize}
+        WHERE photo_id = #{photoId}
+    </update>
+
+    <update id="updateDisplayOrder">
+        UPDATE diary_photo
+        SET display_order = #{displayOrder}
+        WHERE photo_id = #{photoId}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM diary_photo WHERE photo_id = #{photoId}
+    </delete>
+
+</mapper>

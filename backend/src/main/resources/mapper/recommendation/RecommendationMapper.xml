@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.RecommendationMapper">
+
+    <select id="findByUserIdAndSessionId" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT rec_id, user_id, session_id, selected_axis, source_type,
+               candidate_ids::text AS candidate_ids_json,
+               activity_id, reason_text, feedback_score, is_success, created_at
+        FROM recommendations
+        WHERE user_id = #{userId} AND session_id = #{sessionId}
+    </select>
+
+    <select id="findByUserIdAndSessionDate" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT r.rec_id, r.user_id, r.session_id, r.selected_axis, r.source_type,
+               r.candidate_ids::text AS candidate_ids_json,
+               r.activity_id, r.reason_text, r.feedback_score, r.is_success, r.created_at
+        FROM recommendations r
+        JOIN conversation_sessions cs ON r.session_id = cs.session_id
+        WHERE r.user_id = #{userId}
+          AND cs.session_date = #{sessionDate}
+        ORDER BY r.created_at DESC
+        LIMIT 1
+    </select>
+
+    <select id="findById" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT rec_id, user_id, session_id, selected_axis, source_type,
+               candidate_ids::text AS candidate_ids_json,
+               activity_id, reason_text, feedback_score, is_success, created_at
+        FROM recommendations
+        WHERE rec_id = #{recId}
+    </select>
+
+    <select id="countRatedByUserId" resultType="int">
+        SELECT COUNT(*)
+        FROM recommendations
+        WHERE user_id = #{userId}
+          AND feedback_score IS NOT NULL
+    </select>
+
+    <select id="findTopActivityIdsByUserAndAxis" resultType="int">
+        SELECT activity_id
+        FROM recommendations
+        WHERE user_id = #{userId}
+          AND selected_axis = #{selectedAxis}
+          AND feedback_score IS NOT NULL
+        GROUP BY activity_id
+        ORDER BY AVG(feedback_score) DESC, COUNT(*) DESC, MAX(created_at) DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findTopActivityIdsByAxis" resultType="int">
+        SELECT activity_id
+        FROM recommendations
+        WHERE selected_axis = #{selectedAxis}
+          AND feedback_score IS NOT NULL
+        GROUP BY activity_id
+        ORDER BY AVG(feedback_score) DESC, COUNT(*) DESC, MAX(created_at) DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findTopActivityIdsBySegmentAndAxis" resultType="int">
+        SELECT r.activity_id
+        FROM recommendations r
+        JOIN users u ON r.user_id = u.user_id
+        WHERE r.user_id != #{excludeUserId}
+          AND r.selected_axis = #{selectedAxis}
+          AND r.feedback_score IS NOT NULL
+          AND u.gender = #{gender}
+          AND u.birth_date BETWEEN #{birthDateFrom} AND #{birthDateTo}
+        <if test="job != null and job != ''">
+          AND u.job = #{job}
+        </if>
+        GROUP BY r.activity_id
+        ORDER BY AVG(r.feedback_score) DESC, COUNT(*) DESC, MAX(r.created_at) DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findRecentRatedByUserId" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT rec_id, user_id, session_id, selected_axis, source_type,
+               candidate_ids::text AS candidate_ids_json,
+               activity_id, reason_text, feedback_score, is_success, created_at
+        FROM recommendations
+        WHERE user_id = #{userId}
+          AND feedback_score IS NOT NULL
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findRatedByAxis" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT rec_id, user_id, session_id, selected_axis, source_type,
+               candidate_ids::text AS candidate_ids_json,
+               activity_id, reason_text, feedback_score, is_success, created_at
+        FROM recommendations
+        WHERE selected_axis = #{selectedAxis}
+          AND feedback_score IS NOT NULL
+    </select>
+
+    <select id="findYesterdayUnrated" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        SELECT r.rec_id, r.user_id, r.session_id, r.selected_axis, r.source_type,
+               r.candidate_ids::text AS candidate_ids_json,
+               r.activity_id, r.reason_text, r.feedback_score, r.is_success, r.created_at
+        FROM recommendations r
+        JOIN conversation_sessions cs ON r.session_id = cs.session_id
+        WHERE r.user_id = #{userId}
+          AND cs.session_date = #{yesterday}
+          AND r.feedback_score IS NULL
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.Recommendation"
+            useGeneratedKeys="true" keyProperty="recId" keyColumn="rec_id">
+        INSERT INTO recommendations (
+            user_id, session_id, selected_axis, source_type, candidate_ids,
+            activity_id, reason_text, feedback_score, is_success
+        )
+        VALUES (
+            #{userId}, #{sessionId}, #{selectedAxis}, #{sourceType}, #{candidateIdsJson}::jsonb,
+            #{activityId}, #{reasonText}, #{feedbackScore}, #{isSuccess}
+        )
+    </insert>
+
+    <update id="update" parameterType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
+        UPDATE recommendations
+        SET selected_axis = #{selectedAxis},
+            source_type = #{sourceType},
+            candidate_ids = #{candidateIdsJson}::jsonb,
+            activity_id = #{activityId},
+            reason_text = #{reasonText},
+            feedback_score = #{feedbackScore},
+            is_success = #{isSuccess}
+        WHERE rec_id = #{recId}
+    </update>
+
+</mapper>

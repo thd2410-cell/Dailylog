@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.diary.adapter.out.persistence.DiaryMapper">
+
+    <select id="findById" resultType="com.dailylog.api.domains.diary.domain.model.Diary">
+        SELECT diary_id, session_id, user_id, title, body,
+               tags::text AS tags_json, highlights::text AS highlights_json, challenges::text AS challenges_json,
+               created_at, updated_at
+        FROM diary
+        WHERE diary_id = #{diaryId}
+    </select>
+
+    <select id="findByUserIdAndSessionId" resultType="com.dailylog.api.domains.diary.domain.model.Diary">
+        SELECT diary_id, session_id, user_id, title, body,
+               tags::text AS tags_json, highlights::text AS highlights_json, challenges::text AS challenges_json,
+               created_at, updated_at
+        FROM diary
+        WHERE user_id = #{userId} AND session_id = #{sessionId}
+        ORDER BY created_at DESC, diary_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="findByUserIdAndMonth" resultType="com.dailylog.api.domains.diary.domain.model.Diary">
+        SELECT d.diary_id, d.session_id, d.user_id, d.title, d.body,
+               d.tags::text AS tags_json, d.highlights::text AS highlights_json, d.challenges::text AS challenges_json,
+               d.created_at, d.updated_at
+        FROM diary d
+        JOIN conversation_sessions cs ON d.session_id = cs.session_id
+        WHERE d.user_id = #{userId}
+          AND TO_CHAR(cs.session_date, 'YYYY-MM') = #{month}
+        ORDER BY cs.session_date
+    </select>
+
+    <select id="findRecentByUserId" resultType="com.dailylog.api.domains.diary.domain.model.Diary">
+        SELECT d.diary_id, d.session_id, d.user_id, d.title, d.body,
+               d.tags::text AS tags_json, d.highlights::text AS highlights_json, d.challenges::text AS challenges_json,
+               d.created_at, d.updated_at
+        FROM diary d
+        JOIN conversation_sessions cs ON d.session_id = cs.session_id
+        WHERE d.user_id = #{userId}
+        ORDER BY cs.session_date DESC, d.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countByUserId" resultType="int">
+        SELECT COUNT(*) FROM diary WHERE user_id = #{userId}
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.diary.domain.model.Diary"
+            useGeneratedKeys="true" keyProperty="diaryId" keyColumn="diary_id">
+        INSERT INTO diary (session_id, user_id, title, body, tags, highlights, challenges)
+        VALUES (#{sessionId}, #{userId}, #{title}, #{body},
+                #{tagsJson}::jsonb, #{highlightsJson}::jsonb, #{challengesJson}::jsonb)
+    </insert>
+
+    <update id="update" parameterType="com.dailylog.api.domains.diary.domain.model.Diary">
+        UPDATE diary
+        SET title = #{title},
+            body = #{body},
+            tags = #{tagsJson}::jsonb,
+            highlights = #{highlightsJson}::jsonb,
+            challenges = #{challengesJson}::jsonb,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE diary_id = #{diaryId}
+    </update>
+
+</mapper>

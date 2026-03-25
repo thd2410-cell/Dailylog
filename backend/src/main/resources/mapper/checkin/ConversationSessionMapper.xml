@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.checkin.adapter.out.persistence.ConversationSessionMapper">
+
+    <select id="findByUserIdAndSessionDate" resultType="com.dailylog.api.domains.checkin.domain.model.ConversationSession">
+        SELECT session_id, user_id, session_date, slot_status_json, is_completed, updated_at
+        FROM conversation_sessions
+        WHERE user_id = #{userId} AND session_date = #{sessionDate}
+        ORDER BY updated_at DESC, session_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="findById" resultType="com.dailylog.api.domains.checkin.domain.model.ConversationSession">
+        SELECT session_id, user_id, session_date, slot_status_json, is_completed, updated_at
+        FROM conversation_sessions
+        WHERE session_id = #{sessionId}
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.checkin.domain.model.ConversationSession">
+        <selectKey keyProperty="sessionId" keyColumn="session_id" resultType="java.util.UUID" order="BEFORE">
+            SELECT gen_random_uuid()
+        </selectKey>
+        INSERT INTO conversation_sessions (session_id, user_id, session_date, slot_status_json, is_completed)
+        VALUES (#{sessionId}, #{userId}, #{sessionDate}, #{slotStatusJson}::jsonb, #{isCompleted})
+    </insert>
+
+    <update id="update" parameterType="com.dailylog.api.domains.checkin.domain.model.ConversationSession">
+        UPDATE conversation_sessions
+        SET slot_status_json = #{slotStatusJson}::jsonb,
+            is_completed = #{isCompleted},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE session_id = #{sessionId}
+    </update>
+
+    <select id="findByUserIdAndDateRange" resultType="com.dailylog.api.domains.checkin.domain.model.ConversationSession">
+        SELECT session_id, user_id, session_date, slot_status_json, is_completed, updated_at
+        FROM conversation_sessions
+        WHERE user_id = #{userId}
+          AND session_date BETWEEN #{from} AND #{to}
+        ORDER BY session_date
+    </select>
+
+</mapper>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.RecommendationFeedbackMapper">
+
+    <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.RecommendationFeedback">
+        INSERT INTO recommendation_feedback (recommendation_id, feedback_score_0_10, reward_binary, created_at)
+        VALUES (#{recommendationId}, #{feedbackScore010}, #{rewardBinary}, #{createdAt})
+    </insert>
+
+</mapper>

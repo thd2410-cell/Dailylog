@@ -1,0 +1,92 @@
+spring:
+  application:
+    name: backend
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/dailylog}
+    username: ${SPRING_DATASOURCE_USERNAME:dailylog}
+    password: ${SPRING_DATASOURCE_PASSWORD:dailylog}
+    driver-class-name: org.postgresql.Driver
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/dailylog}
+    user: ${SPRING_DATASOURCE_USERNAME:dailylog}
+    password: ${SPRING_DATASOURCE_PASSWORD:dailylog}
+
+  data:
+    redis:
+      host: ${SPRING_REDIS_HOST:localhost}
+      port: ${SPRING_REDIS_PORT:6379}
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:garrywendm@gmail.com}
+    password: ${MAIL_PASSWORD:bdfxavlenrphylmu}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+server:
+  port: 8080
+
+logging:
+  level:
+    root: INFO
+    com.dailylog: DEBUG
+    org.springframework.web: DEBUG
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.dailylog.api
+  type-handlers-package: com.dailylog.api.global.config
+  configuration:
+    map-underscore-to-camel-case: true
+
+file:
+  upload-dir: ${FILE_UPLOAD_DIR:uploads}
+  base-url: ${FILE_BASE_URL:http://localhost:8080/uploads}
+
+ai:
+  server:
+    url: ${AI_SERVER_URL:http://localhost:8001}
+    embedding-enabled: ${AI_SERVER_EMBEDDING_ENABLED:false}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+    display-request-duration: true
+  default-produces-media-type: application/json
+
+jwt:
+  secret: ${JWT_SECRET:change_me_in_prod_32chars_minimum!!}
+  access-token-validity: ${JWT_ACCESS_TOKEN_VALIDITY:3600000}
+  refresh-token-validity: ${JWT_REFRESH_TOKEN_VALIDITY:604800000}
+
+auth:
+  permit-urls:
+    - /auth/register
+    - /auth/login
+    - /auth/reissue
+    - /auth/logout
+    - /auth/password-reset/**
+    - /health
+    - /swagger-ui/**
+    - /v3/api-docs/**

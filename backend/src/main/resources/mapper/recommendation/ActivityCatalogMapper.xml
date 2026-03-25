@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.ActivityCatalogMapper">
+
+    <select id="findByTargetAxis" resultType="com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog">
+        SELECT activity_id, target_axis, title, description,
+               duration_min, place_type, social_type, intensity, category
+        FROM activity_catalog
+        WHERE target_axis = #{targetAxis}
+    </select>
+
+    <select id="findById" resultType="com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog">
+        SELECT activity_id, target_axis, title, description,
+               duration_min, place_type, social_type, intensity, category
+        FROM activity_catalog
+        WHERE activity_id = #{activityId}
+    </select>
+
+</mapper>

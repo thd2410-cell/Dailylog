@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.InterestAxisMappingMapper">
+
+    <select id="findByCodeIds" resultType="com.dailylog.api.domains.recommendation.domain.model.InterestAxisMapping">
+        SELECT code_id, target_axis, weight
+        FROM interest_axis_mapping
+        WHERE code_id IN
+        <foreach collection="list" item="codeId" open="(" separator="," close=")">
+            #{codeId}
+        </foreach>
+    </select>
+
+</mapper>
