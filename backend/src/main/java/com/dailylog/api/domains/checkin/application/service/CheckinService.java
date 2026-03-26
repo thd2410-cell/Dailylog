@@ -346,18 +346,6 @@ public class CheckinService implements CheckinUseCase {
                 aiResult.getDominantEmotion()
         );
 
-        TodoItem extractedTodo = null;
-        if (aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().isHasSchedule()) {
-            extractedTodo = new TodoItem();
-            extractedTodo.setUserId(userId);
-            extractedTodo.setSessionId(session.getSessionId());
-            extractedTodo.setContent(aiResult.getTomorrowAction().getContent());
-            extractedTodo.setDueDate(null);
-            extractedTodo.setStatus("pending");
-            extractedTodo.setIsCompleted(false);
-            todoItemPort.save(extractedTodo);
-        }
-
         triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
 
         feedbackUseCase.generateRecommendation(userId, session.getSessionId());
@@ -367,20 +355,15 @@ public class CheckinService implements CheckinUseCase {
                 .findFirst()
                 .orElse(null);
 
-        if (extractedTodo != null) {
-            if (recommendation != null) {
-                extractedTodo.setActivityId(recommendation.getActivityId());
-                extractedTodo.setRecommendedRecId(recommendation.getRecId());
-                todoItemPort.update(extractedTodo);
-            }
-        }
+        TodoItem recommendedTodo = createRecommendedTodo(userId, session.getSessionId(), recommendation);
         Map<String, Object> tomorrowActionMap = new LinkedHashMap<>();
-        if (aiResult.getTomorrowAction() != null) {
+        if (recommendedTodo != null) {
+            tomorrowActionMap.put("content", recommendedTodo.getContent());
+            tomorrowActionMap.put("hasSchedule", true);
+            tomorrowActionMap.put("todoId", recommendedTodo.getTodoId());
+        } else if (aiResult.getTomorrowAction() != null) {
             tomorrowActionMap.put("content", aiResult.getTomorrowAction().getContent());
             tomorrowActionMap.put("hasSchedule", aiResult.getTomorrowAction().isHasSchedule());
-            if (extractedTodo != null) {
-                tomorrowActionMap.put("todoId", extractedTodo.getTodoId());
-            }
         }
 
         String dominantEmotion = "neutral";
@@ -575,6 +558,32 @@ public class CheckinService implements CheckinUseCase {
         return findActivity(activityId)
                 .map(ActivityCatalog::getDescription)
                 .orElse(null);
+    }
+
+    private TodoItem createRecommendedTodo(UUID userId, UUID sessionId, Recommendation recommendation) {
+        if (recommendation == null) {
+            return null;
+        }
+
+        String content = findActivityTitle(recommendation.getActivityId());
+        if (content == null || content.isBlank()) {
+            content = recommendation.getReasonText();
+        }
+        if (content == null || content.isBlank()) {
+            return null;
+        }
+
+        TodoItem todo = new TodoItem();
+        todo.setUserId(userId);
+        todo.setSessionId(sessionId);
+        todo.setContent(content);
+        todo.setDueDate(null);
+        todo.setStatus("pending");
+        todo.setIsCompleted(false);
+        todo.setActivityId(recommendation.getActivityId());
+        todo.setRecommendedRecId(recommendation.getRecId());
+        todoItemPort.save(todo);
+        return todo;
     }
 
     private Optional<ActivityCatalog> findActivity(Integer activityId) {

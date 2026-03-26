@@ -1,5 +1,6 @@
 package com.dailylog.api.domains.checkin.adapter.in.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
@@ -15,22 +16,22 @@ public class CheckinResponse {
     @Builder
     @Schema(description = "체크인 시작 또는 재개 응답")
     public static class Start {
-        @Schema(description = "체크인 세션 ID", example = "7d37af6b-6c77-49d1-8eeb-7e60bc03d406")
+        @JsonProperty("sessionId")
         private UUID sessionId;
 
-        @Schema(description = "이미 생성된 일기 ID", example = "42", nullable = true)
+        @JsonProperty("entryId")
         private String entryId;
 
-        @Schema(description = "세션 기준 날짜", example = "2026-03-20")
+        @JsonProperty("sessionDate")
         private LocalDate sessionDate;
 
-        @Schema(description = "세션 상태", example = "active")
+        @JsonProperty("status")
         private String status;
 
-        @Schema(description = "현재까지 응답한 턴 수", example = "3")
+        @JsonProperty("turnCount")
         private int turnCount;
 
-        @Schema(description = "최대 턴 수", example = "7")
+        @JsonProperty("turnLimit")
         private int turnLimit;
     }
 
@@ -38,40 +39,51 @@ public class CheckinResponse {
     @Builder
     @Schema(description = "다음 질문 응답")
     public static class NextQuestion {
-        @Schema(description = "응답 타입", example = "text")
+        @JsonProperty("type")
         private String type;
 
-        @Schema(description = "현재 질문이 채우는 슬롯", example = "emotion")
+        @JsonProperty("slot")
         private String slot;
 
-        @Schema(description = "사용자에게 보여줄 질문 문구")
+        @JsonProperty("question")
         private String question;
 
-        @Schema(description = "입력 타입", example = "choice+scale", nullable = true)
+        @JsonProperty("inputType")
         private String inputType;
 
-        @Schema(description = "선택형 질문일 때의 선택지 목록", nullable = true)
+        @JsonProperty("choices")
         private List<String> choices;
 
-        @Schema(description = "추가 입력 정보", nullable = true)
+        @JsonProperty("scale")
         private Map<String, Integer> scale;
 
-        @Schema(description = "질문 종료 또는 분기 이유", nullable = true)
+        @JsonProperty("reason")
         private String reason;
 
-        @Schema(description = "질문 생성 모델 버전", nullable = true)
+        @JsonProperty("modelVersion")
         private String modelVersion;
     }
 
     @Getter
     @Builder
-    @Schema(description = "응답 제출 응답")
+    @Schema(description = "답변 제출 응답")
     public static class Answer {
+        @JsonProperty("ok")
         private boolean ok;
+
+        @JsonProperty("turnCount")
         private int turnCount;
+
+        @JsonProperty("status")
         private String status;
+
+        @JsonProperty("filledCount")
         private int filledCount;
+
+        @JsonProperty("nextSlot")
         private String nextSlot;
+
+        @JsonProperty("slotStatus")
         private Map<String, String> slotStatus;
     }
 
@@ -79,60 +91,74 @@ public class CheckinResponse {
     @Builder
     @Schema(description = "체크인 종료 응답")
     public static class Finish {
-        @Schema(description = "생성된 일기 ID", example = "42")
+        @JsonProperty("entryId")
         private String entryId;
 
+        @JsonProperty("diary")
         private DiaryData diary;
+
+        @JsonProperty("recommendation")
         private RecommendationData recommendation;
     }
 
     @Getter
     @Builder
-    @Schema(description = "체크인 종료 시 반환되는 일기 요약 데이터")
+    @Schema(description = "체크인 종료 후 일기 요약")
     public static class DiaryData {
-        @Schema(description = "일기 제목")
+        @JsonProperty("title")
         private String title;
 
-        @Schema(description = "일기 본문")
+        @JsonProperty("content")
         private String content;
 
-        @Schema(description = "일기 태그 목록")
+        @JsonProperty("tags")
         private List<String> tags;
 
-        @Schema(description = "파생 감정 벡터")
+        @JsonProperty("moodVector")
         private Map<String, Double> moodVector;
 
-        @Schema(description = "대표 감정", example = "happiness")
+        @JsonProperty("dominantEmotion")
         private String dominantEmotion;
 
-        @Schema(description = "Ekman 감정 점수")
+        @JsonProperty("ekmanEmotions")
         private Map<String, Double> ekmanEmotions;
 
-        @Schema(description = "웰니스 점수")
+        @JsonProperty("wellnessMetrics")
         private Map<String, Double> wellnessMetrics;
 
-        @Schema(description = "내일 행동 제안 및 추출된 일정 정보")
+        @JsonProperty("tomorrowAction")
         private Map<String, Object> tomorrowAction;
 
-        @Schema(description = "오늘의 하이라이트")
+        @JsonProperty("highlights")
         private List<String> highlights;
 
-        @Schema(description = "오늘의 챌린지")
+        @JsonProperty("challenges")
         private List<String> challenges;
 
-        @Schema(description = "AI 모델 버전", example = "diary-v2")
+        @JsonProperty("modelVersion")
         private String modelVersion;
     }
 
     @Getter
     @Builder
-    @Schema(description = "체크인 종료 시 반환되는 추천 요약 데이터")
+    @Schema(description = "체크인 종료 후 추천 요약")
     public static class RecommendationData {
+        @JsonProperty("recId")
         private Integer recId;
+
+        @JsonProperty("activityId")
         private Integer activityId;
+
+        @JsonProperty("title")
         private String title;
+
+        @JsonProperty("description")
         private String description;
+
+        @JsonProperty("selectedAxis")
         private String selectedAxis;
+
+        @JsonProperty("reasonText")
         private String reasonText;
     }
 
@@ -140,9 +166,16 @@ public class CheckinResponse {
     @Builder
     @Schema(description = "어제 추출 일정 조회 응답")
     public static class YesterdayTodos {
+        @JsonProperty("date")
         private String date;
+
+        @JsonProperty("todos")
         private List<TodoSummary> todos;
+
+        @JsonProperty("tomorrowAction")
         private Map<String, Object> tomorrowAction;
+
+        @JsonProperty("alreadyRated")
         private boolean alreadyRated;
     }
 
@@ -150,8 +183,13 @@ public class CheckinResponse {
     @Builder
     @Schema(description = "추출 일정 요약")
     public static class TodoSummary {
+        @JsonProperty("todoId")
         private Integer todoId;
+
+        @JsonProperty("content")
         private String content;
+
+        @JsonProperty("dueDate")
         private String dueDate;
     }
 }
