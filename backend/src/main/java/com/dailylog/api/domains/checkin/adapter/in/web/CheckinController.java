@@ -4,6 +4,8 @@ import com.dailylog.api.domains.checkin.adapter.in.web.dto.CheckinRequest;
 import com.dailylog.api.domains.checkin.adapter.in.web.dto.CheckinResponse;
 import com.dailylog.api.domains.checkin.application.port.in.CheckinUseCase;
 import com.dailylog.api.global.common.dto.ApiResponse;
+import com.dailylog.api.global.common.exception.BusinessException;
+import com.dailylog.api.global.common.exception.ErrorCode;
 import com.dailylog.api.global.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 import java.util.UUID;
 
-@Tag(name = "Checkin", description = "체크인 대화 API")
+@Tag(name = "Checkin", description = "체크인 관련 API")
 @RestController
 @RequestMapping("/checkin")
 @RequiredArgsConstructor
@@ -43,9 +45,14 @@ public class CheckinController {
     @Operation(summary = "다음 AI 질문 요청")
     @GetMapping("/next")
     public ResponseEntity<ApiResponse<CheckinResponse.NextQuestion>> next(
-            @RequestParam UUID sessionId) {
+            @RequestParam(name = "sessionId", required = false) UUID sessionId,
+            @RequestParam(name = "session_id", required = false) UUID sessionIdSnake) {
         UUID userId = SecurityUtils.currentUserId();
-        CheckinResponse.NextQuestion result = checkinUseCase.next(userId, sessionId);
+        UUID resolvedSessionId = sessionId != null ? sessionId : sessionIdSnake;
+        if (resolvedSessionId == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        CheckinResponse.NextQuestion result = checkinUseCase.next(userId, resolvedSessionId);
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
@@ -60,7 +67,7 @@ public class CheckinController {
 
     @Operation(
             summary = "체크인 종료 및 일기 생성",
-            description = "체크인 종료 후 AI 일기와 인사이트를 저장하고, 개인화 추천과 연결 가능한 tomorrowAction 정보를 함께 반환합니다."
+            description = "체크인 종료 후 AI 일기와 인사이트를 생성하고 추천 정보를 함께 반환합니다."
     )
     @PostMapping("/finish")
     public ResponseEntity<ApiResponse<CheckinResponse.Finish>> finish(
@@ -78,7 +85,7 @@ public class CheckinController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
-    @Operation(summary = "추출 일정 등록 여부 저장")
+    @Operation(summary = "추출 일정 등록 여부 처리")
     @PostMapping("/todos/{todoId}/decision")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> recordTodoDecision(
             @PathVariable Integer todoId,
