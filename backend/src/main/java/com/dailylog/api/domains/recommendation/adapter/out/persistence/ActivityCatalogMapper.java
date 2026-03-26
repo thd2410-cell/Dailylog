@@ -14,4 +14,10 @@ public interface ActivityCatalogMapper extends ActivityCatalogPort {
 
     @Override
     Optional<ActivityCatalog> findById(Integer activityId);
+
+    @Override
+    Optional<ActivityCatalog> findByTargetAxisAndTitle(String targetAxis, String title);
+
+    @Override
+    void save(ActivityCatalog activityCatalog);
 }

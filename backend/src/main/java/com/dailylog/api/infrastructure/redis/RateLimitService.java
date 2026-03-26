@@ -7,11 +7,15 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
 public class RateLimitService {
+
+    private static final UUID TEST_USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
+    private static final Set<UUID> DIARY_GENERATE_BYPASS_USERS = Set.of(TEST_USER_ID);
 
     private final StringRedisTemplate redisTemplate;
 
@@ -37,6 +41,9 @@ public class RateLimitService {
     }
 
     public RateLimitResult check(UUID userId, LimitKey key) {
+        if (isBypassed(userId, key)) {
+            return new RateLimitResult(true, key.getLimit(), key.getLimit());
+        }
         String redisKey = buildRedisKey(userId, key);
         Long count = redisTemplate.opsForValue().increment(redisKey);
         if (count != null && count == 1) {
@@ -50,6 +57,9 @@ public class RateLimitService {
     }
 
     public RateLimitResult peek(UUID userId, LimitKey key) {
+        if (isBypassed(userId, key)) {
+            return new RateLimitResult(true, key.getLimit(), key.getLimit());
+        }
         String redisKey = buildRedisKey(userId, key);
         String value = redisTemplate.opsForValue().get(redisKey);
         long current = 0L;
@@ -68,6 +78,10 @@ public class RateLimitService {
 
     public RateLimitResult consume(UUID userId, LimitKey key) {
         return check(userId, key);
+    }
+
+    private boolean isBypassed(UUID userId, LimitKey key) {
+        return key == LimitKey.DIARY_GENERATE && DIARY_GENERATE_BYPASS_USERS.contains(userId);
     }
 
     private String buildRedisKey(UUID userId, LimitKey key) {

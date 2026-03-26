@@ -23,7 +23,7 @@ except ImportError:
 
 EMBED_MODEL = "voyage-3"
 PROD_DIM    = 1024   # voyage-3 차원
-DEV_DIM     = int(os.getenv("EMBED_DIM", "128"))
+DEV_DIM     = int(os.getenv("EMBED_DIM", str(PROD_DIM)))
 
 
 class EmbedReq(BaseModel):

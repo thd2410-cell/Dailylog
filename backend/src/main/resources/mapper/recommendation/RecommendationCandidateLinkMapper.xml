@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.RecommendationCandidateLinkMapper">
+
+    <resultMap id="recommendationCandidateLinkMap" type="com.dailylog.api.domains.recommendation.domain.model.RecommendationCandidateLink">
+        <id property="recommendationId" column="recommendation_id"/>
+        <id property="candidateId" column="candidate_id"/>
+        <result property="activityId" column="activity_id"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <select id="findByRecommendationId" resultMap="recommendationCandidateLinkMap">
+        SELECT recommendation_id, candidate_id, activity_id, created_at
+        FROM recommendation_candidate_links
+        WHERE recommendation_id = #{recommendationId}
+        ORDER BY candidate_id
+    </select>
+
+    <insert id="saveAll">
+        INSERT INTO recommendation_candidate_links (
+            recommendation_id, candidate_id, activity_id
+        ) VALUES
+        <foreach collection="links" item="link" separator=",">
+            (#{link.recommendationId}, #{link.candidateId}, #{link.activityId})
+        </foreach>
+        ON CONFLICT (recommendation_id, candidate_id) DO NOTHING
+    </insert>
+
+</mapper>

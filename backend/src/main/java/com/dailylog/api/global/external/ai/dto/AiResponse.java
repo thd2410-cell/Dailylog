@@ -34,7 +34,11 @@ public class AiResponse {
         private String title;
         @JsonProperty("content")
         private String body;
+        @JsonProperty("dominant_emotion")
+        private String dominantEmotion;
         private List<String> tags;
+        @JsonProperty("action_tags")
+        private List<String> actionTags;
         private List<String> highlights;
         private List<String> challenges;
         @JsonProperty("ekman_emotions")

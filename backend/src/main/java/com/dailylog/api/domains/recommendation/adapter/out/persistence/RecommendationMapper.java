@@ -21,6 +21,9 @@ public interface RecommendationMapper extends RecommendationPort {
     Optional<Recommendation> findById(Integer recId);
 
     @Override
+    Optional<Recommendation> findLatestUnratedByUserId(UUID userId);
+
+    @Override
     int countRatedByUserId(UUID userId);
 
     @Override

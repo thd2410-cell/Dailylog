@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.UserActionCandidateMapper">
+
+    <resultMap id="userActionCandidateMap" type="com.dailylog.api.domains.recommendation.domain.model.UserActionCandidate">
+        <id property="candidateId" column="candidate_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="selectedAxis" column="selected_axis"/>
+        <result property="sourceTag" column="source_tag"/>
+        <result property="normalizedAction" column="normalized_action"/>
+        <result property="seenCount" column="seen_count"/>
+        <result property="positiveCount" column="positive_count"/>
+        <result property="recommendationCount" column="recommendation_count"/>
+        <result property="highScoreCount" column="high_score_count"/>
+        <result property="lastHappinessScore" column="last_happiness_score"/>
+        <result property="promotedActivityId" column="promoted_activity_id"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findByUserIdAndAxisAndNormalizedAction" resultMap="userActionCandidateMap">
+        SELECT candidate_id, user_id, selected_axis, source_tag, normalized_action,
+               seen_count, positive_count, recommendation_count, high_score_count,
+               last_happiness_score, promoted_activity_id,
+               created_at, updated_at
+        FROM user_action_candidates
+        WHERE user_id = #{userId}
+          AND selected_axis = #{selectedAxis}
+          AND normalized_action = #{normalizedAction}
+    </select>
+
+    <select id="findByUserIdAndAxis" resultMap="userActionCandidateMap">
+        SELECT candidate_id, user_id, selected_axis, source_tag, normalized_action,
+               seen_count, positive_count, recommendation_count, high_score_count,
+               last_happiness_score, promoted_activity_id, created_at, updated_at
+        FROM user_action_candidates
+        WHERE user_id = #{userId}
+          AND selected_axis = #{selectedAxis}
+        ORDER BY high_score_count DESC, recommendation_count DESC, positive_count DESC, seen_count DESC, updated_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findTopPromotedActivityIdsByUserAndAxis" resultType="int">
+        SELECT promoted_activity_id
+        FROM user_action_candidates
+        WHERE user_id = #{userId}
+          AND selected_axis = #{selectedAxis}
+          AND promoted_activity_id IS NOT NULL
+        ORDER BY high_score_count DESC, recommendation_count DESC, positive_count DESC, seen_count DESC, updated_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.UserActionCandidate"
+            useGeneratedKeys="true" keyProperty="candidateId" keyColumn="candidate_id">
+        INSERT INTO user_action_candidates (
+            user_id, selected_axis, source_tag, normalized_action,
+            seen_count, positive_count, recommendation_count, high_score_count,
+            last_happiness_score, promoted_activity_id
+        ) VALUES (
+            #{userId}, #{selectedAxis}, #{sourceTag}, #{normalizedAction},
+            #{seenCount}, #{positiveCount}, #{recommendationCount}, #{highScoreCount},
+            #{lastHappinessScore}, #{promotedActivityId}
+        )
+    </insert>
+
+    <update id="update" parameterType="com.dailylog.api.domains.recommendation.domain.model.UserActionCandidate">
+        UPDATE user_action_candidates
+        SET source_tag = #{sourceTag},
+            seen_count = #{seenCount},
+            positive_count = #{positiveCount},
+            recommendation_count = #{recommendationCount},
+            high_score_count = #{highScoreCount},
+            last_happiness_score = #{lastHappinessScore},
+            promoted_activity_id = #{promotedActivityId},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE candidate_id = #{candidateId}
+    </update>
+
+</mapper>

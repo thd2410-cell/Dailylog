@@ -11,6 +11,7 @@ public interface RecommendationPort {
     List<Recommendation> findByUserIdAndSessionId(UUID userId, UUID sessionId);
     Optional<Recommendation> findByUserIdAndSessionDate(UUID userId, LocalDate sessionDate);
     Optional<Recommendation> findById(Integer recId);
+    Optional<Recommendation> findLatestUnratedByUserId(UUID userId);
     int countRatedByUserId(UUID userId);
     List<Integer> findTopActivityIdsByUserAndAxis(UUID userId, String selectedAxis, int limit);
     List<Integer> findTopActivityIdsByAxis(String selectedAxis, int limit);

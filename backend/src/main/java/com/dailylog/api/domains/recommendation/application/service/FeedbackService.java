@@ -16,9 +16,11 @@ import com.dailylog.api.domains.recommendation.application.port.out.BanditStatPo
 import com.dailylog.api.domains.recommendation.application.port.out.DailyInsightPort;
 import com.dailylog.api.domains.recommendation.application.port.out.DiaryEmbeddingPort;
 import com.dailylog.api.domains.recommendation.application.port.out.RecommendationFeedbackPort;
+import com.dailylog.api.domains.recommendation.application.port.out.RecommendationCandidateLinkPort;
 import com.dailylog.api.domains.recommendation.application.port.out.RecommendationImpressionPort;
 import com.dailylog.api.domains.recommendation.application.port.out.InterestAxisMappingPort;
 import com.dailylog.api.domains.recommendation.application.port.out.RecommendationPort;
+import com.dailylog.api.domains.recommendation.application.port.out.UserActionCandidatePort;
 import com.dailylog.api.domains.auth.application.port.out.UserInterestPort;
 import com.dailylog.api.domains.auth.domain.model.UserInterest;
 import com.dailylog.api.domains.recommendation.domain.model.InterestAxisMapping;
@@ -28,8 +30,10 @@ import com.dailylog.api.domains.recommendation.domain.model.DailyInsight;
 import com.dailylog.api.domains.recommendation.domain.model.DiaryEmbedding;
 import com.dailylog.api.domains.recommendation.domain.model.Recommendation;
 import com.dailylog.api.domains.recommendation.domain.model.RecommendationFeedback;
+import com.dailylog.api.domains.recommendation.domain.model.RecommendationCandidateLink;
 import com.dailylog.api.domains.recommendation.domain.model.RecommendationImpression;
 import com.dailylog.api.domains.recommendation.domain.model.SimilarDiaryMatch;
+import com.dailylog.api.domains.recommendation.domain.model.UserActionCandidate;
 import com.dailylog.api.global.common.exception.BusinessException;
 import com.dailylog.api.global.common.exception.ErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -71,6 +75,11 @@ public class FeedbackService implements FeedbackUseCase {
     private static final int SUCCESS_SCORE_THRESHOLD = 7;
     private static final int RECENT_HISTORY_LIMIT = 20;
     private static final int SIMILAR_DIARY_LIMIT = 5;
+    private static final int TAG_EXPANSION_WINDOW_DAYS = 90;
+    private static final int TAG_EXPANSION_LIMIT = 4;
+    private static final int CANDIDATE_FEEDBACK_LIMIT = 10;
+    private static final int CANDIDATE_PROMOTION_SCORE_THRESHOLD = 2;
+    private static final double HAPPINESS_TAG_THRESHOLD = 0.5d;
     private static final double PERSONAL_WEIGHT_MIN = 0.2d;
     private static final double PERSONAL_WEIGHT_MAX = 0.8d;
     private static final Pattern TOKEN_SPLIT = Pattern.compile("[^\\p{IsAlphabetic}\\p{IsDigit}\\p{IsIdeographic}]+");
@@ -84,10 +93,12 @@ public class FeedbackService implements FeedbackUseCase {
     private final DiaryPort diaryPort;
     private final TodoItemPort todoItemPort;
     private final RecommendationFeedbackPort recommendationFeedbackPort;
+    private final RecommendationCandidateLinkPort recommendationCandidateLinkPort;
     private final RecommendationImpressionPort recommendationImpressionPort;
     private final InterestAxisMappingPort interestAxisMappingPort;
     private final UserInterestPort userInterestPort;
     private final LoadUserPort loadUserPort;
+    private final UserActionCandidatePort userActionCandidatePort;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -104,8 +115,7 @@ public class FeedbackService implements FeedbackUseCase {
     @Override
     @Transactional(readOnly = true)
     public FeedbackResponse.PendingStatus getPending(UUID userId) {
-        LocalDate targetDate = currentBusinessDate().minusDays(1);
-        Recommendation recommendation = recommendationPort.findByUserIdAndSessionDate(userId, targetDate).orElse(null);
+        Recommendation recommendation = recommendationPort.findLatestUnratedByUserId(userId).orElse(null);
 
         boolean pending = recommendation != null && recommendation.getFeedbackScore() == null;
         return FeedbackResponse.PendingStatus.builder()
@@ -119,11 +129,10 @@ public class FeedbackService implements FeedbackUseCase {
     public void rate(UUID userId, FeedbackRequest.Rate request) {
         validateRateRequest(request);
 
-        LocalDate targetDate = currentBusinessDate().minusDays(1);
-        Recommendation recommendation = recommendationPort.findByUserIdAndSessionDate(userId, targetDate)
+        Recommendation recommendation = recommendationPort.findById(request.getRecId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.REC_NOT_FOUND));
 
-        if (!recommendation.getRecId().equals(request.getRecId())) {
+        if (!userId.equals(recommendation.getUserId())) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
 
@@ -161,6 +170,8 @@ public class FeedbackService implements FeedbackUseCase {
         } else {
             banditStatPort.update(stat);
         }
+
+        updateCandidateFeedback(userId, recommendation);
     }
 
     @Override
@@ -183,7 +194,7 @@ public class FeedbackService implements FeedbackUseCase {
         String selectedAxis = resolveSelectedAxis(insight, sixStateScores);
         String sourceType = resolveSourceType(userId);
         double personalWeight = resolvePersonalWeight(userId, insight);
-        List<Integer> candidateIds = recallCandidateIds(userId, selectedAxis);
+        List<Integer> candidateIds = recallCandidateIds(userId, sessionId, selectedAxis);
         ScoredSelection selection = pickFinalActivity(
                 userId,
                 sessionId,
@@ -205,6 +216,7 @@ public class FeedbackService implements FeedbackUseCase {
         recommendation.setReasonText(buildRecommendationReason(sourceType, selectedAxis, selection));
         recommendationPort.save(recommendation);
 
+        saveCandidateLinks(recommendation, userId, selectedAxis, selection.activity());
         saveImpressions(recommendation, sessionId, selectedAxis, sourceType, selection.candidates());
     }
 
@@ -218,6 +230,9 @@ public class FeedbackService implements FeedbackUseCase {
     }
 
     private String resolveSelectedAxis(DailyInsight insight, Map<String, Double> sixStateScores) {
+        if (insight.getSelectedAxis() != null && !insight.getSelectedAxis().isBlank()) {
+            return normalizeAxisCode(insight.getSelectedAxis());
+        }
         if (!sixStateScores.isEmpty()) {
             String axis = sixStateScores.entrySet().stream()
                     .min(Map.Entry.comparingByValue())
@@ -244,7 +259,7 @@ public class FeedbackService implements FeedbackUseCase {
         return Math.max(PERSONAL_WEIGHT_MIN, Math.min(PERSONAL_WEIGHT_MAX, neutral));
     }
 
-    private List<Integer> recallCandidateIds(UUID userId, String selectedAxis) {
+    private List<Integer> recallCandidateIds(UUID userId, UUID currentSessionId, String selectedAxis) {
         LinkedHashSet<Integer> candidateIds = new LinkedHashSet<>();
 
         User user = loadUserPort.findById(userId)
@@ -263,6 +278,13 @@ public class FeedbackService implements FeedbackUseCase {
             recalled = recommendationPort.findTopActivityIdsByAxis(selectedAxis, CANDIDATE_LIMIT / 2);
         }
         candidateIds.addAll(recalled);
+        candidateIds.addAll(userActionCandidatePort.findTopPromotedActivityIdsByUserAndAxis(
+                userId,
+                selectedAxis,
+                TAG_EXPANSION_LIMIT
+        ));
+        candidateIds.addAll(buildStoredCandidateMappedActivityIds(userId, selectedAxis));
+        candidateIds.addAll(buildTagExpansionCandidateIds(userId, currentSessionId, selectedAxis));
 
         for (ActivityCatalog activity : activityCatalogPort.findByTargetAxis(selectedAxis)) {
             if (candidateIds.size() >= CANDIDATE_LIMIT) {
@@ -272,6 +294,234 @@ public class FeedbackService implements FeedbackUseCase {
         }
 
         return new ArrayList<>(candidateIds);
+    }
+
+    private List<Integer> buildTagExpansionCandidateIds(UUID userId, UUID currentSessionId, String selectedAxis) {
+        LocalDate to = currentBusinessDate();
+        LocalDate from = to.minusDays(TAG_EXPANSION_WINDOW_DAYS);
+
+        List<ActivityCatalog> axisActivities = activityCatalogPort.findByTargetAxis(selectedAxis);
+        if (axisActivities.isEmpty()) {
+            return List.of();
+        }
+
+        Map<UUID, DailyInsight> insightBySessionId = new HashMap<>();
+        for (DailyInsight insight : dailyInsightPort.findByUserIdWithDateRange(userId, from, to)) {
+            insightBySessionId.put(insight.getSessionId(), insight);
+        }
+
+        LinkedHashSet<Integer> expanded = new LinkedHashSet<>();
+        for (Diary diary : diaryPort.findRecentByUserId(userId, RECENT_HISTORY_LIMIT)) {
+            if (diary.getSessionId() == null || diary.getSessionId().equals(currentSessionId)) {
+                continue;
+            }
+
+            DailyInsight insight = insightBySessionId.get(diary.getSessionId());
+            if (!isPositiveTagSource(userId, diary.getSessionId(), insight)) {
+                continue;
+            }
+
+            for (String tag : parseJsonList(diary.getTagsJson())) {
+                String normalizedTag = normalizeTag(tag);
+                if (normalizedTag == null) {
+                    continue;
+                }
+
+                ActivityCatalog matched = findBestTagMatchedActivity(axisActivities, normalizedTag);
+                if (matched == null) {
+                    continue;
+                }
+
+                expanded.add(matched.getActivityId());
+                if (expanded.size() >= TAG_EXPANSION_LIMIT) {
+                    return new ArrayList<>(expanded);
+                }
+            }
+        }
+
+        return new ArrayList<>(expanded);
+    }
+
+    private List<Integer> buildStoredCandidateMappedActivityIds(UUID userId, String selectedAxis) {
+        List<ActivityCatalog> axisActivities = activityCatalogPort.findByTargetAxis(selectedAxis);
+        if (axisActivities.isEmpty()) {
+            return List.of();
+        }
+
+        LinkedHashSet<Integer> mapped = new LinkedHashSet<>();
+        for (var candidate : userActionCandidatePort.findByUserIdAndAxis(userId, selectedAxis, CANDIDATE_FEEDBACK_LIMIT)) {
+            if (candidate.getPromotedActivityId() != null) {
+                mapped.add(candidate.getPromotedActivityId());
+                continue;
+            }
+
+            ActivityCatalog matched = findBestStoredCandidateActivity(axisActivities, candidate.getNormalizedAction());
+            if (matched != null) {
+                mapped.add(matched.getActivityId());
+            }
+            if (mapped.size() >= TAG_EXPANSION_LIMIT) {
+                break;
+            }
+        }
+        return new ArrayList<>(mapped);
+    }
+
+    private void saveCandidateLinks(Recommendation recommendation, UUID userId, String selectedAxis, ActivityCatalog selectedActivity) {
+        List<RecommendationCandidateLink> links = new ArrayList<>();
+        for (UserActionCandidate candidate : userActionCandidatePort.findByUserIdAndAxis(userId, selectedAxis, CANDIDATE_FEEDBACK_LIMIT)) {
+            boolean linked = false;
+            if (candidate.getPromotedActivityId() != null && candidate.getPromotedActivityId().equals(selectedActivity.getActivityId())) {
+                linked = true;
+            } else if (calculateTagMatchScore(selectedActivity, candidate.getNormalizedAction()) >= 0.6d) {
+                linked = true;
+            }
+
+            if (!linked) {
+                continue;
+            }
+
+            RecommendationCandidateLink link = new RecommendationCandidateLink();
+            link.setRecommendationId(recommendation.getRecId());
+            link.setCandidateId(candidate.getCandidateId());
+            link.setActivityId(selectedActivity.getActivityId());
+            links.add(link);
+        }
+
+        if (!links.isEmpty()) {
+            recommendationCandidateLinkPort.saveAll(links);
+        }
+    }
+
+    private boolean isPositiveTagSource(UUID userId, UUID sessionId, DailyInsight insight) {
+        double happiness = insight != null
+                ? parseJsonMap(insight.getEkmanEmotionsJson()).getOrDefault("happiness", 0.0d)
+                : 0.0d;
+        if (happiness >= HAPPINESS_TAG_THRESHOLD) {
+            return true;
+        }
+
+        return recommendationPort.findByUserIdAndSessionId(userId, sessionId).stream()
+                .map(Recommendation::getFeedbackScore)
+                .filter(score -> score != null)
+                .anyMatch(score -> score >= SUCCESS_SCORE_THRESHOLD);
+    }
+
+    private ActivityCatalog findBestTagMatchedActivity(List<ActivityCatalog> activities, String normalizedTag) {
+        ActivityCatalog best = null;
+        double bestScore = 0.0d;
+
+        for (ActivityCatalog activity : activities) {
+            double score = calculateTagMatchScore(activity, normalizedTag);
+            if (score > bestScore) {
+                bestScore = score;
+                best = activity;
+            }
+        }
+
+        return bestScore >= 0.75d ? best : null;
+    }
+
+    private ActivityCatalog findBestStoredCandidateActivity(List<ActivityCatalog> activities, String normalizedAction) {
+        ActivityCatalog best = null;
+        double bestScore = 0.0d;
+
+        for (ActivityCatalog activity : activities) {
+            double score = calculateTagMatchScore(activity, normalizedAction);
+            if (score > bestScore) {
+                bestScore = score;
+                best = activity;
+            }
+        }
+
+        return bestScore >= 0.6d ? best : null;
+    }
+
+    private double calculateTagMatchScore(ActivityCatalog activity, String normalizedTag) {
+        String title = normalizeCompact(activity.getTitle());
+        String description = normalizeCompact(activity.getDescription());
+        double canonicalScore = calculateCanonicalCandidateScore(title, description, normalizedTag);
+        if (canonicalScore > 0.0d) {
+            return canonicalScore;
+        }
+
+        if (title.contains(normalizedTag) || normalizedTag.contains(title)) {
+            return 1.0d;
+        }
+        if (description.contains(normalizedTag)) {
+            return 0.85d;
+        }
+
+        double best = 0.0d;
+        for (String token : tokenize(activity.getTitle())) {
+            String normalizedToken = normalizeCompact(token);
+            if (normalizedToken.length() < 2) {
+                continue;
+            }
+            if (normalizedToken.contains(normalizedTag) || normalizedTag.contains(normalizedToken)) {
+                best = Math.max(best, 0.8d);
+            }
+        }
+        for (String token : tokenize(activity.getDescription())) {
+            String normalizedToken = normalizeCompact(token);
+            if (normalizedToken.length() < 2) {
+                continue;
+            }
+            if (normalizedToken.contains(normalizedTag) || normalizedTag.contains(normalizedToken)) {
+                best = Math.max(best, 0.75d);
+            }
+        }
+        return best;
+    }
+
+    private double calculateCanonicalCandidateScore(String title, String description, String normalizedTag) {
+        if (normalizedTag == null || normalizedTag.isBlank()) {
+            return 0.0d;
+        }
+
+        if (safeEquals(normalizedTag, "journaling")
+                && (title.contains("일기") || title.contains("메모") || description.contains("기록"))) {
+            return 0.95d;
+        }
+        if (containsAnyNormalized(normalizedTag,
+                "selfreflection", "emotionalprocessing", "emotionalawareness",
+                "practiceselfexpression", "practiceselfawareness", "processemotions")
+                && (title.contains("일기") || title.contains("회고") || title.contains("메모") || description.contains("감정"))) {
+            return 0.9d;
+        }
+        if (containsAnyNormalized(normalizedTag, "familybonding", "maintainfamilyconnections", "socialconnection")
+                && (title.contains("가족") || title.contains("친구") || title.contains("대화") || title.contains("감사"))) {
+            return 0.95d;
+        }
+        if (containsAnyNormalized(normalizedTag, "mindfulappreciation")
+                && (title.contains("감사") || title.contains("식사") || description.contains("마음"))) {
+            return 0.95d;
+        }
+        if (containsAnyNormalized(normalizedTag, "creatingcalmspaces", "selfreflection")
+                && (title.contains("감사") || title.contains("대화") || title.contains("가족") || description.contains("마음"))) {
+            return 0.85d;
+        }
+        if (containsAnyNormalized(normalizedTag, "timemanagement")
+                && (title.contains("식사") || title.contains("가족") || description.contains("한 끼"))) {
+            return 0.8d;
+        }
+        if (safeEquals(normalizedTag, "mindfulappreciation")
+                && (title.contains("감사") || title.contains("명상") || title.contains("자연"))) {
+            return 0.95d;
+        }
+        if (containsAnyNormalized(normalizedTag, "restrecovery", "selfcare", "maintainroutines", "stayhydrated")
+                && (title.contains("차") || title.contains("음악") || title.contains("명상") || title.contains("워라밸"))) {
+            return 0.85d;
+        }
+        return 0.0d;
+    }
+
+    private boolean containsAnyNormalized(String value, String... keywords) {
+        for (String keyword : keywords) {
+            if (value.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private ScoredSelection pickFinalActivity(
@@ -307,6 +557,9 @@ public class FeedbackService implements FeedbackUseCase {
         for (Integer activityId : candidateIds) {
             ActivityCatalog activity = activityCatalogPort.findById(activityId).orElse(null);
             if (activity == null) {
+                continue;
+            }
+            if (!safeEquals(activity.getTargetAxis(), selectedAxis)) {
                 continue;
             }
 
@@ -499,6 +752,66 @@ public class FeedbackService implements FeedbackUseCase {
             }
         }
         return scores;
+    }
+
+    private void updateCandidateFeedback(UUID userId, Recommendation recommendation) {
+        ActivityCatalog activity = activityCatalogPort.findById(recommendation.getActivityId()).orElse(null);
+        if (activity == null) {
+            return;
+        }
+
+        List<RecommendationCandidateLink> links = recommendationCandidateLinkPort.findByRecommendationId(recommendation.getRecId());
+        if (links.isEmpty()) {
+            return;
+        }
+
+        Map<Integer, UserActionCandidate> candidateMap = new HashMap<>();
+        for (UserActionCandidate candidate : userActionCandidatePort.findByUserIdAndAxis(userId, recommendation.getSelectedAxis(), CANDIDATE_FEEDBACK_LIMIT)) {
+            candidateMap.put(candidate.getCandidateId(), candidate);
+        }
+
+        for (RecommendationCandidateLink link : links) {
+            UserActionCandidate candidate = candidateMap.get(link.getCandidateId());
+            if (candidate == null) {
+                continue;
+            }
+
+            candidate.setRecommendationCount((candidate.getRecommendationCount() != null ? candidate.getRecommendationCount() : 0) + 1);
+            if (Boolean.TRUE.equals(recommendation.getIsSuccess())) {
+                candidate.setHighScoreCount((candidate.getHighScoreCount() != null ? candidate.getHighScoreCount() : 0) + 1);
+            }
+
+            if (candidate.getPromotedActivityId() == null
+                    && (candidate.getHighScoreCount() != null ? candidate.getHighScoreCount() : 0) >= CANDIDATE_PROMOTION_SCORE_THRESHOLD) {
+                candidate.setPromotedActivityId(resolvePromotedActivityId(candidate, activity));
+            }
+
+            userActionCandidatePort.update(candidate);
+        }
+    }
+
+    private Integer resolvePromotedActivityId(UserActionCandidate candidate, ActivityCatalog matchedActivity) {
+        if (matchedActivity != null) {
+            return matchedActivity.getActivityId();
+        }
+
+        ActivityCatalog existing = activityCatalogPort.findByTargetAxisAndTitle(candidate.getSelectedAxis(), candidate.getSourceTag())
+                .orElse(null);
+        if (existing != null) {
+            return existing.getActivityId();
+        }
+
+        ActivityCatalog created = new ActivityCatalog();
+        created.setTargetAxis(candidate.getSelectedAxis());
+        created.setTitle(candidate.getSourceTag());
+        created.setDescription("사용자 평점으로 검증된 개인 행동 후보");
+        created.setDurationMin(10);
+        created.setPlaceType("any");
+        created.setSocialType("solo");
+        created.setIntensity("low");
+        created.setCategory("emotional");
+        activityCatalogPort.save(created);
+        return created.getActivityId();
     }
 
     private LocalDate currentBusinessDate() {
@@ -735,6 +1048,24 @@ public class FeedbackService implements FeedbackUseCase {
             }
         }
         return tokens;
+    }
+
+    private String normalizeTag(String tag) {
+        if (tag == null) {
+            return null;
+        }
+        String normalized = normalizeCompact(tag);
+        if (normalized.length() < 2 || normalized.length() > 20) {
+            return null;
+        }
+        return normalized;
+    }
+
+    private String normalizeCompact(String text) {
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+        return text.replaceAll("\\s+", "").toLowerCase();
     }
 
     private boolean safeEquals(String left, String right) {

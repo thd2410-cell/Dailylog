@@ -22,7 +22,7 @@
         FROM diary_embeddings de
         JOIN diary d ON de.diary_id = d.diary_id
         WHERE de.user_id = #{userId}
-          AND de.diary_id != #{excludeDiaryId}
+          AND de.diary_id != #{diaryId}
         ORDER BY de.embedding &lt;=&gt; CAST(#{embeddingLiteral} AS vector)
         LIMIT #{limit}
     </select>

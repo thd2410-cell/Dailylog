@@ -12,12 +12,16 @@ import com.dailylog.api.domains.diary.application.port.out.TodoItemPort;
 import com.dailylog.api.domains.diary.domain.model.Diary;
 import com.dailylog.api.domains.diary.domain.model.TodoItem;
 import com.dailylog.api.domains.recommendation.application.port.in.FeedbackUseCase;
+import com.dailylog.api.domains.recommendation.application.port.out.ActivityCatalogPort;
 import com.dailylog.api.domains.recommendation.application.port.out.RecommendationPort;
 import com.dailylog.api.domains.recommendation.application.port.out.DailyInsightPort;
 import com.dailylog.api.domains.recommendation.application.port.out.DiaryEmbeddingPort;
+import com.dailylog.api.domains.recommendation.application.port.out.UserActionCandidatePort;
+import com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog;
 import com.dailylog.api.domains.recommendation.domain.model.DailyInsight;
 import com.dailylog.api.domains.recommendation.domain.model.DiaryEmbedding;
 import com.dailylog.api.domains.recommendation.domain.model.Recommendation;
+import com.dailylog.api.domains.recommendation.domain.model.UserActionCandidate;
 import com.dailylog.api.global.common.exception.BusinessException;
 import com.dailylog.api.global.common.exception.ErrorCode;
 import com.dailylog.api.global.external.ai.AiServerClient;
@@ -40,10 +44,12 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -52,6 +58,9 @@ public class CheckinService implements CheckinUseCase {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final LocalTime BUSINESS_DAY_START = LocalTime.of(5, 0);
+    private static final int ACTION_TAG_PROMOTION_THRESHOLD = 2;
+    private static final double ACTION_TAG_POSITIVE_HAPPINESS_THRESHOLD = 0.3d;
+    private static final Pattern ACTION_TOKEN_SPLIT = Pattern.compile("[^\\p{IsAlphabetic}\\p{IsDigit}\\p{IsIdeographic}]+");
 
     private final ConversationSessionPort sessionPort;
     private final ConversationMessagePort messagePort;
@@ -59,8 +68,10 @@ public class CheckinService implements CheckinUseCase {
     private final TodoItemPort todoItemPort;
     private final DailyInsightPort dailyInsightPort;
     private final DiaryEmbeddingPort diaryEmbeddingPort;
+    private final UserActionCandidatePort userActionCandidatePort;
     private final FeedbackUseCase feedbackUseCase;
     private final RecommendationPort recommendationPort;
+    private final ActivityCatalogPort activityCatalogPort;
     private final AiServerClient aiServerClient;
     private final RateLimitService rateLimitService;
     private final ApiMetrics apiMetrics;
@@ -69,7 +80,7 @@ public class CheckinService implements CheckinUseCase {
     @Value("${ai.server.embedding-enabled:false}")
     private boolean embeddingEnabled;
 
-    private static final int TURN_LIMIT = 7;
+    private static final int TURN_LIMIT = 12;
     private static final int MIN_SLOTS_FOR_FINISH = 5;
     private static final List<String> SLOTS = List.of(
             "event", "emotion", "cause", "highlight", "challenge", "tomorrow", "reflection"
@@ -198,7 +209,7 @@ public class CheckinService implements CheckinUseCase {
 
         // AI가 finish 신호를 보내도 아직 채우지 못한 슬롯이 있으면 계속 질문
         int filledCountNow = (int) slotStatus.values().stream().filter("filled"::equals).count();
-        if ("finish".equals(type) && filledCountNow < TURN_LIMIT) {
+        if ("finish".equals(type) && filledCountNow < MIN_SLOTS_FOR_FINISH) {
             question = FALLBACK_QUESTIONS.getOrDefault(nextSlot, "How was your day?");
             slot = nextSlot;
             type = "text";
@@ -249,15 +260,14 @@ public class CheckinService implements CheckinUseCase {
         session.setSlotStatusJson(toJson(slotStatus));
 
         int filledCount = (int) slotStatus.values().stream().filter("filled"::equals).count();
-        boolean completed = filledCount >= TURN_LIMIT;
+        int turnCount = messagePort.countBySessionId(request.getSessionId()) / 2;
+        boolean completed = filledCount >= SLOTS.size() || turnCount >= TURN_LIMIT;
         if (completed) {
             session.setIsCompleted(true);
         }
         sessionPort.update(session);
 
         String nextSlot = completed ? null : findNextSlot(slotStatus);
-
-        int turnCount = messagePort.countBySessionId(request.getSessionId()) / 2;
 
         return CheckinResponse.Answer.builder()
                 .ok(true)
@@ -304,12 +314,14 @@ public class CheckinService implements CheckinUseCase {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR);
         }
 
+        List<String> mergedTags = mergeDistinct(aiResult.getTags(), aiResult.getActionTags());
+
         Diary diary = Diary.builder()
                 .sessionId(session.getSessionId())
                 .userId(userId)
                 .title(aiResult.getTitle())
                 .body(aiResult.getBody())
-                .tagsJson(toJson(aiResult.getTags()))
+                .tagsJson(toJson(mergedTags))
                 .highlightsJson(toJson(aiResult.getHighlights()))
                 .challengesJson(toJson(aiResult.getChallenges()))
                 .build();
@@ -325,6 +337,14 @@ public class CheckinService implements CheckinUseCase {
         insight.setSixStateScoresJson(toJson(aiResult.getWellnessScores()));
         insight.setSelectedAxis(selectedAxis != null ? selectedAxis : "AXIS_EMOTIONAL");
         dailyInsightPort.save(insight);
+
+        persistActionTagCandidates(
+                userId,
+                selectedAxis,
+                aiResult.getActionTags(),
+                aiResult.getEkmanEmotions(),
+                aiResult.getDominantEmotion()
+        );
 
         TodoItem extractedTodo = null;
         if (aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().isHasSchedule()) {
@@ -342,11 +362,12 @@ public class CheckinService implements CheckinUseCase {
 
         feedbackUseCase.generateRecommendation(userId, session.getSessionId());
 
+        Recommendation recommendation = recommendationPort.findByUserIdAndSessionId(userId, session.getSessionId())
+                .stream()
+                .findFirst()
+                .orElse(null);
+
         if (extractedTodo != null) {
-            Recommendation recommendation = recommendationPort.findByUserIdAndSessionId(userId, session.getSessionId())
-                    .stream()
-                    .findFirst()
-                    .orElse(null);
             if (recommendation != null) {
                 extractedTodo.setActivityId(recommendation.getActivityId());
                 extractedTodo.setRecommendedRecId(recommendation.getRecId());
@@ -377,7 +398,7 @@ public class CheckinService implements CheckinUseCase {
                 .diary(CheckinResponse.DiaryData.builder()
                         .title(diary.getTitle())
                         .content(diary.getBody())
-                        .tags(aiResult.getTags())
+                        .tags(mergedTags)
                         .moodVector(aiResult.getWellnessScores())
                         .dominantEmotion(dominantEmotion)
                         .ekmanEmotions(aiResult.getEkmanEmotions())
@@ -387,6 +408,16 @@ public class CheckinService implements CheckinUseCase {
                         .challenges(aiResult.getChallenges())
                         .modelVersion("diary-v2")
                         .build())
+                .recommendation(recommendation != null
+                        ? CheckinResponse.RecommendationData.builder()
+                        .recId(recommendation.getRecId())
+                        .activityId(recommendation.getActivityId())
+                        .title(findActivityTitle(recommendation.getActivityId()))
+                        .description(findActivityDescription(recommendation.getActivityId()))
+                        .selectedAxis(recommendation.getSelectedAxis())
+                        .reasonText(recommendation.getReasonText())
+                        .build()
+                        : null)
                 .build();
     }
 
@@ -534,6 +565,178 @@ public class CheckinService implements CheckinUseCase {
         return normalizeAxisCode(lowestAxis);
     }
 
+    private String findActivityTitle(Integer activityId) {
+        return findActivity(activityId)
+                .map(ActivityCatalog::getTitle)
+                .orElse(null);
+    }
+
+    private String findActivityDescription(Integer activityId) {
+        return findActivity(activityId)
+                .map(ActivityCatalog::getDescription)
+                .orElse(null);
+    }
+
+    private Optional<ActivityCatalog> findActivity(Integer activityId) {
+        if (activityId == null) {
+            return Optional.empty();
+        }
+        return activityCatalogPort.findById(activityId);
+    }
+
+    private void persistActionTagCandidates(UUID userId,
+                                            String selectedAxis,
+                                            List<String> actionTags,
+                                            Map<String, Double> emotions,
+                                            String dominantEmotion) {
+        if (actionTags == null || actionTags.isEmpty()) {
+            return;
+        }
+
+        double happiness = emotions != null ? emotions.getOrDefault("happiness", 0.0d) : 0.0d;
+        boolean positive = happiness >= ACTION_TAG_POSITIVE_HAPPINESS_THRESHOLD
+                || "happiness".equalsIgnoreCase(dominantEmotion);
+
+        for (String actionTag : actionTags) {
+            String normalized = normalizeActionTag(actionTag);
+            if (normalized == null) {
+                continue;
+            }
+
+            UserActionCandidate candidate = userActionCandidatePort
+                    .findByUserIdAndAxisAndNormalizedAction(userId, selectedAxis, normalized)
+                    .orElseGet(() -> {
+                        UserActionCandidate created = new UserActionCandidate();
+                        created.setUserId(userId);
+                        created.setSelectedAxis(selectedAxis);
+                        created.setSourceTag(actionTag.trim());
+                        created.setNormalizedAction(normalized);
+                        created.setSeenCount(0);
+                        created.setPositiveCount(0);
+                        return created;
+                    });
+
+            candidate.setSourceTag(actionTag.trim());
+            candidate.setSeenCount((candidate.getSeenCount() != null ? candidate.getSeenCount() : 0) + 1);
+            candidate.setPositiveCount((candidate.getPositiveCount() != null ? candidate.getPositiveCount() : 0) + (positive ? 1 : 0));
+            candidate.setLastHappinessScore(happiness);
+
+            candidate.setRecommendationCount(candidate.getRecommendationCount() != null ? candidate.getRecommendationCount() : 0);
+            candidate.setHighScoreCount(candidate.getHighScoreCount() != null ? candidate.getHighScoreCount() : 0);
+
+            if (candidate.getCandidateId() == null) {
+                userActionCandidatePort.save(candidate);
+            } else {
+                userActionCandidatePort.update(candidate);
+            }
+        }
+    }
+
+    private Optional<ActivityCatalog> findExistingActivityByTitle(String selectedAxis, String actionTag) {
+        List<ActivityCatalog> axisActivities = activityCatalogPort.findByTargetAxis(selectedAxis);
+        String normalized = normalizeActionTag(actionTag);
+        return axisActivities.stream()
+                .filter(activity -> normalized != null && normalized.equals(normalizeActionTag(activity.getTitle())))
+                .findFirst()
+                .or(() -> activityCatalogPort.findByTargetAxisAndTitle(selectedAxis, actionTag != null ? actionTag.trim() : null));
+    }
+
+    private ActivityCatalog createPromotedActivity(String selectedAxis, String actionTag) {
+        ActivityCatalog activity = new ActivityCatalog();
+        activity.setTargetAxis(selectedAxis);
+        activity.setTitle(actionTag.trim());
+        activity.setDescription("사용자의 긍정 행동 패턴에서 확장된 추천 활동");
+        activity.setDurationMin(defaultDuration(selectedAxis));
+        activity.setPlaceType("any");
+        activity.setSocialType(defaultSocialType(selectedAxis));
+        activity.setIntensity(defaultIntensity(selectedAxis));
+        activity.setCategory(defaultCategory(selectedAxis));
+        activityCatalogPort.save(activity);
+        return activity;
+    }
+
+    private Integer defaultDuration(String selectedAxis) {
+        return switch (selectedAxis) {
+            case "AXIS_PHYSICAL" -> 15;
+            case "AXIS_OCCUPATIONAL", "AXIS_INTELLECTUAL" -> 20;
+            default -> 10;
+        };
+    }
+
+    private String defaultSocialType(String selectedAxis) {
+        return "AXIS_SOCIAL".equals(selectedAxis) ? "group" : "solo";
+    }
+
+    private String defaultIntensity(String selectedAxis) {
+        return switch (selectedAxis) {
+            case "AXIS_OCCUPATIONAL", "AXIS_INTELLECTUAL" -> "medium";
+            default -> "low";
+        };
+    }
+
+    private String defaultCategory(String selectedAxis) {
+        return switch (selectedAxis) {
+            case "AXIS_PHYSICAL" -> "physical";
+            case "AXIS_SOCIAL" -> "social";
+            case "AXIS_INTELLECTUAL" -> "growth";
+            case "AXIS_OCCUPATIONAL" -> "work";
+            case "AXIS_SPIRITUAL" -> "mindful";
+            default -> "emotional";
+        };
+    }
+
+    private String normalizeActionTag(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim().toLowerCase();
+        if (trimmed.isBlank()) {
+            return null;
+        }
+        String normalized = canonicalizeActionTag(trimmed);
+        if (normalized == null) {
+            normalized = ACTION_TOKEN_SPLIT.matcher(trimmed).replaceAll("");
+        }
+        return normalized.isBlank() ? null : normalized;
+    }
+
+    private String canonicalizeActionTag(String value) {
+        if (containsAny(value, "rest", "relax", "recharge", "recover", "recovery", "break")) {
+            return "restrecovery";
+        }
+        if (containsAny(value, "reflect", "reflection", "self-awareness", "self awareness", "awareness")) {
+            return "selfreflection";
+        }
+        if (containsAny(value, "journal", "journaling", "write")) {
+            return "journaling";
+        }
+        if (containsAny(value, "talk", "conversation", "chat", "connect", "connection")) {
+            return "socialconnection";
+        }
+        if (containsAny(value, "walk", "stroll", "hike", "산책")) {
+            return "walking";
+        }
+        if (containsAny(value, "music", "listen")) {
+            return "musiclistening";
+        }
+        if (containsAny(value, "emotion", "emotional", "self-expression", "self expression", "express")) {
+            return "emotionalprocessing";
+        }
+        if (containsAny(value, "small moments", "gratitude", "appreciate", "mindful", "mindfulness")) {
+            return "mindfulappreciation";
+        }
+        return null;
+    }
+
+    private boolean containsAny(String value, String... keywords) {
+        for (String keyword : keywords) {
+            if (value.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private String normalizeAxisCode(String axis) {
         if (axis == null || axis.isBlank()) {
             return "AXIS_EMOTIONAL";
@@ -549,6 +752,25 @@ public class CheckinService implements CheckinUseCase {
             case "AXIS_OCCUPATIONAL", "OCCUPATIONAL", "JOY" -> "AXIS_OCCUPATIONAL";
             default -> "AXIS_EMOTIONAL";
         };
+    }
+
+    private List<String> mergeDistinct(List<String> baseTags, List<String> actionTags) {
+        LinkedHashSet<String> merged = new LinkedHashSet<>();
+        if (baseTags != null) {
+            for (String tag : baseTags) {
+                if (tag != null && !tag.isBlank()) {
+                    merged.add(tag.trim());
+                }
+            }
+        }
+        if (actionTags != null) {
+            for (String tag : actionTags) {
+                if (tag != null && !tag.isBlank()) {
+                    merged.add(tag.trim());
+                }
+            }
+        }
+        return List.copyOf(merged);
     }
 
     private String toJson(Object obj) {

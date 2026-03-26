@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS diary_embeddings (
+그러CREATE TABLE IF NOT EXISTS diary_embeddings (
     diary_id       INT              NOT NULL,
     user_id        UUID             NOT NULL,
     embedding      vector(1024)     NOT NULL,

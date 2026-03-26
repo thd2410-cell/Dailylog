@@ -17,4 +17,22 @@
         WHERE activity_id = #{activityId}
     </select>
 
+    <select id="findByTargetAxisAndTitle" resultType="com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog">
+        SELECT activity_id, target_axis, title, description,
+               duration_min, place_type, social_type, intensity, category
+        FROM activity_catalog
+        WHERE target_axis = #{targetAxis}
+          AND title = #{title}
+        LIMIT 1
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog"
+            useGeneratedKeys="true" keyProperty="activityId" keyColumn="activity_id">
+        INSERT INTO activity_catalog (
+            target_axis, title, description, duration_min, place_type, social_type, intensity, category
+        ) VALUES (
+            #{targetAxis}, #{title}, #{description}, #{durationMin}, #{placeType}, #{socialType}, #{intensity}, #{category}
+        )
+    </insert>
+
 </mapper>

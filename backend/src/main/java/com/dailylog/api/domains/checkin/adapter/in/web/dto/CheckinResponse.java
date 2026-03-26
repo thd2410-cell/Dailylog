@@ -18,7 +18,7 @@ public class CheckinResponse {
         @Schema(description = "체크인 세션 ID", example = "7d37af6b-6c77-49d1-8eeb-7e60bc03d406")
         private UUID sessionId;
 
-        @Schema(description = "이미 생성된 일기 ID. 없으면 null", example = "42", nullable = true)
+        @Schema(description = "이미 생성된 일기 ID", example = "42", nullable = true)
         private String entryId;
 
         @Schema(description = "세션 기준 날짜", example = "2026-03-20")
@@ -27,7 +27,7 @@ public class CheckinResponse {
         @Schema(description = "세션 상태", example = "active")
         private String status;
 
-        @Schema(description = "현재까지 답변한 턴 수", example = "3")
+        @Schema(description = "현재까지 응답한 턴 수", example = "3")
         private int turnCount;
 
         @Schema(description = "최대 턴 수", example = "7")
@@ -41,7 +41,7 @@ public class CheckinResponse {
         @Schema(description = "응답 타입", example = "text")
         private String type;
 
-        @Schema(description = "현재 질문이 채우려는 슬롯", example = "emotion")
+        @Schema(description = "현재 질문이 채우는 슬롯", example = "emotion")
         private String slot;
 
         @Schema(description = "사용자에게 보여줄 질문 문구")
@@ -50,10 +50,10 @@ public class CheckinResponse {
         @Schema(description = "입력 타입", example = "choice+scale", nullable = true)
         private String inputType;
 
-        @Schema(description = "선택형 질문일 때 선택지 목록", nullable = true)
+        @Schema(description = "선택형 질문일 때의 선택지 목록", nullable = true)
         private List<String> choices;
 
-        @Schema(description = "스케일 입력 정보", nullable = true)
+        @Schema(description = "추가 입력 정보", nullable = true)
         private Map<String, Integer> scale;
 
         @Schema(description = "질문 종료 또는 분기 이유", nullable = true)
@@ -65,7 +65,7 @@ public class CheckinResponse {
 
     @Getter
     @Builder
-    @Schema(description = "답변 제출 응답")
+    @Schema(description = "응답 제출 응답")
     public static class Answer {
         private boolean ok;
         private int turnCount;
@@ -83,11 +83,12 @@ public class CheckinResponse {
         private String entryId;
 
         private DiaryData diary;
+        private RecommendationData recommendation;
     }
 
     @Getter
     @Builder
-    @Schema(description = "체크인 종료 후 반환되는 일기 요약 데이터")
+    @Schema(description = "체크인 종료 시 반환되는 일기 요약 데이터")
     public static class DiaryData {
         @Schema(description = "일기 제목")
         private String title;
@@ -125,6 +126,18 @@ public class CheckinResponse {
 
     @Getter
     @Builder
+    @Schema(description = "체크인 종료 시 반환되는 추천 요약 데이터")
+    public static class RecommendationData {
+        private Integer recId;
+        private Integer activityId;
+        private String title;
+        private String description;
+        private String selectedAxis;
+        private String reasonText;
+    }
+
+    @Getter
+    @Builder
     @Schema(description = "어제 추출 일정 조회 응답")
     public static class YesterdayTodos {
         private String date;
@@ -135,7 +148,7 @@ public class CheckinResponse {
 
     @Getter
     @Builder
-    @Schema(description = "추출된 일정 요약")
+    @Schema(description = "추출 일정 요약")
     public static class TodoSummary {
         private Integer todoId;
         private String content;

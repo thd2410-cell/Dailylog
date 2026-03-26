@@ -89,7 +89,7 @@ class NextReq(BaseModel):
     session_id:           str
     date_local:           str
     turn_count:           int  = 0
-    turn_limit:           int  = 10
+    turn_limit:           int  = 12
     already_extracted:    dict = {}
     conversation_history: list[dict] = []
 
