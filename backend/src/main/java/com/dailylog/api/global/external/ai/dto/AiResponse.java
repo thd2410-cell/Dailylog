@@ -34,29 +34,22 @@ public class AiResponse {
         private String title;
         @JsonProperty("content")
         private String body;
-        @JsonProperty("dominant_emotion")
         private String dominantEmotion;
         private List<String> tags;
-        @JsonProperty("action_tags")
         private List<String> actionTags;
         private List<String> highlights;
         private List<String> challenges;
-        @JsonProperty("ekman_emotions")
         private Map<String, Double> ekmanEmotions;
         @JsonProperty("wellness_metrics")
         private Map<String, Double> wellnessScores;
-        @JsonProperty("selected_axis")
         private String selectedAxis;
-        @JsonProperty("tomorrow_action")
         private TomorrowAction tomorrowAction;
     }
 
     @Getter @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class TomorrowAction {
-        @JsonProperty("content")
         private String content;
-        @JsonProperty("hasSchedule")
         private boolean hasSchedule;
     }
 
