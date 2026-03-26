@@ -81,7 +81,10 @@ public class RateLimitService {
     }
 
     private boolean isBypassed(UUID userId, LimitKey key) {
-        return key == LimitKey.DIARY_GENERATE && DIARY_GENERATE_BYPASS_USERS.contains(userId);
+        if (!DIARY_GENERATE_BYPASS_USERS.contains(userId)) {
+            return false;
+        }
+        return key == LimitKey.DIARY_GENERATE || key == LimitKey.CHECKIN_QUESTION;
     }
 
     private String buildRedisKey(UUID userId, LimitKey key) {
