@@ -871,7 +871,7 @@ public class FeedbackService implements FeedbackUseCase {
     private double calculateContextScore(ActivityCatalog candidate, ContextSignals signals) {
         double score = 0.0d;
 
-        if (signals.hasSchedule()) {
+        if (signals.hasExistingTodo()) {
             if (candidate.getDurationMin() != null && candidate.getDurationMin() <= 15) {
                 score += 0.20d;
             }
@@ -949,7 +949,7 @@ public class FeedbackService implements FeedbackUseCase {
             keywords.addAll(tokenize(diary.getBody()));
         }
 
-        boolean hasSchedule = todos.stream().anyMatch(todo ->
+        boolean hasExistingTodo = todos.stream().anyMatch(todo ->
                 todo.getContent() != null && !todo.getContent().isBlank()
         );
         boolean hasStressKeyword = containsAny(keywords, Set.of("피곤", "지침", "스트레스", "불안", "걱정", "압박", "긴장"));
@@ -962,7 +962,7 @@ public class FeedbackService implements FeedbackUseCase {
                 keywords,
                 parseJsonMap(insight.getEkmanEmotionsJson()),
                 selectedAxis,
-                hasSchedule,
+                hasExistingTodo,
                 hasStressKeyword,
                 hasSocialKeyword,
                 hasEnergyKeyword,
@@ -1133,7 +1133,7 @@ public class FeedbackService implements FeedbackUseCase {
             Set<String> keywords,
             Map<String, Double> ekman,
             String selectedAxis,
-            boolean hasSchedule,
+            boolean hasExistingTodo,
             boolean hasStressKeyword,
             boolean hasSocialKeyword,
             boolean hasEnergyKeyword,

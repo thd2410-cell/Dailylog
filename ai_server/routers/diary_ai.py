@@ -42,13 +42,13 @@ TOOLS = [
                 "tomorrow_action": {
                     "type": "object",
                     "properties": {
-                        "text": {"type": "string"},
+                        "content": {"type": "string"},
                         "time_budget": {"type": "integer"},
                         "has_schedule": {"type": "boolean"},
                         "place": {"type": "string", "enum": ["indoor", "outdoor", "any"]},
                         "social": {"type": "string", "enum": ["solo", "group", "any"]},
                     },
-                    "required": ["text", "time_budget", "has_schedule", "place", "social"],
+                    "required": ["content", "time_budget", "has_schedule", "place", "social"],
                 },
                 "tags": {"type": "array", "items": {"type": "string"}},
                 "action_tags": {"type": "array", "items": {"type": "string"}},
@@ -120,6 +120,8 @@ class DiaryReq(BaseModel):
 
 def _fmt(value) -> str:
     if isinstance(value, dict):
+        if "content" in value:
+            return value["content"]
         if "text" in value:
             return value["text"]
         if "choice" in value:
@@ -210,7 +212,10 @@ def ai_diary_generate(req: DiaryReq):
 
         if "tomorrow_action" in result:
             tomorrow = result["tomorrow_action"]
+            if "content" not in tomorrow and "text" in tomorrow:
+                tomorrow["content"] = tomorrow.pop("text")
             tomorrow.setdefault("time_budget", 15)
+            tomorrow.setdefault("content", "")
             tomorrow.setdefault("has_schedule", False)
             tomorrow.setdefault("place", "any")
             tomorrow.setdefault("social", "any")
@@ -260,7 +265,7 @@ def ai_diary_generate(req: DiaryReq):
             "highlights": [],
             "challenges": [],
             "tomorrow_action": {
-                "text": "",
+                "content": "",
                 "time_budget": 15,
                 "has_schedule": False,
                 "place": "any",

@@ -10,7 +10,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -34,17 +42,17 @@ public class DiaryController {
     }
 
     @Operation(summary = "일기 상세 조회")
-    @GetMapping("/entries/{entryId}")
-    public ResponseEntity<ApiResponse<DiaryResponse.Detail>> getById(@PathVariable Integer entryId) {
+    @GetMapping("/entries/{entry_id}")
+    public ResponseEntity<ApiResponse<DiaryResponse.Detail>> getById(@PathVariable("entry_id") Integer entryId) {
         UUID userId = SecurityUtils.currentUserId();
         DiaryResponse.Detail result = diaryUseCase.getById(userId, entryId);
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
     @Operation(summary = "일기 수정")
-    @PutMapping("/entries/{entryId}")
+    @PutMapping("/entries/{entry_id}")
     public ResponseEntity<ApiResponse<DiaryResponse.Detail>> update(
-            @PathVariable Integer entryId,
+            @PathVariable("entry_id") Integer entryId,
             @RequestBody DiaryRequest.Update request) {
         UUID userId = SecurityUtils.currentUserId();
         DiaryResponse.Detail result = diaryUseCase.update(userId, entryId, request);
@@ -52,17 +60,17 @@ public class DiaryController {
     }
 
     @Operation(summary = "사진 목록 조회")
-    @GetMapping("/entries/{entryId}/photos")
+    @GetMapping("/entries/{entry_id}/photos")
     public ResponseEntity<ApiResponse<List<DiaryResponse.PhotoInfo>>> getPhotos(
-            @PathVariable Integer entryId) {
+            @PathVariable("entry_id") Integer entryId) {
         List<DiaryResponse.PhotoInfo> result = diaryUseCase.getPhotos(entryId);
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
     @Operation(summary = "사진 업로드")
-    @PostMapping(value = "/entries/{entryId}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/entries/{entry_id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<DiaryResponse.PhotoInfo>> uploadPhoto(
-            @PathVariable Integer entryId,
+            @PathVariable("entry_id") Integer entryId,
             @RequestPart("file") MultipartFile file) {
         UUID userId = SecurityUtils.currentUserId();
         DiaryResponse.PhotoInfo result = diaryUseCase.uploadPhoto(userId, entryId, file);
@@ -70,10 +78,10 @@ public class DiaryController {
     }
 
     @Operation(summary = "사진 수정")
-    @PutMapping(value = "/entries/{entryId}/photos/{photoId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PutMapping(value = "/entries/{entry_id}/photos/{photo_id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<DiaryResponse.PhotoInfo>> updatePhoto(
-            @PathVariable Integer entryId,
-            @PathVariable Integer photoId,
+            @PathVariable("entry_id") Integer entryId,
+            @PathVariable("photo_id") Integer photoId,
             @RequestPart("file") MultipartFile file) {
         UUID userId = SecurityUtils.currentUserId();
         DiaryResponse.PhotoInfo result = diaryUseCase.updatePhoto(userId, entryId, photoId, file);
@@ -81,10 +89,10 @@ public class DiaryController {
     }
 
     @Operation(summary = "사진 삭제")
-    @DeleteMapping("/entries/{entryId}/photos/{photoId}")
+    @DeleteMapping("/entries/{entry_id}/photos/{photo_id}")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> deletePhoto(
-            @PathVariable Integer entryId,
-            @PathVariable Integer photoId) {
+            @PathVariable("entry_id") Integer entryId,
+            @PathVariable("photo_id") Integer photoId) {
         UUID userId = SecurityUtils.currentUserId();
         diaryUseCase.deletePhoto(userId, entryId, photoId);
         return ResponseEntity.ok(ApiResponse.ok(Map.of("ok", true)));
