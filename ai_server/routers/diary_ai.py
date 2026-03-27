@@ -1,5 +1,5 @@
 """
-POST /ai/diary/generate
+POST /ai/diary/generate - 일기생성
 
 Generates diary content, tags, action tags, Ekman emotions,
 wellness metrics, and tomorrow action from check-in slots.
@@ -17,13 +17,13 @@ router = APIRouter()
 log = logging.getLogger(__name__)
 
 SLOT_LABELS = {
-    "event": "event",
-    "emotion": "emotion",
-    "cause": "cause",
-    "highlight": "highlight",
-    "challenge": "challenge",
-    "tomorrow": "tomorrow",
-    "reflection": "reflection",
+    "event": "오늘의 사건",
+    "emotion": "감정",
+    "cause": "원인",
+    "highlight": "하이라이트",
+    "challenge": "어려웠던 점",
+    "tomorrow": "내일 계획",
+    "reflection": "돌아보기",
 }
 
 EKMAN_EMOTIONS = ["anger", "disgust", "fear", "happiness", "sadness", "surprise", "neutral"]
@@ -31,27 +31,43 @@ EKMAN_EMOTIONS = ["anger", "disgust", "fear", "happiness", "sadness", "surprise"
 TOOLS = [
     {
         "name": "emit_diary",
-        "description": "Generate a diary result from check-in data.",
+        "description": "체크인 데이터로 구조화된 일기 결과를 생성합니다.",
         "input_schema": {
             "type": "object",
             "properties": {
-                "title": {"type": "string"},
-                "content": {"type": "string"},
-                "highlights": {"type": "array", "items": {"type": "string"}},
-                "challenges": {"type": "array", "items": {"type": "string"}},
+                "title": {"type": "string", "description": "20자 이내의 한국어 일기 제목"},
+                "content": {"type": "string", "description": "300~500자의 한국어 일기 본문"},
+                "highlights": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "오늘의 하이라이트 1~3개",
+                },
+                "challenges": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "오늘의 어려웠던 점 0~2개",
+                },
                 "tomorrow_action": {
                     "type": "object",
                     "properties": {
-                        "content": {"type": "string"},
-                        "time_budget": {"type": "integer"},
-                        "has_schedule": {"type": "boolean"},
+                        "content": {"type": "string", "description": "내일 할 일 또는 계획 텍스트"},
+                        "time_budget": {"type": "integer", "description": "예상 소요 시간(분)"},
+                        "has_schedule": {"type": "boolean", "description": "구체적 일정이면 true"},
                         "place": {"type": "string", "enum": ["indoor", "outdoor", "any"]},
                         "social": {"type": "string", "enum": ["solo", "group", "any"]},
                     },
                     "required": ["content", "time_budget", "has_schedule", "place", "social"],
                 },
-                "tags": {"type": "array", "items": {"type": "string"}},
-                "action_tags": {"type": "array", "items": {"type": "string"}},
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "하루를 설명하는 태그 2~5개",
+                },
+                "action_tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "추천 후보가 될 행동 중심 태그 최대 3개",
+                },
                 "dominant_emotion": {"type": "string", "enum": EKMAN_EMOTIONS},
                 "ekman_emotions": {
                     "type": "object",
@@ -95,19 +111,25 @@ TOOLS = [
     }
 ]
 
-SYSTEM = """You generate a diary result from check-in slots.
-Use only the provided slot data.
-Do not invent facts that are not grounded in the input.
-Return the result using the emit_diary tool.
-tags should describe the day broadly.
-action_tags should contain only actionable recommendation candidates.
-dominant_emotion and ekman_emotions must follow the 7 Ekman emotions.
-wellness_metrics must contain stability, achievement, energy, connection, joy, and ease in the 0~1 range.
-For tomorrow_action:
-- has_schedule is true only when there is a concrete scheduled plan
-- time_budget is estimated in minutes if missing
-- place is one of indoor, outdoor, any
-- social is one of solo, group, any
+SYSTEM = """당신은 따뜻하고 섬세한 한국어 일기 작가이자 구조화 추출기입니다.
+반드시 emit_diary 도구만 사용해 응답하세요.
+제공된 슬롯 데이터만 사용하고, 없는 사실은 추측하지 마세요.
+
+일기 작성 규칙:
+- title과 content는 자연스러운 한국어로 작성하세요.
+- content는 한국어 1인칭 문어체로, 따뜻하고 감성적이되 과장하지 마세요.
+- highlights와 challenges는 본문과 모순되지 않는 짧은 한국어 문장으로 작성하세요.
+- tags는 하루를 넓게 설명하는 명사형 태그로 작성하세요.
+- action_tags는 실제 추천 후보가 될 행동 중심 태그만 작성하세요.
+- dominant_emotion과 ekman_emotions는 7 Ekman 체계에 맞추세요.
+- wellness_metrics는 stability, achievement, energy, connection, joy, ease를 0~1 범위로 채우세요.
+
+tomorrow_action 규칙:
+- content는 내일 할 일 또는 계획을 한국어로 간단히 작성하세요.
+- has_schedule은 구체적인 날짜, 시간, 장소, 약속이 언급된 경우만 true입니다.
+- time_budget은 텍스트에 없으면 활동 성격으로 추정한 분 단위 값입니다.
+- place는 indoor, outdoor, any 중 하나입니다.
+- social은 solo, group, any 중 하나입니다.
 """
 
 
@@ -178,10 +200,15 @@ def ai_diary_generate(req: DiaryReq):
     )
 
     tone = req.style_prefs.get("tone", "warm")
+    tone_ko = {
+        "warm": "따뜻하고 공감적인",
+        "neutral": "담담하고 차분한",
+        "literary": "조금 더 문학적인",
+    }.get(tone, "따뜻하고 공감적인")
     user_msg = (
-        f"Generate a {tone} diary result from the following check-in slots.\n"
+        f"다음 체크인 슬롯을 바탕으로 {tone_ko} 한국어 일기를 작성해주세요.\n"
         f"{slots_text}\n"
-        "Do not invent missing details."
+        "구조는 emit_diary 도구 스키마를 따르고, 없는 내용은 절대 추측하지 마세요."
     )
 
     try:
@@ -208,7 +235,7 @@ def ai_diary_generate(req: DiaryReq):
                         break
 
         if not result:
-            raise ValueError("emit_diary tool output not found")
+            raise ValueError("emit_diary 도구 응답 없음")
 
         if "tomorrow_action" in result:
             tomorrow = result["tomorrow_action"]
@@ -257,11 +284,11 @@ def ai_diary_generate(req: DiaryReq):
         return result
 
     except Exception as e:
-        log.error("Diary generation failed (session=%s): %s", req.session_id, e)
+        log.error("일기 생성 실패 (session=%s): %s", req.session_id, e)
         event_text = _fmt(req.slots.get("event", {}))
         return {
-            "title": "Today diary",
-            "content": f"Today was about {event_text}. I am recording the day briefly.",
+            "title": "오늘 하루의 기록",
+            "content": f"오늘은 {event_text}. 여러 생각과 감정이 스쳐 지나간 하루였다.",
             "highlights": [],
             "challenges": [],
             "tomorrow_action": {
@@ -271,7 +298,7 @@ def ai_diary_generate(req: DiaryReq):
                 "place": "any",
                 "social": "any",
             },
-            "tags": ["record", "daily"],
+            "tags": ["기록", "일상"],
             "action_tags": [],
             "dominant_emotion": "neutral",
             "ekman_emotions": _default_ekman(),
