@@ -27,6 +27,8 @@ import com.dailylog.api.global.common.exception.ErrorCode;
 import com.dailylog.api.global.external.ai.AiServerClient;
 import com.dailylog.api.global.external.ai.dto.AiRequest;
 import com.dailylog.api.global.external.ai.dto.AiResponse;
+import com.dailylog.api.infrastructure.kafka.DiaryGeneratedEvent;
+import com.dailylog.api.infrastructure.kafka.DiaryGeneratedEventPublisher;
 import com.dailylog.api.infrastructure.observability.ApiMetrics;
 import com.dailylog.api.infrastructure.redis.RateLimitService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -73,6 +75,7 @@ public class CheckinService implements CheckinUseCase {
     private final RecommendationPort recommendationPort;
     private final ActivityCatalogPort activityCatalogPort;
     private final AiServerClient aiServerClient;
+    private final DiaryGeneratedEventPublisher diaryGeneratedEventPublisher;
     private final RateLimitService rateLimitService;
     private final ApiMetrics apiMetrics;
     private final ObjectMapper objectMapper;
@@ -345,6 +348,17 @@ public class CheckinService implements CheckinUseCase {
                 aiResult.getEkmanEmotions(),
                 aiResult.getDominantEmotion()
         );
+
+        diaryGeneratedEventPublisher.publish(DiaryGeneratedEvent.builder()
+                .userId(userId)
+                .sessionId(session.getSessionId())
+                .selectedAxis(selectedAxis)
+                .actionTags(aiResult.getActionTags())
+                .happinessScore(aiResult.getEkmanEmotions() != null
+                        ? aiResult.getEkmanEmotions().getOrDefault("happiness", 0.0d)
+                        : 0.0d)
+                .dominantEmotion(aiResult.getDominantEmotion())
+                .build());
 
         triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
 

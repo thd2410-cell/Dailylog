@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dailylog.api.domains.recommendation.adapter.out.persistence.ActivityExpansionCandidateMapper">
+
+    <resultMap id="activityExpansionCandidateMap" type="com.dailylog.api.domains.recommendation.domain.model.ActivityExpansionCandidate">
+        <id property="candidateId" column="candidate_id"/>
+        <result property="selectedAxis" column="selected_axis"/>
+        <result property="sourceText" column="source_text"/>
+        <result property="normalizedAction" column="normalized_action"/>
+        <result property="sourceType" column="source_type"/>
+        <result property="seenCount" column="seen_count"/>
+        <result property="positiveCount" column="positive_count"/>
+        <result property="promotedActivityId" column="promoted_activity_id"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findByAxisAndNormalizedAction" resultMap="activityExpansionCandidateMap">
+        SELECT candidate_id, selected_axis, source_text, normalized_action, source_type,
+               seen_count, positive_count, promoted_activity_id, created_at, updated_at
+        FROM activity_expansion_candidates
+        WHERE selected_axis = #{selectedAxis}
+          AND normalized_action = #{normalizedAction}
+    </select>
+
+    <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.ActivityExpansionCandidate"
+            useGeneratedKeys="true" keyProperty="candidateId" keyColumn="candidate_id">
+        INSERT INTO activity_expansion_candidates (
+            selected_axis, source_text, normalized_action, source_type,
+            seen_count, positive_count, promoted_activity_id
+        ) VALUES (
+            #{selectedAxis}, #{sourceText}, #{normalizedAction}, #{sourceType},
+            #{seenCount}, #{positiveCount}, #{promotedActivityId}
+        )
+    </insert>
+
+    <update id="update" parameterType="com.dailylog.api.domains.recommendation.domain.model.ActivityExpansionCandidate">
+        UPDATE activity_expansion_candidates
+        SET source_text = #{sourceText},
+            source_type = #{sourceType},
+            seen_count = #{seenCount},
+            positive_count = #{positiveCount},
+            promoted_activity_id = #{promotedActivityId},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE candidate_id = #{candidateId}
+    </update>
+
+</mapper>
