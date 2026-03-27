@@ -55,18 +55,14 @@ spring:
 
 server:
   port: 8080
-  # [추가] Nginx Proxy Manager의 헤더를 인식하기 위한 설정
   forward-headers-strategy: framework
-
 
 file:
   upload-dir: ${FILE_UPLOAD_DIR:uploads}
-  # [수정] 실제 도메인 주소로 변경
   base-url: ${FILE_BASE_URL:https://j14c108.p.ssafy.io/uploads}
 
 ai:
   server:
-    # localhost -> ai-server (docker-compose의 서비스 이름)
     url: ${AI_SERVER_URL:http://ai-server:8001}
     embedding-enabled: ${AI_SERVER_EMBEDDING_ENABLED:false}
 
@@ -78,7 +74,6 @@ springdoc:
     tags-sorter: alpha
     operations-sorter: alpha
     display-request-duration: true
-    # [추가] Swagger가 HTTPS 환경임을 인지하게 함
     config-url: /v3/api-docs/swagger-config
     disable-swagger-default-url: true
   default-produces-media-type: application/json
