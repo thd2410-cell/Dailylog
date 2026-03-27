@@ -4,8 +4,6 @@ import com.dailylog.api.domains.checkin.adapter.in.web.dto.CheckinRequest;
 import com.dailylog.api.domains.checkin.adapter.in.web.dto.CheckinResponse;
 import com.dailylog.api.domains.checkin.application.port.in.CheckinUseCase;
 import com.dailylog.api.global.common.dto.ApiResponse;
-import com.dailylog.api.global.common.exception.BusinessException;
-import com.dailylog.api.global.common.exception.ErrorCode;
 import com.dailylog.api.global.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -45,18 +43,13 @@ public class CheckinController {
     @Operation(summary = "다음 AI 질문 요청")
     @GetMapping("/next")
     public ResponseEntity<ApiResponse<CheckinResponse.NextQuestion>> next(
-            @RequestParam(name = "sessionId", required = false) UUID sessionId,
-            @RequestParam(name = "session_id", required = false) UUID sessionIdSnake) {
+            @RequestParam(name = "session_id") UUID sessionId) {
         UUID userId = SecurityUtils.currentUserId();
-        UUID resolvedSessionId = sessionId != null ? sessionId : sessionIdSnake;
-        if (resolvedSessionId == null) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
-        }
-        CheckinResponse.NextQuestion result = checkinUseCase.next(userId, resolvedSessionId);
+        CheckinResponse.NextQuestion result = checkinUseCase.next(userId, sessionId);
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
-    @Operation(summary = "답변 제출")
+    @Operation(summary = "응답 제출")
     @PostMapping("/answer")
     public ResponseEntity<ApiResponse<CheckinResponse.Answer>> answer(
             @RequestBody CheckinRequest.Answer request) {
@@ -67,7 +60,7 @@ public class CheckinController {
 
     @Operation(
             summary = "체크인 종료 및 일기 생성",
-            description = "체크인 종료 후 AI 일기와 인사이트를 생성하고 추천 정보를 함께 반환합니다."
+            description = "체크인 종료 후 AI 일기와 추천 정보를 함께 반환합니다."
     )
     @PostMapping("/finish")
     public ResponseEntity<ApiResponse<CheckinResponse.Finish>> finish(
@@ -77,7 +70,7 @@ public class CheckinController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
-    @Operation(summary = "어제 추출 일정 조회")
+    @Operation(summary = "어제 추천 일정 조회")
     @GetMapping("/yesterday-todos")
     public ResponseEntity<ApiResponse<CheckinResponse.YesterdayTodos>> getYesterdayTodos() {
         UUID userId = SecurityUtils.currentUserId();
@@ -85,10 +78,10 @@ public class CheckinController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
-    @Operation(summary = "추출 일정 등록 여부 처리")
-    @PostMapping("/todos/{todoId}/decision")
+    @Operation(summary = "추천 일정 등록 여부 처리")
+    @PostMapping("/todos/{todo_id}/decision")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> recordTodoDecision(
-            @PathVariable Integer todoId,
+            @PathVariable("todo_id") Integer todoId,
             @RequestBody CheckinRequest.TodoDecision request) {
         UUID userId = SecurityUtils.currentUserId();
         checkinUseCase.recordTodoDecision(userId, todoId, request);

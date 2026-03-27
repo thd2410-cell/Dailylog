@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 import java.util.UUID;
 
-@Tag(name = "Feedback", description = "추천 조회 및 평가 API")
+@Tag(name = "Feedback", description = "추천 조회 및 평점 API")
 @RestController
 @RequestMapping("/feedback")
 @RequiredArgsConstructor
@@ -33,7 +33,7 @@ public class FeedbackController {
 
     @Operation(
             summary = "오늘 추천 조회",
-            description = "오늘 체크인과 개인 반응 이력을 반영해 생성된 개인화 추천 1건을 조회합니다. 아직 추천이 없으면 data는 null입니다."
+            description = "오늘 체크인과 개인 반응 이력을 반영해 생성된 개인화 추천 1건을 조회합니다. 추천이 없으면 data는 null입니다."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "조회 성공"),
@@ -42,7 +42,7 @@ public class FeedbackController {
     @GetMapping("/today")
     public ResponseEntity<ApiResponse<FeedbackResponse.TodayRecommendation>> getToday(
             @Parameter(description = "조회 기준 날짜. 생략 시 오늘 영업일 기준", example = "2026-03-20")
-            @RequestParam(required = false) String dateLocal) {
+            @RequestParam(name = "date_local", required = false) String dateLocal) {
         UUID userId = SecurityUtils.currentUserId();
         FeedbackResponse.TodayRecommendation result = feedbackUseCase.getToday(userId, dateLocal);
         return ResponseEntity.ok(ApiResponse.ok(result));
@@ -65,7 +65,7 @@ public class FeedbackController {
 
     @Operation(
             summary = "전날 추천 별점 평가",
-            description = "전날 추천 1건에 대해 1~10점 평가를 남깁니다. 평가 결과는 이후 개인화 추천과 밴딧 통계에 반영됩니다."
+            description = "전날 추천 1건에 대해 1~10점 평가를 입력합니다. 평가 결과는 이후 개인화 추천과 밴딧 통계에 반영됩니다."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "평가 등록 성공"),

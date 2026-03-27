@@ -357,14 +357,14 @@ public class CheckinService implements CheckinUseCase {
 
         TodoItem recommendedTodo = createRecommendedTodo(userId, session.getSessionId(), recommendation);
         Map<String, Object> tomorrowActionMap = new LinkedHashMap<>();
-        if (recommendedTodo != null) {
-            tomorrowActionMap.put("content", recommendedTodo.getContent());
-            tomorrowActionMap.put("hasSchedule", true);
-            tomorrowActionMap.put("todoId", recommendedTodo.getTodoId());
-        } else if (aiResult.getTomorrowAction() != null) {
-            tomorrowActionMap.put("content", aiResult.getTomorrowAction().getContent());
-            tomorrowActionMap.put("hasSchedule", aiResult.getTomorrowAction().isHasSchedule());
+        boolean hasSchedule = aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().isHasSchedule();
+        if (aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().getContent() != null) {
+            tomorrowActionMap.put("schedule_content", aiResult.getTomorrowAction().getContent());
         }
+        if (recommendedTodo != null) {
+            tomorrowActionMap.put("todo_id", recommendedTodo.getTodoId());
+        }
+        tomorrowActionMap.put("has_schedule", hasSchedule);
 
         String dominantEmotion = "neutral";
         if (aiResult.getEkmanEmotions() != null && !aiResult.getEkmanEmotions().isEmpty()) {
