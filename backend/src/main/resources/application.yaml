@@ -13,14 +13,13 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
-    # localhost -> db
+    repair-on-migrate: true
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://db:5432/dailylog}
     user: ${SPRING_DATASOURCE_USERNAME:dailylog}
     password: ${SPRING_DATASOURCE_PASSWORD:dailylog}
 
   data:
     redis:
-      # localhost -> redis
       host: ${SPRING_REDIS_HOST:redis}
       port: ${SPRING_REDIS_PORT:6379}
 
@@ -59,7 +58,6 @@ server:
   # [추가] Nginx Proxy Manager의 헤더를 인식하기 위한 설정
   forward-headers-strategy: framework
 
-# ... (logging, mybatis 설정은 동일) ...
 
 file:
   upload-dir: ${FILE_UPLOAD_DIR:uploads}
