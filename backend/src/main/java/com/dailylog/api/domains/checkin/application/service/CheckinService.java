@@ -483,7 +483,7 @@ public class CheckinService implements CheckinUseCase {
             diaryEmbedding.setDiaryId(diaryId);
             diaryEmbedding.setUserId(userId);
             diaryEmbedding.setEmbeddingLiteral(toVectorLiteral(response.getEmbedding()));
-            diaryEmbedding.setModelVersion(response.getModelVersion() != null ? response.getModelVersion() : "voyage-3");
+            diaryEmbedding.setModelVersion(response.getModelVersion() != null ? response.getModelVersion() : "gemini-embedding");
             diaryEmbeddingPort.save(diaryEmbedding);
         } catch (Exception e) {
             log.warn("Embedding call failed: {}", e.getMessage());
