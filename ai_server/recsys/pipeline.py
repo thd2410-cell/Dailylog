@@ -4,11 +4,13 @@ A/B 분기(정책 결정) → Recall(후보 생성) → Rank(점수 계산) → 
 v4: 6축 wellness(stability/achievement/energy/connection/joy/ease) 구조로 전면 재작성.
     pipeline이 기대하는 Item 타입 = Activity (catalog.py의 Item 별칭).
     CATALOG_MAP_STR(문자열 키) 사용으로 item_id 타입 불일치 해소.
+v5: 요일 기반 추천 컨텍스트 반영 (주말/평일 가중치 보정)
 """
 from __future__ import annotations
 
 import os
 import random
+from datetime import date, timedelta
 from typing import Dict, List, Any, Optional
 from collections import defaultdict
 
@@ -45,6 +47,29 @@ def _ok(item: Item, constraints: dict) -> bool:
     if social_pref != "any" and item.social != "any" and item.social != social_pref:
         return False
     return True
+
+
+def _day_of_week_bonus(item: "Item") -> float:
+    """내일 요일에 따른 활동 적합도 보정 (일기는 오늘 작성, 활동은 내일 수행)"""
+    tomorrow = date.today() + timedelta(days=1)
+    is_weekend = tomorrow.weekday() >= 5  # 토(5), 일(6)
+    is_friday  = tomorrow.weekday() == 4
+    is_sunday  = tomorrow.weekday() == 6  # 내일이 월요일 전날
+
+    if is_weekend or is_friday:
+        # 주말/금요일: outdoor, group, 긴 활동 선호
+        if item.place == "outdoor":  return 1.2
+        if item.social == "group":   return 1.15
+        if item.duration_bucket >= 30: return 1.1
+    elif is_sunday:
+        # 일요일 저녁(내일 월요일): 안정감/여유 활동 선호
+        if item.mood_target in ("stability", "ease"): return 1.2
+    else:
+        # 평일: indoor, solo, 짧은 활동 선호
+        if item.place == "indoor" and item.duration_bucket <= 15: return 1.1
+        if item.social == "solo": return 1.05
+
+    return 1.0
 
 
 def _dedupe_keep_order(items: List[dict]) -> List[dict]:
@@ -169,6 +194,7 @@ def rank(
         if item.duration_bucket > time_budget: s *= 0.0
         if place_pref  != "any" and item.place  != "any" and item.place  != place_pref:  s *= 0.4
         if social_pref != "any" and item.social != "any" and item.social != social_pref: s *= 0.4
+        s *= _day_of_week_bonus(item)
         return s
 
     cat_count: dict[str, int] = defaultdict(int)
