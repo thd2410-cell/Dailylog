@@ -283,12 +283,29 @@ Base URL: `http://localhost:8080`
     "dominantEmotion": "happiness",
     "ekmanEmotions": { "happiness": 0.6, "sadness": 0.1, ... },
     "wellnessMetrics": { "stability": 0.6, "achievement": 0.8, ... },
-    "tomorrowAction": { "content": "병원 예약", "hasSchedule": true, "todoId": 3 },
     "highlights": ["발표 성공"],
     "challenges": ["긴장감"],
     "modelVersion": "diary-v2"
+  },
+  "tomorrowAction": {
+    "content": "병원 예약",
+    "hasSchedule": true,
+    "todoId": 43
+  },
+  "activityRecommendation": {
+    "recId": 21,
+    "activityId": 5,
+    "title": "4-7-8 호흡법",
+    "description": "천천히 호흡하며 마음을 안정시켜 보세요.",
+    "selectedAxis": "stability",
+    "reasonText": "안정감이 부족해 보여 추천합니다.",
+    "todoId": 42
   }
 }
+```
+> `tomorrowAction`: 사용자가 대화 중 직접 언급한 내일 계획 (자동으로 `user_plan` 타입 투두 생성)
+> `activityRecommendation`: 웰니스 기반 활동 추천 (사용자 수락 시 `activity_recommendation` 타입 투두 생성)
+> 둘 중 하나 또는 모두 `null`일 수 있음
 ```
 
 ### POST /checkin/todos/{todoId}/decision
@@ -329,10 +346,14 @@ Base URL: `http://localhost:8080`
 
 추천 정책:
 - 추천은 체크인 종료 후 일기 생성이 완료되면 하루 1건 자동 생성
-- 추천 점수 = `axisScore + cohortScore + onboardingScore + preferenceScore + similarityScore + contextScore + banditScore + diversityPenalty`
+- 추천 점수 = `(axisScore + cohortScore + onboardingScore + contextScore + similarSituationScore + banditScore + diversityPenalty) × trendBonus`
 - 개인화 가중치는 neutral 감정값(0.2~0.8)으로 블렌딩
 - 최근 3일 반복 활동/카테고리에 diversity 페널티 적용
+- 요일 기반 컨텍스트: 주말/평일에 따라 활동 유형별 가중치 보정
+- 웰니스 추이 반영: 최근 3일 대비 하락 추세 축은 1.25배, 상승 추세 축은 1.1배 가중
 - 별점 `7점 이상`이면 성공, 밴딧 통계에 반영
+- 암묵적 피드백: 투두 완료(+1 성공), 수락 후 미완료(+0.5 실패), 거절(+0.3 실패), 무시(+0.1 실패)
+- 활동 효과 추적: 체크인 시작 시 전날 추천의 웰니스 개선 효과를 측정하여 밴딧 학습에 반영
 
 | Method | URI | 설명 | 인증 | 비고 |
 |--------|-----|------|------|------|
@@ -439,6 +460,12 @@ Base URL: `http://localhost:8080`
 
 ### Ekman 7감정
 `anger`, `disgust`, `fear`, `happiness`, `sadness`, `surprise`, `neutral` (각 0.0~1.0)
+
+### 투두 타입
+| todo_type | 설명 | 생성 시점 |
+|-----------|------|-----------|
+| `user_plan` | 사용자가 대화에서 직접 언급한 내일 계획 | finish 시 자동 (status: accepted) |
+| `activity_recommendation` | 웰니스 기반 활동 추천 | finish 시 자동 (status: pending) |
 
 ### 체크인 슬롯
 `event`, `emotion`, `cause`, `highlight`, `challenge`, `tomorrow`, `reflection` (총 7개, 최소 5개 필요)
