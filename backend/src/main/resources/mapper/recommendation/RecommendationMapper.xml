@@ -6,7 +6,7 @@
     <select id="findByUserIdAndSessionId" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
         SELECT rec_id, user_id, session_id, selected_axis, source_type,
                candidate_ids::text AS candidate_ids_json,
-               activity_id, reason_text, feedback_score, is_success, created_at
+               activity_id, reason_text, feedback_score, is_success, effect_score, created_at
         FROM recommendations
         WHERE user_id = #{userId} AND session_id = #{sessionId}
     </select>
@@ -14,7 +14,7 @@
     <select id="findByUserIdAndSessionDate" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
         SELECT r.rec_id, r.user_id, r.session_id, r.selected_axis, r.source_type,
                r.candidate_ids::text AS candidate_ids_json,
-               r.activity_id, r.reason_text, r.feedback_score, r.is_success, r.created_at
+               r.activity_id, r.reason_text, r.feedback_score, r.is_success, r.effect_score, r.created_at
         FROM recommendations r
         JOIN conversation_sessions cs ON r.session_id = cs.session_id
         WHERE r.user_id = #{userId}
@@ -26,7 +26,7 @@
     <select id="findById" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
         SELECT rec_id, user_id, session_id, selected_axis, source_type,
                candidate_ids::text AS candidate_ids_json,
-               activity_id, reason_text, feedback_score, is_success, created_at
+               activity_id, reason_text, feedback_score, is_success, effect_score, created_at
         FROM recommendations
         WHERE rec_id = #{recId}
     </select>
@@ -34,7 +34,7 @@
     <select id="findLatestUnratedByUserId" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
         SELECT rec_id, user_id, session_id, selected_axis, source_type,
                candidate_ids::text AS candidate_ids_json,
-               activity_id, reason_text, feedback_score, is_success, created_at
+               activity_id, reason_text, feedback_score, is_success, effect_score, created_at
         FROM recommendations
         WHERE user_id = #{userId}
           AND feedback_score IS NULL
@@ -90,7 +90,7 @@
     <select id="findRecentRatedByUserId" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
         SELECT rec_id, user_id, session_id, selected_axis, source_type,
                candidate_ids::text AS candidate_ids_json,
-               activity_id, reason_text, feedback_score, is_success, created_at
+               activity_id, reason_text, feedback_score, is_success, effect_score, created_at
         FROM recommendations
         WHERE user_id = #{userId}
           AND feedback_score IS NOT NULL
@@ -101,7 +101,7 @@
     <select id="findRatedByAxis" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
         SELECT rec_id, user_id, session_id, selected_axis, source_type,
                candidate_ids::text AS candidate_ids_json,
-               activity_id, reason_text, feedback_score, is_success, created_at
+               activity_id, reason_text, feedback_score, is_success, effect_score, created_at
         FROM recommendations
         WHERE selected_axis = #{selectedAxis}
           AND feedback_score IS NOT NULL
@@ -110,7 +110,7 @@
     <select id="findYesterdayUnrated" resultType="com.dailylog.api.domains.recommendation.domain.model.Recommendation">
         SELECT r.rec_id, r.user_id, r.session_id, r.selected_axis, r.source_type,
                r.candidate_ids::text AS candidate_ids_json,
-               r.activity_id, r.reason_text, r.feedback_score, r.is_success, r.created_at
+               r.activity_id, r.reason_text, r.feedback_score, r.is_success, r.effect_score, r.created_at
         FROM recommendations r
         JOIN conversation_sessions cs ON r.session_id = cs.session_id
         WHERE r.user_id = #{userId}
@@ -122,11 +122,11 @@
             useGeneratedKeys="true" keyProperty="recId" keyColumn="rec_id">
         INSERT INTO recommendations (
             user_id, session_id, selected_axis, source_type, candidate_ids,
-            activity_id, reason_text, feedback_score, is_success
+            activity_id, reason_text, feedback_score, is_success, effect_score
         )
         VALUES (
             #{userId}, #{sessionId}, #{selectedAxis}, #{sourceType}, #{candidateIdsJson}::jsonb,
-            #{activityId}, #{reasonText}, #{feedbackScore}, #{isSuccess}
+            #{activityId}, #{reasonText}, #{feedbackScore}, #{isSuccess}, #{effectScore}
         )
     </insert>
 
@@ -138,7 +138,8 @@
             activity_id = #{activityId},
             reason_text = #{reasonText},
             feedback_score = #{feedbackScore},
-            is_success = #{isSuccess}
+            is_success = #{isSuccess},
+            effect_score = #{effectScore}
         WHERE rec_id = #{recId}
     </update>
 

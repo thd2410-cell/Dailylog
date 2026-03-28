@@ -188,6 +188,63 @@ public class FeedbackService implements FeedbackUseCase {
 
     @Override
     @Transactional
+    public void measurePreviousEffect(UUID userId) {
+        LocalDate today = LocalDate.now(KST);
+        LocalDate yesterday = today.minusDays(1);
+
+        Recommendation prevRec = recommendationPort.findByUserIdAndSessionDate(userId, yesterday).orElse(null);
+        if (prevRec == null || prevRec.getEffectScore() != null) {
+            return;
+        }
+
+        DailyInsight yesterdayInsight = dailyInsightPort.findByUserIdWithDateRange(userId, yesterday, yesterday)
+                .stream().findFirst().orElse(null);
+        DailyInsight todayInsight = dailyInsightPort.findByUserIdWithDateRange(userId, today, today)
+                .stream().findFirst().orElse(null);
+
+        if (yesterdayInsight == null || todayInsight == null) {
+            return;
+        }
+
+        Map<String, Double> yesterdayScores = parseJsonMap(
+                yesterdayInsight.getSixStateScoresJson() != null
+                        ? yesterdayInsight.getSixStateScoresJson()
+                        : yesterdayInsight.getWellnessScoresJson());
+        Map<String, Double> todayScores = parseJsonMap(
+                todayInsight.getSixStateScoresJson() != null
+                        ? todayInsight.getSixStateScoresJson()
+                        : todayInsight.getWellnessScoresJson());
+
+        if (yesterdayScores.isEmpty() || todayScores.isEmpty()) {
+            return;
+        }
+
+        String targetAxis = prevRec.getSelectedAxis();
+        double yesterdayVal = yesterdayScores.getOrDefault(targetAxis, 0.5);
+        double todayVal = todayScores.getOrDefault(targetAxis, 0.5);
+        double effect = todayVal - yesterdayVal;
+
+        prevRec.setEffectScore(Math.round(effect * 1000.0) / 1000.0);
+        recommendationPort.update(prevRec);
+
+        if (effect > 0) {
+            BanditStat stat = banditStatPort.findBySelectedAxisAndActivityId(
+                    prevRec.getSelectedAxis(), prevRec.getActivityId()
+            ).orElse(null);
+            if (stat != null) {
+                stat.setSuccessCount(stat.getSuccessCount() + 1);
+                stat.setAlpha(stat.getSuccessCount() + 1.0);
+                stat.setUpdatedAt(OffsetDateTime.now(KST));
+                banditStatPort.update(stat);
+            }
+        }
+
+        log.info("활동 효과 측정: userId={}, axis={}, effect={}, activityId={}",
+                userId, targetAxis, effect, prevRec.getActivityId());
+    }
+
+    @Override
+    @Transactional
     public void generateRecommendation(UUID userId, UUID sessionId) {
         if (!recommendationPort.findByUserIdAndSessionId(userId, sessionId).isEmpty()) {
             return;

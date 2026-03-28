@@ -130,6 +130,8 @@ public class CheckinService implements CheckinUseCase {
                     .build();
         }
 
+        feedbackUseCase.measurePreviousEffect(userId);
+
         ConversationSession session = new ConversationSession();
         session.setUserId(userId);
         session.setSessionDate(date);

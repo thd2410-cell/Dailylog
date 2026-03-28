@@ -10,4 +10,5 @@ public interface FeedbackUseCase {
     FeedbackResponse.PendingStatus getPending(UUID userId);
     void rate(UUID userId, FeedbackRequest.Rate request);
     void generateRecommendation(UUID userId, UUID sessionId);
+    void measurePreviousEffect(UUID userId);
 }
