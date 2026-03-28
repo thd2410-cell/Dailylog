@@ -1,7 +1,7 @@
 """
-POST /ai/embed/entry — Gemini 임베딩 생성 → 일기 RAG 및 활동 유사도에 활용
+POST /ai/embed/entry — OpenAI 임베딩 생성 → 일기 RAG 및 활동 유사도에 활용
 
-GMS 프록시를 통해 Gemini embedding 모델을 호출하여 768차원 시맨틱 벡터를 생성.
+GMS 프록시를 통해 OpenAI text-embedding-3-small 모델을 호출하여 768차원 시맨틱 벡터를 생성.
 GMS_KEY 미설정 시 해시 기반 폴백으로 동작 (개발/테스트 환경 전용).
 """
 import os, logging, re, hashlib, math
@@ -12,19 +12,12 @@ from pydantic import BaseModel
 router = APIRouter()
 log    = logging.getLogger(__name__)
 
-EMBED_MODEL = "models/gemini-embedding-exp-03-07"
+EMBED_MODEL = "text-embedding-3-small"
 PROD_DIM    = 768
 DEV_DIM     = int(os.getenv("EMBED_DIM", str(PROD_DIM)))
 
-_GMS_KEY       = os.getenv("GMS_KEY", "")
-_GMS_BASE_URL  = "https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com"
-
-# GMS 프록시에서 지원하는 엔드포인트 모델명 후보 (순서대로 시도)
-_ENDPOINT_MODELS = [
-    "text-embedding-004",
-    "embedding-001",
-    "gemini-embedding-exp-03-07",
-]
+_GMS_KEY    = os.getenv("GMS_KEY", "")
+_EMBED_URL  = "https://gms.ssafy.io/gmsapi/api.openai.com/v1/embeddings"
 
 
 class EmbedReq(BaseModel):
@@ -33,31 +26,25 @@ class EmbedReq(BaseModel):
     tags:     list[str] = []
 
 
-def _gemini_embed(text: str) -> list[float]:
-    """GMS 프록시를 통한 Gemini 임베딩 호출 (768차원). 여러 엔드포인트 모델명을 시도."""
-    body = {"model": EMBED_MODEL, "content": {"parts": [{"text": text}]}}
-    last_error = None
-
-    for endpoint_model in _ENDPOINT_MODELS:
-        url = f"{_GMS_BASE_URL}/v1beta/models/{endpoint_model}:embedContent?key={_GMS_KEY}"
-        try:
-            resp = httpx.post(
-                url,
-                headers={"Content-Type": "application/json"},
-                json=body,
-                timeout=30.0,
-            )
-            if resp.status_code == 200:
-                log.info("Gemini 임베딩 성공: endpoint=%s", endpoint_model)
-                return resp.json()["embedding"]["values"]
-            log.warning("Gemini 임베딩 %s 실패: status=%s body=%s",
-                        endpoint_model, resp.status_code, resp.text[:300])
-            last_error = Exception(f"{endpoint_model}: {resp.status_code}")
-        except Exception as e:
-            log.warning("Gemini 임베딩 %s 호출 오류: %s", endpoint_model, e)
-            last_error = e
-
-    raise last_error or Exception("모든 Gemini 엔드포인트 실패")
+def _openai_embed(text: str) -> list[float]:
+    """GMS 프록시를 통한 OpenAI 임베딩 호출 (768차원)"""
+    resp = httpx.post(
+        _EMBED_URL,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {_GMS_KEY}",
+        },
+        json={
+            "model": EMBED_MODEL,
+            "input": text,
+            "dimensions": PROD_DIM,
+        },
+        timeout=30.0,
+    )
+    if resp.status_code != 200:
+        log.error("OpenAI 임베딩 응답: status=%s body=%s", resp.status_code, resp.text[:500])
+    resp.raise_for_status()
+    return resp.json()["data"][0]["embedding"]
 
 
 def _hash_embed(text: str, dim: int = DEV_DIM) -> list[float]:
@@ -81,7 +68,7 @@ def embed_entry(req: EmbedReq):
 
     if _GMS_KEY:
         try:
-            vector = _gemini_embed(text)
+            vector = _openai_embed(text)
             return {
                 "entry_id": req.entry_id,
                 "vector":   vector,
@@ -90,7 +77,7 @@ def embed_entry(req: EmbedReq):
                 "error":    None,
             }
         except Exception as e:
-            log.warning("Gemini 임베딩 실패 → 해시 폴백: %s", e)
+            log.warning("OpenAI 임베딩 실패 → 해시 폴백: %s", e)
 
     log.warning("해시 임베딩 사용 중 — 운영 환경에서는 GMS_KEY 설정 필요")
     vector = _hash_embed(text, dim=DEV_DIM)
@@ -99,5 +86,5 @@ def embed_entry(req: EmbedReq):
         "vector":   vector,
         "dim":      DEV_DIM,
         "model":    "hash-fallback",
-        "error":    "gemini_unavailable",
+        "error":    "openai_unavailable",
     }
