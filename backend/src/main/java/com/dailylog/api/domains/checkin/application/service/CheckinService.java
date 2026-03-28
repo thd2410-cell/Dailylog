@@ -406,7 +406,7 @@ public class CheckinService implements CheckinUseCase {
                         .build())
                 .tomorrowAction(tomorrowContent != null && !tomorrowContent.isBlank()
                         ? CheckinResponse.TomorrowActionData.builder()
-                        .content(tomorrowContent)
+                        .scheduleContent(tomorrowContent)
                         .hasSchedule(hasSchedule)
                         .todoId(tomorrowTodo != null ? tomorrowTodo.getTodoId() : null)
                         .build()

@@ -79,7 +79,7 @@ public class CheckinResponse {
     @Builder
     @Schema(description = "사용자가 직접 언급한 내일 할 일")
     public static class TomorrowActionData {
-        private String content;
+        private String scheduleContent;
         private boolean hasSchedule;
         private Integer todoId;
     }
