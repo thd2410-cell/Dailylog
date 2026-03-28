@@ -51,6 +51,7 @@ class RecommendReq(BaseModel):
     recent_recs: list[dict] = []
     rag_memory: list[RagSnippet] = []
     segment_stats: dict[str, Any] = {}
+    wellness_trend: dict[str, str] = {}  # {axis: "rising"|"falling"|"stable"}
     top_n: int = 3
 
 
@@ -226,6 +227,7 @@ def recsys_recommend(req: RecommendReq):
             segment_stats=req.segment_stats,
             top_n=max(req.top_n + 5, 15),   # 여유있게 후보 생성 후 자름
             selected_axis=req.selected_axis,
+            wellness_trend=req.wellness_trend or {},
         )
     except Exception as e:
         log.error("pipeline 오류 (user=%s): %s", req.user_key, e)

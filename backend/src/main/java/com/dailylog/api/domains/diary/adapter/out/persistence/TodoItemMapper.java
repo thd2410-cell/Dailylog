@@ -21,6 +21,9 @@ public interface TodoItemMapper extends TodoItemPort {
     Optional<TodoItem> findById(Integer todoId);
 
     @Override
+    Optional<TodoItem> findByRecommendedRecId(Integer recId);
+
+    @Override
     void save(TodoItem todoItem);
 
     @Override

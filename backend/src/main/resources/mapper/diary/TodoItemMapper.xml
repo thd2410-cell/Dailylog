@@ -26,6 +26,14 @@
         WHERE todo_id = #{todoId}
     </select>
 
+    <select id="findByRecommendedRecId" resultType="com.dailylog.api.domains.diary.domain.model.TodoItem">
+        SELECT todo_id, user_id, session_id, content, due_date, google_event_id,
+               status, decision_at, is_completed, completed_at, activity_id, recommended_rec_id, todo_type
+        FROM todo_items
+        WHERE recommended_rec_id = #{recId}
+        LIMIT 1
+    </select>
+
     <insert id="save" parameterType="com.dailylog.api.domains.diary.domain.model.TodoItem"
             useGeneratedKeys="true" keyProperty="todoId" keyColumn="todo_id">
         INSERT INTO todo_items (

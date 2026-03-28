@@ -11,6 +11,7 @@ public interface TodoItemPort {
     List<TodoItem> findByUserIdAndDateRange(UUID userId, LocalDate from, LocalDate to);
     List<TodoItem> findByUserIdAndSessionId(UUID userId, UUID sessionId);
     Optional<TodoItem> findById(Integer todoId);
+    Optional<TodoItem> findByRecommendedRecId(Integer recId);
     void save(TodoItem todoItem);
     void update(TodoItem todoItem);
     void toggleComplete(Integer todoId);

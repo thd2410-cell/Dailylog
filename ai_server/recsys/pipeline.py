@@ -152,6 +152,34 @@ def recall(
 # 2) ONLINE RANK
 # ──────────────────────────────────────────────────────────────────────────────
 
+def _recency_penalty(item_id: str, recent_recs: List[dict], max_days: int = 3) -> float:
+    """최근 N일 내 같은 활동이 추천된 횟수에 따라 감점. 3일 연속이면 0.4배."""
+    count = sum(1 for r in (recent_recs or []) if str(r.get("item_id", "")) == item_id)
+    if count == 0:
+        return 1.0
+    if count == 1:
+        return 0.7
+    if count == 2:
+        return 0.5
+    return 0.4
+
+
+def _wellness_trend_boost(item: "Item", wellness_trend: dict) -> float:
+    """최근 3일 웰니스 추이(상승/하락/정체)에 따른 가중치 보정.
+    wellness_trend: {axis: "rising" | "falling" | "stable"}
+    - 하락 추세 축: 해당 축 활동 가중치 상향 (보완 강화)
+    - 상승 추세 축: 해당 축 활동 가중치 유지 (효과 있는 것 계속)
+    """
+    if not wellness_trend:
+        return 1.0
+    trend = wellness_trend.get(item.mood_target, "stable")
+    if trend == "falling":
+        return 1.25
+    if trend == "rising":
+        return 1.1
+    return 1.0
+
+
 def rank(
     candidates: List[dict],
     wellness_scores: dict,
@@ -160,6 +188,8 @@ def rank(
     variant: Variant = "A",
     top_n: int = 10,
     selected_axis: Optional[str] = None,
+    recent_recs: Optional[List[dict]] = None,
+    wellness_trend: Optional[dict] = None,
 ) -> List[dict]:
     primary, secondary = _primary_secondary(wellness_scores)
     # 사용자가 명시적으로 선택한 축이 있으면 primary로 덮어씀
@@ -218,6 +248,9 @@ def rank(
                + w["segment"]  * seg_score
                + w["context"]  * ctx
                + w["diversity"] * div_pen)
+
+        score *= _recency_penalty(str(iid), recent_recs)
+        score *= _wellness_trend_boost(item, wellness_trend)
 
         ranked.append({
             "item_id":       str(iid),
@@ -304,6 +337,7 @@ def recommend(
     target_candidates: int = 60,
     top_n: int = 10,
     selected_axis: Optional[str] = None,
+    wellness_trend: Optional[dict] = None,
 ) -> dict:
     # 0) A/B 분기
     variant = ab_variant or assign_variant(user_key, ratio_b=ratio_b)
@@ -329,6 +363,8 @@ def recommend(
         variant=variant,
         top_n=max(top_n, 20),
         selected_axis=selected_axis,
+        recent_recs=recent_recs or [],
+        wellness_trend=wellness_trend,
     )
 
     # 3) Thompson Sampling

@@ -161,6 +161,18 @@ public class FeedbackService implements FeedbackUseCase {
         } else {
             stat.setFailureCount(stat.getFailureCount() + 1);
         }
+
+        // 암묵적 피드백: 투두 완료/거절/무시 상태 반영
+        TodoItem todo = todoItemPort.findByRecommendedRecId(recommendation.getRecId()).orElse(null);
+        if (todo != null) {
+            double implicitBeta = resolveImplicitFeedback(todo);
+            if (implicitBeta > 0) {
+                stat.setFailureCount(stat.getFailureCount() + (int) Math.ceil(implicitBeta));
+            } else if (Boolean.TRUE.equals(todo.getIsCompleted())) {
+                stat.setSuccessCount(stat.getSuccessCount() + 1);
+            }
+        }
+
         stat.setAlpha(stat.getSuccessCount() + 1.0);
         stat.setBeta(stat.getFailureCount() + 1.0);
         stat.setUpdatedAt(OffsetDateTime.now(KST));
@@ -195,6 +207,7 @@ public class FeedbackService implements FeedbackUseCase {
         String sourceType = resolveSourceType(userId);
         double personalWeight = resolvePersonalWeight(userId, insight);
         List<Integer> candidateIds = recallCandidateIds(userId, sessionId, selectedAxis);
+        Map<String, String> wellnessTrend = buildWellnessTrend(userId, sixStateScores);
         ScoredSelection selection = pickFinalActivity(
                 userId,
                 sessionId,
@@ -203,7 +216,8 @@ public class FeedbackService implements FeedbackUseCase {
                 candidateIds,
                 insight,
                 diary,
-                currentTodos
+                currentTodos,
+                wellnessTrend
         );
 
         Recommendation recommendation = new Recommendation();
@@ -532,7 +546,8 @@ public class FeedbackService implements FeedbackUseCase {
             List<Integer> candidateIds,
             DailyInsight currentInsight,
             Diary currentDiary,
-            List<TodoItem> currentTodos
+            List<TodoItem> currentTodos,
+            Map<String, String> wellnessTrend
     ) {
         Map<Integer, BanditStat> statMap = new HashMap<>();
         for (BanditStat stat : banditStatPort.findBySelectedAxis(selectedAxis)) {
@@ -580,7 +595,8 @@ public class FeedbackService implements FeedbackUseCase {
             } else if (recentCategories.contains(activity.getCategory())) {
                 diversityPenalty = -0.15d;
             }
-            double totalScore = axisScore + cohortScore + onboardingScore + contextScore + similarSituationScore + banditScore + diversityPenalty;
+            double trendBonus = calculateTrendBonus(activity.getTargetAxis(), wellnessTrend);
+            double totalScore = (axisScore + cohortScore + onboardingScore + contextScore + similarSituationScore + banditScore + diversityPenalty) * trendBonus;
 
             scoredCandidates.add(new CandidateScore(
                     activity,
@@ -1097,6 +1113,84 @@ public class FeedbackService implements FeedbackUseCase {
         Set<String> union = new HashSet<>(left);
         union.addAll(right);
         return union.isEmpty() ? 0.0d : (double) intersection.size() / union.size();
+    }
+
+    private Map<String, String> buildWellnessTrend(UUID userId, Map<String, Double> currentScores) {
+        Map<String, String> trend = new HashMap<>();
+        if (currentScores == null || currentScores.isEmpty()) {
+            return trend;
+        }
+
+        LocalDate today = LocalDate.now(KST);
+        List<DailyInsight> recentInsights = dailyInsightPort.findByUserIdWithDateRange(
+                userId, today.minusDays(3), today.minusDays(1));
+
+        if (recentInsights.isEmpty()) {
+            return trend;
+        }
+
+        Map<String, Double> avgPast = new HashMap<>();
+        int count = 0;
+        for (DailyInsight past : recentInsights) {
+            Map<String, Double> pastScores = parseJsonMap(
+                    past.getSixStateScoresJson() != null ? past.getSixStateScoresJson() : past.getWellnessScoresJson());
+            if (pastScores.isEmpty()) continue;
+            count++;
+            for (Map.Entry<String, Double> entry : pastScores.entrySet()) {
+                avgPast.merge(entry.getKey(), entry.getValue(), Double::sum);
+            }
+        }
+        if (count == 0) return trend;
+        for (String key : avgPast.keySet()) {
+            avgPast.put(key, avgPast.get(key) / count);
+        }
+
+        for (String axis : currentScores.keySet()) {
+            double current = currentScores.getOrDefault(axis, 0.5);
+            double past = avgPast.getOrDefault(axis, 0.5);
+            double diff = current - past;
+            if (diff >= 0.1) {
+                trend.put(axis, "rising");
+            } else if (diff <= -0.1) {
+                trend.put(axis, "falling");
+            } else {
+                trend.put(axis, "stable");
+            }
+        }
+        return trend;
+    }
+
+    /**
+     * 투두 상태에 따른 암묵적 부정 피드백 강도 반환.
+     * 0이면 부정 피드백 없음, 양수이면 beta에 가산할 값.
+     */
+    private double resolveImplicitFeedback(TodoItem todo) {
+        if (Boolean.TRUE.equals(todo.getIsCompleted())) {
+            return 0.0;  // 완료됨 → 긍정 (별도 처리)
+        }
+        String status = todo.getStatus();
+        if ("rejected".equals(status)) {
+            return 0.3;  // 거절
+        }
+        if ("pending".equals(status)) {
+            return 0.1;  // 무시 (수락도 거절도 안 함)
+        }
+        if ("accepted".equals(status) && !Boolean.TRUE.equals(todo.getIsCompleted())) {
+            return 0.5;  // 수락했지만 미완료
+        }
+        return 0.0;
+    }
+
+    private double calculateTrendBonus(String targetAxis, Map<String, String> wellnessTrend) {
+        if (wellnessTrend == null || wellnessTrend.isEmpty()) {
+            return 1.0;
+        }
+        String trend = wellnessTrend.getOrDefault(targetAxis, "stable");
+        return switch (trend) {
+            case "falling" -> 1.25;
+            case "rising" -> 1.1;
+            default -> 1.0;
+        };
     }
 
     private double vectorSimilarity(Map<String, Double> left, Map<String, Double> right) {
