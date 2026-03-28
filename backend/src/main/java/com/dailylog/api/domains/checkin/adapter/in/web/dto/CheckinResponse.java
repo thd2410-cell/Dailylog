@@ -55,7 +55,8 @@ public class CheckinResponse {
     public static class Finish {
         private String entryId;
         private DiaryData diary;
-        private RecommendationData recommendation;
+        private TomorrowActionData tomorrowAction;
+        private ActivityRecommendationData activityRecommendation;
     }
 
     @Getter
@@ -69,7 +70,6 @@ public class CheckinResponse {
         private String dominantEmotion;
         private Map<String, Double> ekmanEmotions;
         private Map<String, Double> wellnessMetrics;
-        private Map<String, Object> tomorrowAction;
         private List<String> highlights;
         private List<String> challenges;
         private String modelVersion;
@@ -77,14 +77,24 @@ public class CheckinResponse {
 
     @Getter
     @Builder
-    @Schema(description = "체크인 종료 후 추천 요약")
-    public static class RecommendationData {
+    @Schema(description = "사용자가 직접 언급한 내일 할 일")
+    public static class TomorrowActionData {
+        private String content;
+        private boolean hasSchedule;
+        private Integer todoId;
+    }
+
+    @Getter
+    @Builder
+    @Schema(description = "웰니스 기반 활동 추천")
+    public static class ActivityRecommendationData {
         private Integer recId;
         private Integer activityId;
         private String title;
         private String description;
         private String selectedAxis;
         private String reasonText;
+        private Integer todoId;
     }
 
     @Getter
