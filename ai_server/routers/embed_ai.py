@@ -19,6 +19,13 @@ DEV_DIM     = int(os.getenv("EMBED_DIM", str(PROD_DIM)))
 _GMS_KEY       = os.getenv("GMS_KEY", "")
 _GMS_BASE_URL  = "https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com"
 
+# GMS 프록시에서 지원하는 엔드포인트 모델명 후보 (순서대로 시도)
+_ENDPOINT_MODELS = [
+    "embedding-001",
+    "text-embedding-004",
+    "gemini-embedding-exp-03-07",
+]
+
 
 class EmbedReq(BaseModel):
     entry_id: str
@@ -27,19 +34,30 @@ class EmbedReq(BaseModel):
 
 
 def _gemini_embed(text: str) -> list[float]:
-    """GMS 프록시를 통한 Gemini 임베딩 호출 (768차원)"""
-    url = f"{_GMS_BASE_URL}/v1beta/models/text-embedding-004:embedContent?key={_GMS_KEY}"
+    """GMS 프록시를 통한 Gemini 임베딩 호출 (768차원). 여러 엔드포인트 모델명을 시도."""
     body = {"model": EMBED_MODEL, "content": {"parts": [{"text": text}]}}
-    resp = httpx.post(
-        url,
-        headers={"Content-Type": "application/json"},
-        json=body,
-        timeout=30.0,
-    )
-    if resp.status_code != 200:
-        log.error("Gemini 임베딩 응답: status=%s body=%s", resp.status_code, resp.text[:500])
-    resp.raise_for_status()
-    return resp.json()["embedding"]["values"]
+    last_error = None
+
+    for endpoint_model in _ENDPOINT_MODELS:
+        url = f"{_GMS_BASE_URL}/v1beta/models/{endpoint_model}:embedContent?key={_GMS_KEY}"
+        try:
+            resp = httpx.post(
+                url,
+                headers={"Content-Type": "application/json"},
+                json=body,
+                timeout=30.0,
+            )
+            if resp.status_code == 200:
+                log.info("Gemini 임베딩 성공: endpoint=%s", endpoint_model)
+                return resp.json()["embedding"]["values"]
+            log.warning("Gemini 임베딩 %s 실패: status=%s body=%s",
+                        endpoint_model, resp.status_code, resp.text[:300])
+            last_error = Exception(f"{endpoint_model}: {resp.status_code}")
+        except Exception as e:
+            log.warning("Gemini 임베딩 %s 호출 오류: %s", endpoint_model, e)
+            last_error = e
+
+    raise last_error or Exception("모든 Gemini 엔드포인트 실패")
 
 
 def _hash_embed(text: str, dim: int = DEV_DIM) -> list[float]:
