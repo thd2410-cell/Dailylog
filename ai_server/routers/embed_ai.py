@@ -21,8 +21,8 @@ _GMS_BASE_URL  = "https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com"
 
 # GMS 프록시에서 지원하는 엔드포인트 모델명 후보 (순서대로 시도)
 _ENDPOINT_MODELS = [
-    "embedding-001",
     "text-embedding-004",
+    "embedding-001",
     "gemini-embedding-exp-03-07",
 ]
 
