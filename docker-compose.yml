@@ -32,7 +32,7 @@ services:
       GMS_KEY: ${GMS_KEY}
       REDIS_URL: redis://redis:6379
       ENV: prod
-      EMBED_DIM: "1024"
+      EMBED_DIM: "768"
     depends_on:
       redis:
         condition: service_healthy
