@@ -19,5 +19,6 @@ public class Recommendation {
     private String reasonText;
     private Integer feedbackScore;
     private Boolean isSuccess;
+    private Double effectScore;
     private OffsetDateTime createdAt;
 }

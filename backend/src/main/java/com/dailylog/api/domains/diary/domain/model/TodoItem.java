@@ -21,4 +21,5 @@ public class TodoItem {
     private OffsetDateTime completedAt;
     private Integer activityId;
     private Integer recommendedRecId;
+    private String todoType;
 }

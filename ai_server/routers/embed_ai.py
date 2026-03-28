@@ -1,29 +1,23 @@
 """
-POST /ai/embed/entry — 임베딩 생성 → 앱 로컬 RAG 동기화용
+POST /ai/embed/entry — Gemini 임베딩 생성 → 일기 RAG 및 활동 유사도에 활용
 
-[DEAD CODE] main.py에서 라우터 등록 제거됨.
-현재 메모리는 LocalRagStore(wellness 6축 벡터)가 담당.
-semantic embed 재도입 시: main.py에 include_router 재추가 + AiServerClient.embedEntry() 복구.
+GMS 프록시를 통해 Gemini embedding 모델을 호출하여 768차원 시맨틱 벡터를 생성.
+GMS_KEY 미설정 시 해시 기반 폴백으로 동작 (개발/테스트 환경 전용).
 """
 import os, logging, re, hashlib, math
+import httpx
 from fastapi import APIRouter
 from pydantic import BaseModel
 
 router = APIRouter()
 log    = logging.getLogger(__name__)
 
-# Anthropic 클라이언트 (voyage 임베딩용)
-try:
-    import anthropic as _anthropic
-    _client = _anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY", ""))
-    _ANTHROPIC_OK = True
-except ImportError:
-    _client = None
-    _ANTHROPIC_OK = False
-
-EMBED_MODEL = "voyage-3"
-PROD_DIM    = 1024   # voyage-3 차원
+EMBED_MODEL = "models/gemini-embedding-exp-03-07"
+PROD_DIM    = 768
 DEV_DIM     = int(os.getenv("EMBED_DIM", str(PROD_DIM)))
+
+_GMS_KEY       = os.getenv("GMS_KEY", "")
+_GMS_BASE_URL  = "https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com"
 
 
 class EmbedReq(BaseModel):
@@ -32,10 +26,17 @@ class EmbedReq(BaseModel):
     tags:     list[str] = []
 
 
-def _voyage_embed(text: str) -> list[float]:
-    """Fix 3: Anthropic voyage-3 임베딩 (의미론적 유사도 가능)"""
-    resp   = _client.beta.embeddings.create(model=EMBED_MODEL, input=[text])
-    return resp.data[0].embedding
+def _gemini_embed(text: str) -> list[float]:
+    """GMS 프록시를 통한 Gemini 임베딩 호출 (768차원)"""
+    url = f"{_GMS_BASE_URL}/v1beta/{EMBED_MODEL}:embedContent"
+    resp = httpx.post(
+        url,
+        headers={"Content-Type": "application/json", "x-goog-api-key": _GMS_KEY},
+        json={"model": EMBED_MODEL, "content": {"parts": [{"text": text}]}},
+        timeout=30.0,
+    )
+    resp.raise_for_status()
+    return resp.json()["embedding"]["values"]
 
 
 def _hash_embed(text: str, dim: int = DEV_DIM) -> list[float]:
@@ -57,10 +58,9 @@ def _hash_embed(text: str, dim: int = DEV_DIM) -> list[float]:
 def embed_entry(req: EmbedReq):
     text = f"{' '.join(req.tags)} {req.content[:800]}"
 
-    # Fix 3: voyage-3 우선 시도
-    if _ANTHROPIC_OK and os.getenv("ANTHROPIC_API_KEY"):
+    if _GMS_KEY:
         try:
-            vector = _voyage_embed(text)
+            vector = _gemini_embed(text)
             return {
                 "entry_id": req.entry_id,
                 "vector":   vector,
@@ -69,15 +69,14 @@ def embed_entry(req: EmbedReq):
                 "error":    None,
             }
         except Exception as e:
-            log.warning("voyage 임베딩 실패 → 해시 폴백: %s", e)
+            log.warning("Gemini 임베딩 실패 → 해시 폴백: %s", e)
 
-    # Fix 3: 해시 폴백 (개발/테스트 환경)
-    log.warning("해시 임베딩 사용 중 — 운영 환경에서는 ANTHROPIC_API_KEY 설정 필요")
+    log.warning("해시 임베딩 사용 중 — 운영 환경에서는 GMS_KEY 설정 필요")
     vector = _hash_embed(text, dim=DEV_DIM)
     return {
         "entry_id": req.entry_id,
         "vector":   vector,
         "dim":      DEV_DIM,
         "model":    "hash-fallback",
-        "error":    "voyage_unavailable",
+        "error":    "gemini_unavailable",
     }

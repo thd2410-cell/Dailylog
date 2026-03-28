@@ -4,6 +4,9 @@ import com.dailylog.api.domains.recommendation.application.port.out.ActivityCata
 import com.dailylog.api.domains.recommendation.application.port.out.ActivityExpansionCandidatePort;
 import com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog;
 import com.dailylog.api.domains.recommendation.domain.model.ActivityExpansionCandidate;
+import com.dailylog.api.global.external.ai.AiServerClient;
+import com.dailylog.api.global.external.ai.dto.AiRequest;
+import com.dailylog.api.global.external.ai.dto.AiResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,11 +29,13 @@ public class ActivityExpansionConsumer {
 
     private static final int AUTO_PROMOTION_SEEN_THRESHOLD = 3;
     private static final int AUTO_PROMOTION_POSITIVE_THRESHOLD = 2;
+    private static final double EMBEDDING_SIMILARITY_THRESHOLD = 0.85;
     private static final Pattern TOKEN_SPLIT = Pattern.compile("[^\\p{IsAlphabetic}\\p{IsDigit}\\p{IsIdeographic}]+");
 
     private final ObjectMapper objectMapper;
     private final ActivityExpansionCandidatePort activityExpansionCandidatePort;
     private final ActivityCatalogPort activityCatalogPort;
+    private final AiServerClient aiServerClient;
 
     @KafkaListener(topics = DiaryGeneratedEventPublisher.TOPIC, groupId = "${spring.kafka.consumer.group-id}")
     @Transactional
@@ -70,12 +75,21 @@ public class ActivityExpansionConsumer {
             }
         }
 
+        if (event.getTomorrowActionContent() != null) {
+            String source = clean(event.getTomorrowActionContent());
+            String normalized = normalizeAction(source);
+            if (normalized != null && dedup.add("tomorrow:" + normalized)) {
+                seeds.add(new CandidateSeed(source, normalized, "tomorrow_action"));
+            }
+        }
+
         return seeds;
     }
 
     private void upsertCandidate(String selectedAxis, CandidateSeed seed, boolean positive) {
         ActivityExpansionCandidate candidate = activityExpansionCandidatePort
                 .findByAxisAndNormalizedAction(selectedAxis, seed.normalizedAction())
+                .orElseGet(() -> findSimilarCandidateByEmbedding(selectedAxis, seed)
                 .orElseGet(() -> {
                     ActivityExpansionCandidate created = new ActivityExpansionCandidate();
                     created.setSelectedAxis(selectedAxis);
@@ -85,7 +99,7 @@ public class ActivityExpansionConsumer {
                     created.setSeenCount(0);
                     created.setPositiveCount(0);
                     return created;
-                });
+                }));
 
         candidate.setSourceText(seed.sourceText());
         candidate.setSourceType(seed.sourceType());
@@ -174,6 +188,57 @@ public class ActivityExpansionConsumer {
             return "presentationprep";
         }
         return null;
+    }
+
+    private Optional<ActivityExpansionCandidate> findSimilarCandidateByEmbedding(String selectedAxis, CandidateSeed seed) {
+        try {
+            AiResponse.Embed seedEmbed = aiServerClient.embedEntry(AiRequest.Embed.builder()
+                    .entryId("candidate-" + seed.normalizedAction())
+                    .content(seed.sourceText())
+                    .tags(List.of())
+                    .build());
+            if (seedEmbed == null || seedEmbed.getEmbedding() == null || seedEmbed.getEmbedding().isEmpty()) {
+                return Optional.empty();
+            }
+            List<Double> seedVec = seedEmbed.getEmbedding();
+
+            List<ActivityExpansionCandidate> existingCandidates =
+                    activityExpansionCandidatePort.findByAxis(selectedAxis);
+
+            for (ActivityExpansionCandidate existing : existingCandidates) {
+                AiResponse.Embed existingEmbed = aiServerClient.embedEntry(AiRequest.Embed.builder()
+                        .entryId("candidate-" + existing.getNormalizedAction())
+                        .content(existing.getSourceText())
+                        .tags(List.of())
+                        .build());
+                if (existingEmbed == null || existingEmbed.getEmbedding() == null) {
+                    continue;
+                }
+                double similarity = cosineSimilarity(seedVec, existingEmbed.getEmbedding());
+                if (similarity >= EMBEDDING_SIMILARITY_THRESHOLD) {
+                    log.info("임베딩 유사도 매칭: '{}' ≈ '{}' (sim={})",
+                            seed.sourceText(), existing.getSourceText(), String.format("%.3f", similarity));
+                    return Optional.of(existing);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("임베딩 유사도 비교 실패, 새 후보로 등록: {}", e.getMessage());
+        }
+        return Optional.empty();
+    }
+
+    private double cosineSimilarity(List<Double> a, List<Double> b) {
+        if (a.size() != b.size() || a.isEmpty()) {
+            return 0.0;
+        }
+        double dot = 0.0, normA = 0.0, normB = 0.0;
+        for (int i = 0; i < a.size(); i++) {
+            dot += a.get(i) * b.get(i);
+            normA += a.get(i) * a.get(i);
+            normB += b.get(i) * b.get(i);
+        }
+        double denom = Math.sqrt(normA) * Math.sqrt(normB);
+        return denom == 0.0 ? 0.0 : dot / denom;
     }
 
     private boolean containsAny(String value, String... tokens) {

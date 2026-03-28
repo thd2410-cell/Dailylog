@@ -130,6 +130,8 @@ public class CheckinService implements CheckinUseCase {
                     .build();
         }
 
+        feedbackUseCase.measurePreviousEffect(userId);
+
         ConversationSession session = new ConversationSession();
         session.setUserId(userId);
         session.setSessionDate(date);
@@ -358,6 +360,9 @@ public class CheckinService implements CheckinUseCase {
                         ? aiResult.getEkmanEmotions().getOrDefault("happiness", 0.0d)
                         : 0.0d)
                 .dominantEmotion(aiResult.getDominantEmotion())
+                .tomorrowActionContent(aiResult.getTomorrowAction() != null
+                        ? aiResult.getTomorrowAction().getContent()
+                        : null)
                 .build());
 
         triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
@@ -370,15 +375,7 @@ public class CheckinService implements CheckinUseCase {
                 .orElse(null);
 
         TodoItem recommendedTodo = createRecommendedTodo(userId, session.getSessionId(), recommendation);
-        Map<String, Object> tomorrowActionMap = new LinkedHashMap<>();
-        boolean hasSchedule = aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().isHasSchedule();
-        if (aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().getContent() != null) {
-            tomorrowActionMap.put("schedule_content", aiResult.getTomorrowAction().getContent());
-        }
-        if (recommendedTodo != null) {
-            tomorrowActionMap.put("todo_id", recommendedTodo.getTodoId());
-        }
-        tomorrowActionMap.put("has_schedule", hasSchedule);
+        TodoItem tomorrowTodo = createTomorrowActionTodo(userId, session.getSessionId(), aiResult.getTomorrowAction());
 
         String dominantEmotion = "neutral";
         if (aiResult.getEkmanEmotions() != null && !aiResult.getEkmanEmotions().isEmpty()) {
@@ -390,6 +387,9 @@ public class CheckinService implements CheckinUseCase {
 
         rateLimitService.consume(userId, RateLimitService.LimitKey.DIARY_GENERATE);
 
+        boolean hasSchedule = aiResult.getTomorrowAction() != null && aiResult.getTomorrowAction().isHasSchedule();
+        String tomorrowContent = aiResult.getTomorrowAction() != null ? aiResult.getTomorrowAction().getContent() : null;
+
         return CheckinResponse.Finish.builder()
                 .entryId(String.valueOf(diary.getDiaryId()))
                 .diary(CheckinResponse.DiaryData.builder()
@@ -400,19 +400,26 @@ public class CheckinService implements CheckinUseCase {
                         .dominantEmotion(dominantEmotion)
                         .ekmanEmotions(aiResult.getEkmanEmotions())
                         .wellnessMetrics(aiResult.getWellnessScores())
-                        .tomorrowAction(tomorrowActionMap)
                         .highlights(aiResult.getHighlights())
                         .challenges(aiResult.getChallenges())
                         .modelVersion("diary-v2")
                         .build())
-                .recommendation(recommendation != null
-                        ? CheckinResponse.RecommendationData.builder()
+                .tomorrowAction(tomorrowContent != null && !tomorrowContent.isBlank()
+                        ? CheckinResponse.TomorrowActionData.builder()
+                        .content(tomorrowContent)
+                        .hasSchedule(hasSchedule)
+                        .todoId(tomorrowTodo != null ? tomorrowTodo.getTodoId() : null)
+                        .build()
+                        : null)
+                .activityRecommendation(recommendation != null
+                        ? CheckinResponse.ActivityRecommendationData.builder()
                         .recId(recommendation.getRecId())
                         .activityId(recommendation.getActivityId())
                         .title(findActivityTitle(recommendation.getActivityId()))
                         .description(findActivityDescription(recommendation.getActivityId()))
                         .selectedAxis(recommendation.getSelectedAxis())
                         .reasonText(recommendation.getReasonText())
+                        .todoId(recommendedTodo != null ? recommendedTodo.getTodoId() : null)
                         .build()
                         : null)
                 .build();
@@ -483,7 +490,7 @@ public class CheckinService implements CheckinUseCase {
             diaryEmbedding.setDiaryId(diaryId);
             diaryEmbedding.setUserId(userId);
             diaryEmbedding.setEmbeddingLiteral(toVectorLiteral(response.getEmbedding()));
-            diaryEmbedding.setModelVersion(response.getModelVersion() != null ? response.getModelVersion() : "voyage-3");
+            diaryEmbedding.setModelVersion(response.getModelVersion() != null ? response.getModelVersion() : "gemini-embedding");
             diaryEmbeddingPort.save(diaryEmbedding);
         } catch (Exception e) {
             log.warn("Embedding call failed: {}", e.getMessage());
@@ -596,6 +603,24 @@ public class CheckinService implements CheckinUseCase {
         todo.setIsCompleted(false);
         todo.setActivityId(recommendation.getActivityId());
         todo.setRecommendedRecId(recommendation.getRecId());
+        todo.setTodoType("activity_recommendation");
+        todoItemPort.save(todo);
+        return todo;
+    }
+
+    private TodoItem createTomorrowActionTodo(UUID userId, UUID sessionId, AiResponse.TomorrowAction tomorrowAction) {
+        if (tomorrowAction == null || tomorrowAction.getContent() == null || tomorrowAction.getContent().isBlank()) {
+            return null;
+        }
+
+        TodoItem todo = new TodoItem();
+        todo.setUserId(userId);
+        todo.setSessionId(sessionId);
+        todo.setContent(tomorrowAction.getContent());
+        todo.setDueDate(null);
+        todo.setStatus("accepted");
+        todo.setIsCompleted(false);
+        todo.setTodoType("user_plan");
         todoItemPort.save(todo);
         return todo;
     }
