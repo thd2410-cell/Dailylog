@@ -26,6 +26,9 @@ public interface DiaryMapper extends DiaryPort {
     int countByUserId(UUID userId);
 
     @Override
+    List<Diary> findAll();
+
+    @Override
     void save(Diary diary);
 
     @Override

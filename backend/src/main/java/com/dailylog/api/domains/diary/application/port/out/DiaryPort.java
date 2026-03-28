@@ -12,6 +12,7 @@ public interface DiaryPort {
     List<Diary> findByUserIdAndMonth(UUID userId, String month);
     List<Diary> findRecentByUserId(UUID userId, int limit);
     int countByUserId(UUID userId);
+    List<Diary> findAll();
     void save(Diary diary);
     void update(Diary diary);
 }

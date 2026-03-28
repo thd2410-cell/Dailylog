@@ -47,6 +47,14 @@
         SELECT COUNT(*) FROM diary WHERE user_id = #{userId}
     </select>
 
+    <select id="findAll" resultType="com.dailylog.api.domains.diary.domain.model.Diary">
+        SELECT diary_id, session_id, user_id, title, body,
+               tags::text AS tags_json, highlights::text AS highlights_json, challenges::text AS challenges_json,
+               created_at, updated_at
+        FROM diary
+        ORDER BY diary_id
+    </select>
+
     <insert id="save" parameterType="com.dailylog.api.domains.diary.domain.model.Diary"
             useGeneratedKeys="true" keyProperty="diaryId" keyColumn="diary_id">
         INSERT INTO diary (session_id, user_id, title, body, tags, highlights, challenges)
