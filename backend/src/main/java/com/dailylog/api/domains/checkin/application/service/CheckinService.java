@@ -358,6 +358,9 @@ public class CheckinService implements CheckinUseCase {
                         ? aiResult.getEkmanEmotions().getOrDefault("happiness", 0.0d)
                         : 0.0d)
                 .dominantEmotion(aiResult.getDominantEmotion())
+                .tomorrowActionContent(aiResult.getTomorrowAction() != null
+                        ? aiResult.getTomorrowAction().getContent()
+                        : null)
                 .build());
 
         triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());

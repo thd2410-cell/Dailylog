@@ -15,4 +15,5 @@ public class DiaryGeneratedEvent {
     private List<String> actionTags;
     private Double happinessScore;
     private String dominantEmotion;
+    private String tomorrowActionContent;
 }

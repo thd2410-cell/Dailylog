@@ -5,6 +5,7 @@ import com.dailylog.api.domains.recommendation.domain.model.ActivityExpansionCan
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 @Mapper
@@ -12,6 +13,9 @@ public interface ActivityExpansionCandidateMapper extends ActivityExpansionCandi
     @Override
     Optional<ActivityExpansionCandidate> findByAxisAndNormalizedAction(@Param("selectedAxis") String selectedAxis,
                                                                        @Param("normalizedAction") String normalizedAction);
+
+    @Override
+    List<ActivityExpansionCandidate> findByAxis(@Param("selectedAxis") String selectedAxis);
 
     @Override
     void save(ActivityExpansionCandidate candidate);

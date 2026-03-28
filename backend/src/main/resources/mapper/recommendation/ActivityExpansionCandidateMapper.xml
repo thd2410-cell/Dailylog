@@ -24,6 +24,15 @@
           AND normalized_action = #{normalizedAction}
     </select>
 
+    <select id="findByAxis" resultMap="activityExpansionCandidateMap">
+        SELECT candidate_id, selected_axis, source_text, normalized_action, source_type,
+               seen_count, positive_count, promoted_activity_id, created_at, updated_at
+        FROM activity_expansion_candidates
+        WHERE selected_axis = #{selectedAxis}
+        ORDER BY seen_count DESC
+        LIMIT 50
+    </select>
+
     <insert id="save" parameterType="com.dailylog.api.domains.recommendation.domain.model.ActivityExpansionCandidate"
             useGeneratedKeys="true" keyProperty="candidateId" keyColumn="candidate_id">
         INSERT INTO activity_expansion_candidates (
