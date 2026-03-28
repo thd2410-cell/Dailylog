@@ -28,13 +28,16 @@ class EmbedReq(BaseModel):
 
 def _gemini_embed(text: str) -> list[float]:
     """GMS 프록시를 통한 Gemini 임베딩 호출 (768차원)"""
-    url = f"{_GMS_BASE_URL}/v1beta/{EMBED_MODEL}:embedContent"
+    url = f"{_GMS_BASE_URL}/v1beta/models/text-embedding-004:embedContent?key={_GMS_KEY}"
+    body = {"model": EMBED_MODEL, "content": {"parts": [{"text": text}]}}
     resp = httpx.post(
         url,
-        headers={"Content-Type": "application/json", "x-goog-api-key": _GMS_KEY},
-        json={"model": EMBED_MODEL, "content": {"parts": [{"text": text}]}},
+        headers={"Content-Type": "application/json"},
+        json=body,
         timeout=30.0,
     )
+    if resp.status_code != 200:
+        log.error("Gemini 임베딩 응답: status=%s body=%s", resp.status_code, resp.text[:500])
     resp.raise_for_status()
     return resp.json()["embedding"]["values"]
 
