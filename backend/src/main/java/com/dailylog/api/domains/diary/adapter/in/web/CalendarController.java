@@ -13,7 +13,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.dailylog.api.global.common.exception.BusinessException;
+import com.dailylog.api.global.common.exception.ErrorCode;
+
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.UUID;
 
 @Tag(name = "Calendar", description = "일기/인사이트 캘린더 조회 API")
@@ -28,6 +32,9 @@ public class CalendarController {
     @GetMapping
     public ResponseEntity<ApiResponse<DiaryResponse.MonthSummary>> getMonth(
             @RequestParam String month) {
+        if (month == null || !month.matches("\\d{4}-\\d{2}")) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
         UUID userId = SecurityUtils.currentUserId();
         DiaryResponse.MonthSummary result = calendarUseCase.getMonth(userId, month);
         return ResponseEntity.ok(ApiResponse.ok(result));
@@ -38,7 +45,11 @@ public class CalendarController {
     public ResponseEntity<ApiResponse<DiaryResponse.DayDetail>> getDay(
             @RequestParam String date) {
         UUID userId = SecurityUtils.currentUserId();
-        DiaryResponse.DayDetail result = calendarUseCase.getDay(userId, LocalDate.parse(date));
-        return ResponseEntity.ok(ApiResponse.ok(result));
+        try {
+            DiaryResponse.DayDetail result = calendarUseCase.getDay(userId, LocalDate.parse(date));
+            return ResponseEntity.ok(ApiResponse.ok(result));
+        } catch (DateTimeParseException e) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
     }
 }
