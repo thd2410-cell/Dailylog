@@ -103,9 +103,14 @@ public class CheckinService implements CheckinUseCase {
     @Override
     @Transactional
     public CheckinResponse.Start start(UUID userId, CheckinRequest.Start request) {
-        LocalDate date = (request.getDateLocal() != null)
-                ? LocalDate.parse(request.getDateLocal())
-                : currentBusinessDate();
+        LocalDate date;
+        try {
+            date = (request.getDateLocal() != null)
+                    ? LocalDate.parse(request.getDateLocal())
+                    : currentBusinessDate();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
 
         boolean forceNew = Boolean.TRUE.equals(request.getForceNew());
         Optional<ConversationSession> existing = forceNew
