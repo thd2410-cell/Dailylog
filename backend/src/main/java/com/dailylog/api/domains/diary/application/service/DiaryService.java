@@ -188,7 +188,16 @@ public class DiaryService implements DiaryUseCase {
         diaryPhotoPort.deleteById(photoId);
     }
 
+    private static final long MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+
     private String storeFile(MultipartFile file) {
+        if (file.getSize() > MAX_FILE_SIZE) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "파일 크기가 10MB를 초과합니다.");
+        }
+        String contentType = file.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "이미지 파일만 업로드 가능합니다.");
+        }
         String originalFilename = file.getOriginalFilename() != null ? Paths.get(file.getOriginalFilename()).getFileName().toString() : "upload.bin";
         String safeFilename = originalFilename.replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
         String filename = UUID.randomUUID() + "_" + safeFilename;
