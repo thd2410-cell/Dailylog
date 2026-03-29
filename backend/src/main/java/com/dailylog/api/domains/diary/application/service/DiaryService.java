@@ -324,17 +324,15 @@ public class DiaryService implements DiaryUseCase {
     }
 
     private void ensureDiaryOwner(UUID currentUserId, Diary diary) {
-        if (diary.getUserId() == null || diary.getUserId().equals(currentUserId)) {
-            return;
+        if (diary.getUserId() != null && !diary.getUserId().equals(currentUserId)) {
+            User owner = loadUserPort.findById(diary.getUserId()).orElse(null);
+            String ownerUsername = owner != null && owner.getUsername() != null
+                    ? owner.getUsername()
+                    : "알 수 없는 사용자";
+            throw new BusinessException(
+                    ErrorCode.AUTH_UNAUTHORIZED,
+                    "이 일기는 " + ownerUsername + "의 일기입니다. 유저가 적절하지 않습니다. " + ownerUsername + "로 다시 로그인 하세요."
+            );
         }
-
-        User owner = loadUserPort.findById(diary.getUserId()).orElse(null);
-        String ownerUsername = owner != null && owner.getUsername() != null
-                ? owner.getUsername()
-                : "알 수 없는 사용자";
-        throw new BusinessException(
-                ErrorCode.AUTH_UNAUTHORIZED,
-                "이 일기는 " + ownerUsername + "의 일기입니다. 유저가 적절하지 않습니다. " + ownerUsername + "로 다시 로그인 하세요."
-        );
     }
 }
