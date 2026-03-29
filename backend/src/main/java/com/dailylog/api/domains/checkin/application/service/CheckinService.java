@@ -383,6 +383,14 @@ public class CheckinService implements CheckinUseCase {
             log.warn("추천 생성 실패 (일기는 정상 생성됨): {}", e.getMessage());
         }
 
+        // 추천 생성 실패 시 해당 축의 기본 활동으로 fallback
+        ActivityCatalog fallbackActivity = null;
+        if (recommendation == null) {
+            String axis = normalizeAxisCode(selectedAxis);
+            fallbackActivity = activityCatalogPort.findByTargetAxis(axis).stream().findFirst().orElse(null);
+            log.info("추천 fallback 활동: axis={}, activity={}", axis, fallbackActivity != null ? fallbackActivity.getTitle() : "없음");
+        }
+
         TodoItem recommendedTodo = createRecommendedTodo(userId, session.getSessionId(), recommendation);
         TodoItem tomorrowTodo = createTomorrowActionTodo(userId, session.getSessionId(), aiResult.getTomorrowAction());
 
@@ -429,6 +437,14 @@ public class CheckinService implements CheckinUseCase {
                         .selectedAxis(recommendation.getSelectedAxis())
                         .reasonText(recommendation.getReasonText())
                         .todoId(recommendedTodo != null ? recommendedTodo.getTodoId() : null)
+                        .build()
+                        : fallbackActivity != null
+                        ? CheckinResponse.ActivityRecommendationData.builder()
+                        .activityId(fallbackActivity.getActivityId())
+                        .title(fallbackActivity.getTitle())
+                        .description(fallbackActivity.getDescription())
+                        .selectedAxis(fallbackActivity.getTargetAxis())
+                        .reasonText("오늘의 웰니스를 위해 " + fallbackActivity.getTitle() + "을(를) 추천합니다.")
                         .build()
                         : null)
                 .build();
