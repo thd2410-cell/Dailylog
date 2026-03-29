@@ -26,8 +26,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${MAIL_USERNAME:garrywendm@gmail.com}
-    password: ${MAIL_PASSWORD:bdfxavlenrphylmu}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
     properties:
       mail:
         smtp:
@@ -80,7 +80,7 @@ springdoc:
   default-produces-media-type: application/json
 
 jwt:
-  secret: ${JWT_SECRET:change_me_in_prod_32chars_minimum!!}
+  secret: ${JWT_SECRET}
   access-token-validity: ${JWT_ACCESS_TOKEN_VALIDITY:3600000}
   refresh-token-validity: ${JWT_REFRESH_TOKEN_VALIDITY:604800000}
 
