@@ -264,6 +264,7 @@ public class DiaryService implements DiaryUseCase {
                         .description(actDesc)
                         .selectedAxis(rec.getSelectedAxis())
                         .reasonText(rec.getReasonText())
+                        .recommendationMessage(rec.getRecommendationMessage())
                         .build();
             }
         }

@@ -42,6 +42,7 @@ public class DiaryResponse {
         private String description;
         private String selectedAxis;
         private String reasonText;
+        private String recommendationMessage;
     }
 
     @Getter @Builder
