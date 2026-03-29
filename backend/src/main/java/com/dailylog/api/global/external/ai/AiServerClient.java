@@ -108,6 +108,25 @@ public class AiServerClient {
         }
     }
 
+    public AiResponse.RecommendationMessage getRecommendationMessage(AiRequest.RecommendationMessage request) {
+        long start = System.currentTimeMillis();
+        try {
+            AiResponse.RecommendationMessage result = webClient.post()
+                    .uri("/ai/feedback/message")
+                    .bodyValue(request)
+                    .retrieve()
+                    .bodyToMono(AiResponse.RecommendationMessage.class)
+                    .timeout(Duration.ofSeconds(20))
+                    .block();
+            apiMetrics.recordAiCall("/ai/feedback/message", true, System.currentTimeMillis() - start);
+            return result;
+        } catch (Exception e) {
+            apiMetrics.recordAiCall("/ai/feedback/message", false, System.currentTimeMillis() - start);
+            log.error("AI getRecommendationMessage 호출 실패: {}", e.getMessage());
+            return null;
+        }
+    }
+
     public AiResponse.Embed embedEntry(AiRequest.Embed request) {
         long start = System.currentTimeMillis();
         try {

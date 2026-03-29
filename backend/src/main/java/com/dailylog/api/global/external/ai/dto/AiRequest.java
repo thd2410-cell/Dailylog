@@ -39,6 +39,16 @@ public class AiRequest {
     }
 
     @Getter @Builder
+    public static class RecommendationMessage {
+        private String userKey;
+        private Map<String, Double> wellnessScores;
+        private Map<String, Double> ekmanEmotions;
+        private String selectedAxis;
+        private String activityTitle;
+        private String activityDescription;
+    }
+
+    @Getter @Builder
     public static class Embed {
         private String entryId;
         private String content;

@@ -61,6 +61,13 @@ public class AiResponse {
 
     @Getter @Setter
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class RecommendationMessage {
+        private String recommendationMessage;
+        private String modelVersion;
+    }
+
+    @Getter @Setter
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Embed {
         @JsonProperty("vector")
         private List<Double> embedding;

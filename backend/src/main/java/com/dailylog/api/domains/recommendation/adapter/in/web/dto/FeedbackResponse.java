@@ -30,6 +30,12 @@ public class FeedbackResponse {
                 example = "과거 비슷한 날의 반응을 참고해 가벼운 스트레칭을 추천합니다."
         )
         private String reasonText;
+
+        @Schema(
+                description = "AI 생성 추천 메시지. 오늘 상태 요약 + 추천 활동 소개 + 기대 효과를 포함합니다.",
+                example = "오늘은 성취감이 높았지만 여유가 부족한 하루였네요! \"디지털 디톡스\"를 추천드려요. 잠시 화면을 내려놓으면 마음의 여유를 되찾을 수 있어요."
+        )
+        private String recommendationMessage;
     }
 
     @Getter

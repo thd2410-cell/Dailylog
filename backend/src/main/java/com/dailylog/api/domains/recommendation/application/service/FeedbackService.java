@@ -36,6 +36,9 @@ import com.dailylog.api.domains.recommendation.domain.model.SimilarDiaryMatch;
 import com.dailylog.api.domains.recommendation.domain.model.UserActionCandidate;
 import com.dailylog.api.global.common.exception.BusinessException;
 import com.dailylog.api.global.common.exception.ErrorCode;
+import com.dailylog.api.global.external.ai.AiServerClient;
+import com.dailylog.api.global.external.ai.dto.AiRequest;
+import com.dailylog.api.global.external.ai.dto.AiResponse;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -99,6 +102,7 @@ public class FeedbackService implements FeedbackUseCase {
     private final UserInterestPort userInterestPort;
     private final LoadUserPort loadUserPort;
     private final UserActionCandidatePort userActionCandidatePort;
+    private final AiServerClient aiServerClient;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -285,6 +289,30 @@ public class FeedbackService implements FeedbackUseCase {
         recommendation.setCandidateIdsJson(toJson(selection.rankedCandidateIds()));
         recommendation.setActivityId(selection.activity().getActivityId());
         recommendation.setReasonText(buildRecommendationReason(sourceType, selectedAxis, selection));
+
+        // AI 추천 메시지 생성 (활동 확정 후 호출)
+        try {
+            Map<String, Double> ekmanEmotions = insight.getEkmanEmotionsJson() != null
+                    ? parseJsonMap(insight.getEkmanEmotionsJson())
+                    : Map.of();
+
+            AiRequest.RecommendationMessage msgRequest = AiRequest.RecommendationMessage.builder()
+                    .userKey(userId.toString())
+                    .wellnessScores(sixStateScores)
+                    .ekmanEmotions(ekmanEmotions)
+                    .selectedAxis(selectedAxis)
+                    .activityTitle(selection.activity().getTitle())
+                    .activityDescription(selection.activity().getDescription())
+                    .build();
+
+            AiResponse.RecommendationMessage msgResponse = aiServerClient.getRecommendationMessage(msgRequest);
+            if (msgResponse != null && msgResponse.getRecommendationMessage() != null) {
+                recommendation.setRecommendationMessage(msgResponse.getRecommendationMessage());
+            }
+        } catch (Exception e) {
+            log.warn("AI 추천 메시지 생성 실패, 기본 reasonText 사용: {}", e.getMessage());
+        }
+
         recommendationPort.save(recommendation);
 
         saveCandidateLinks(recommendation, userId, selectedAxis, selection.activity());
@@ -704,6 +732,7 @@ public class FeedbackService implements FeedbackUseCase {
                 .description(activity.getDescription())
                 .selectedAxis(recommendation.getSelectedAxis())
                 .reasonText(recommendation.getReasonText())
+                .recommendationMessage(recommendation.getRecommendationMessage())
                 .build();
     }
 

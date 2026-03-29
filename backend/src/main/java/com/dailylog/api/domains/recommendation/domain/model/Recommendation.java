@@ -17,6 +17,7 @@ public class Recommendation {
     private String candidateIdsJson;
     private Integer activityId;
     private String reasonText;
+    private String recommendationMessage;
     private Integer feedbackScore;
     private Boolean isSuccess;
     private Double effectScore;
