@@ -901,7 +901,7 @@ public class FeedbackService implements FeedbackUseCase {
 
         String normalized = axis.trim().toUpperCase().replace('-', '_');
         return switch (normalized) {
-            case "AXIS_PHYSICAL", "PHYSICAL", "VITALITY" -> "AXIS_PHYSICAL";
+            case "AXIS_PHYSICAL", "PHYSICAL", "VITALITY", "ENERGY" -> "AXIS_PHYSICAL";
             case "AXIS_EMOTIONAL", "EMOTIONAL", "STABILITY" -> "AXIS_EMOTIONAL";
             case "AXIS_SOCIAL", "SOCIAL", "CONNECTION" -> "AXIS_SOCIAL";
             case "AXIS_INTELLECTUAL", "INTELLECTUAL", "ACHIEVEMENT" -> "AXIS_INTELLECTUAL";

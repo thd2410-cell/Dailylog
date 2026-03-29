@@ -372,12 +372,16 @@ public class CheckinService implements CheckinUseCase {
 
         triggerEmbedding(userId, diary.getDiaryId(), diary.getBody());
 
-        feedbackUseCase.generateRecommendation(userId, session.getSessionId());
-
-        Recommendation recommendation = recommendationPort.findByUserIdAndSessionId(userId, session.getSessionId())
-                .stream()
-                .findFirst()
-                .orElse(null);
+        Recommendation recommendation = null;
+        try {
+            feedbackUseCase.generateRecommendation(userId, session.getSessionId());
+            recommendation = recommendationPort.findByUserIdAndSessionId(userId, session.getSessionId())
+                    .stream()
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("추천 생성 실패 (일기는 정상 생성됨): {}", e.getMessage());
+        }
 
         TodoItem recommendedTodo = createRecommendedTodo(userId, session.getSessionId(), recommendation);
         TodoItem tomorrowTodo = createTomorrowActionTodo(userId, session.getSessionId(), aiResult.getTomorrowAction());
@@ -797,7 +801,7 @@ public class CheckinService implements CheckinUseCase {
 
         String normalized = axis.trim().toUpperCase().replace('-', '_');
         return switch (normalized) {
-            case "AXIS_PHYSICAL", "PHYSICAL", "VITALITY" -> "AXIS_PHYSICAL";
+            case "AXIS_PHYSICAL", "PHYSICAL", "VITALITY", "ENERGY" -> "AXIS_PHYSICAL";
             case "AXIS_EMOTIONAL", "EMOTIONAL", "STABILITY" -> "AXIS_EMOTIONAL";
             case "AXIS_SOCIAL", "SOCIAL", "CONNECTION" -> "AXIS_SOCIAL";
             case "AXIS_INTELLECTUAL", "INTELLECTUAL", "ACHIEVEMENT" -> "AXIS_INTELLECTUAL";
