@@ -304,15 +304,49 @@ D일 웰니스 분석 → 활동 추천 → D+1일 웰니스 분석 → 효과 �
 
 ---
 
-## 작업 우선순위
+## 진행 상태
 
-| 순서 | 개선 | 작업 | 예상 영향 |
-|------|------|------|-----------|
-| 1 | 개선 1 | 임베딩 Gemini 전환 (AI 서버) | 이후 모든 개선의 기반 |
-| 2 | 개선 1 | 코사인 유사도 도입 (백엔드 FeedbackService) | 유사 일기 검색 정확도 향상 |
-| 3 | 개선 2 | 투두 type 분리 + finish 응답 변경 | 사용자 계획과 추천 활동 구분 |
-| 4 | 개선 6 | 투두 완료 여부 → 밴딧 학습 반영 | 적은 변경으로 학습 품질 개선 |
-| 5 | 개선 4 | 요일 기반 추천 컨텍스트 | 주말/평일 맞춤 추천 |
-| 6 | 개선 5 | 연속 추천 피로도 + 감정 흐름 반영 | 추천 다양성 및 맥락 개선 |
-| 7 | 개선 3 | 카프카 활동 확장에 임베딩 블렌딩 | 카탈로그 자동 확장 품질 향상 |
-| 8 | 개선 7 | 활동 효과 추적 | 차별화 핵심 기능, 사용자 신뢰 향상 |
+| 순서 | 작업 | 상태 |
+|------|------|------|
+| 1 | 임베딩 OpenAI text-embedding-3-small 전환 | ✅ 완료 (Gemini 미지원으로 OpenAI로 변경) |
+| 2 | diary_embeddings vector(768) 마이그레이션 | ✅ 완료 |
+| 3 | 투두 type 분리 + finish 응답 변경 | ✅ 완료 |
+| 4 | 투두 완료 여부 → 밴딧 학습 반영 | ✅ 완료 |
+| 5 | 요일 기반 추천 컨텍스트 | ✅ 완료 |
+| 6 | 연속 추천 피로도 + 감정 흐름 반영 | ✅ 완료 |
+| 7 | 카프카 활동 확장에 임베딩 블렌딩 | ✅ 완료 |
+| 8 | 활동 효과 추적 | ✅ 완료 |
+| 9 | 카프카 역직렬화 수정 | ✅ 완료 |
+| 10 | P0 보안 수정 (소유권 검증, admin 인가, 민감정보) | ✅ 완료 |
+| 11 | P1 수정 (세션 UNIQUE, 날짜 파싱, 파일 검증, N+1) | ✅ 완료 |
+| 12 | P2 수정 (캘린더 입력 검증) | ✅ 완료 |
+
+---
+
+## 재임베딩 실행 가이드
+
+### 전제조건
+- OpenAI 임베딩이 정상 동작 확인 완료 (text-embedding-3-small, 768차원)
+
+### EC2에서 실행
+
+```bash
+# 1. JWT 토큰 획득 (ADMIN 역할 필요)
+TOKEN=$(curl -s -X POST http://localhost:8080/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin123"}' \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['accessToken'])")
+
+# 2. 재임베딩 실행
+curl -s -X POST http://localhost:8080/api/admin/reembed-all \
+  -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
+```
+
+### 확인
+
+```bash
+docker exec -it c108-db-1 psql -U dailylog -d dailylog -c \
+  "SELECT diary_id, model_version FROM diary_embeddings LIMIT 5;"
+```
+
+`model_version`이 `text-embedding-3-small`이면 성공.
