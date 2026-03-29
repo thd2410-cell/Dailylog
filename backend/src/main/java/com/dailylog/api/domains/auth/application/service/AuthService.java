@@ -187,15 +187,8 @@ public class AuthService implements LoginUseCase, RegisterUserUseCase, LoadUserQ
         User user = loadUserPort.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 
-        List<String> purposes = userPurposePort.findByUserId(userId).stream()
-                .map(up -> commonCodePort.findByCodeId(up.getCodeId()))
-                .map(CommonCode::getCodeName)
-                .toList();
-
-        List<String> interests = userInterestPort.findByUserId(userId).stream()
-                .map(ui -> commonCodePort.findByCodeId(ui.getCodeId()))
-                .map(CommonCode::getCodeName)
-                .toList();
+        List<String> purposes = userPurposePort.findCodeNamesByUserId(userId);
+        List<String> interests = userInterestPort.findCodeNamesByUserId(userId);
 
         return AuthResponse.Profile.builder()
                 .userId(user.getUserId().toString())

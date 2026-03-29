@@ -9,6 +9,13 @@
         WHERE user_id = #{userId}
     </select>
 
+    <select id="findCodeNamesByUserId" resultType="string">
+        SELECT cc.code_name
+        FROM user_interests ui
+        JOIN common_codes cc ON ui.code_id = cc.code_id
+        WHERE ui.user_id = #{userId}
+    </select>
+
     <insert id="insert" parameterType="com.dailylog.api.domains.auth.domain.model.UserInterest">
         INSERT INTO user_interests (user_id, code_id)
         VALUES (#{userId}, #{codeId})

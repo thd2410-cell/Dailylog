@@ -7,6 +7,7 @@ import java.util.UUID;
 
 public interface UserPurposePort {
     List<UserPurpose> findByUserId(UUID userId);
+    List<String> findCodeNamesByUserId(UUID userId);
     void insert(UserPurpose userPurpose);
     void deleteByUserId(UUID userId);
 }

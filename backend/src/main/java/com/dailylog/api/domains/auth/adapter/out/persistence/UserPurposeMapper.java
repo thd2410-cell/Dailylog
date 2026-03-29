@@ -13,6 +13,9 @@ public interface UserPurposeMapper extends UserPurposePort {
     List<UserPurpose> findByUserId(UUID userId);
 
     @Override
+    List<String> findCodeNamesByUserId(UUID userId);
+
+    @Override
     void insert(UserPurpose userPurpose);
 
     @Override

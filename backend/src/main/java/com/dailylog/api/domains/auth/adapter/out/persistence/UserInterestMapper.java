@@ -13,6 +13,9 @@ public interface UserInterestMapper extends UserInterestPort {
     List<UserInterest> findByUserId(UUID userId);
 
     @Override
+    List<String> findCodeNamesByUserId(UUID userId);
+
+    @Override
     void insert(UserInterest userInterest);
 
     @Override
