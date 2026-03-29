@@ -11,8 +11,12 @@ import com.dailylog.api.domains.diary.application.port.out.DiaryPhotoPort;
 import com.dailylog.api.domains.diary.application.port.out.DiaryPort;
 import com.dailylog.api.domains.diary.domain.model.Diary;
 import com.dailylog.api.domains.diary.domain.model.DiaryPhoto;
+import com.dailylog.api.domains.recommendation.application.port.out.ActivityCatalogPort;
 import com.dailylog.api.domains.recommendation.application.port.out.DailyInsightPort;
+import com.dailylog.api.domains.recommendation.application.port.out.RecommendationPort;
+import com.dailylog.api.domains.recommendation.domain.model.ActivityCatalog;
 import com.dailylog.api.domains.recommendation.domain.model.DailyInsight;
+import com.dailylog.api.domains.recommendation.domain.model.Recommendation;
 import com.dailylog.api.global.common.exception.BusinessException;
 import com.dailylog.api.global.common.exception.ErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -47,6 +51,8 @@ public class DiaryService implements DiaryUseCase {
     private final DiaryPhotoPort diaryPhotoPort;
     private final ConversationSessionPort sessionPort;
     private final DailyInsightPort dailyInsightPort;
+    private final RecommendationPort recommendationPort;
+    private final ActivityCatalogPort activityCatalogPort;
     private final LoadUserPort loadUserPort;
     private final ObjectMapper objectMapper;
 
@@ -241,6 +247,27 @@ public class DiaryService implements DiaryUseCase {
                 .map(this::toPhotoInfo)
                 .toList();
 
+        // 추천 조회
+        DiaryResponse.RecommendationInfo recInfo = null;
+        if (diary.getSessionId() != null) {
+            Recommendation rec = recommendationPort.findByUserIdAndSessionId(diary.getUserId(), diary.getSessionId())
+                    .stream().findFirst().orElse(null);
+            if (rec != null) {
+                String actTitle = activityCatalogPort.findById(rec.getActivityId())
+                        .map(ActivityCatalog::getTitle).orElse("");
+                String actDesc = activityCatalogPort.findById(rec.getActivityId())
+                        .map(ActivityCatalog::getDescription).orElse("");
+                recInfo = DiaryResponse.RecommendationInfo.builder()
+                        .recId(rec.getRecId())
+                        .activityId(rec.getActivityId())
+                        .title(actTitle)
+                        .description(actDesc)
+                        .selectedAxis(rec.getSelectedAxis())
+                        .reasonText(rec.getReasonText())
+                        .build();
+            }
+        }
+
         return DiaryResponse.Detail.builder()
                 .diaryId(diary.getDiaryId())
                 .entryId(String.valueOf(diary.getDiaryId()))
@@ -261,6 +288,7 @@ public class DiaryService implements DiaryUseCase {
                 .photos(photos)
                 .createdAt(diary.getCreatedAt())
                 .updatedAt(diary.getUpdatedAt())
+                .activityRecommendation(recInfo)
                 .build();
     }
 

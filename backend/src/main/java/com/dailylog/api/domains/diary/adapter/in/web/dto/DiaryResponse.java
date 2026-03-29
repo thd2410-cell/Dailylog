@@ -31,6 +31,17 @@ public class DiaryResponse {
         private List<PhotoInfo> photos;
         private OffsetDateTime createdAt;
         private OffsetDateTime updatedAt;
+        private RecommendationInfo activityRecommendation;
+    }
+
+    @Getter @Builder
+    public static class RecommendationInfo {
+        private Integer recId;
+        private Integer activityId;
+        private String title;
+        private String description;
+        private String selectedAxis;
+        private String reasonText;
     }
 
     @Getter @Builder
